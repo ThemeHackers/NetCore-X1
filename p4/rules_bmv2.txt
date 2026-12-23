@@ -1,0 +1,29 @@
+# rules_bmv2.txt - Control-plane rules for netcore_x1.p4 (BMv2 CLI format)
+# Mirrors the rules programmed in tb/tb_netcore_x1_top.v (shadow set 0).
+# Usage (when p4c/simple_switch are installed - NOT on verification host):
+# simple_switch --target bmv2 netcore_x1.json -i 0@... ...
+# simple_switch_CLI < rules_bmv2.txt
+#
+# Priority note: RTL TCAM priority = lowest global index {bank,entry}.
+# BMv2 ternary tables use explicit priorities; entries below carry
+# priorities consistent with that ordering for the entries used.
+
+# ---- Stage 1: acl_filter (dstAddr &&& mask, dport &&& mask, proto &&& mask)
+# anomaly: 10.0.0.1:80/tcp -> acl_offload(mask=0x2)
+table_add acl_filter acl_offload 10.0.0.1/32 80/65535 6/255 => 2 10
+# full-inline part: 10.0.0.7:8080/tcp -> acl_offload(mask=0x2)
+table_add acl_filter acl_offload 10.0.0.7/32 8080/65535 6/255 => 2 10
+
+# ---- Stage 2: ipv4_lpm (longest prefix)
+table_add ipv4_lpm ipv4_forward 10.0.0.0/24 => 7
+
+# ---- Stage 3: inline_crypto_policy (exact dstIP + dstPort)
+table_add inline_crypto_policy crypto_offload 10.0.0.1 443
+table_add inline_crypto_policy crypto_offload 10.0.0.7 8080
+
+# Default actions are defined in the P4 program itself:
+# acl_filter default drop_packet (mark_to_drop)
+# ipv4_lpm default lpm_miss_drop (mark_to_drop)
+# inline_crypto_policy default crypto_none
+# There is NO rule that forwards by default: egress_spec stays 0 and the
+# packet is mark_to_drop()'d unless ipv4_forward sets a port explicitly.
