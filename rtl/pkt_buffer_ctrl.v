@@ -1,118 +1,174 @@
 `timescale 1ns/1ps
-// pkt_buffer_ctrl.v - Payload beat FIFO (beats 1..N; beat 0 travels with the PHV)
-// plus a packet-slot free-list and per-slot length metadata. alloc at beat 0,
-// commit at tlast, free returns the head slot. Scaled-down sim sizes (see docs).
 `include "netcore_pkg.vh"
 module pkt_buffer_ctrl #(
-    parameter BEAT_DEPTH = 64,   // payload beats stored (sim scale-down)
-    parameter PKT_SLOTS  = 16,   // packet slots (free-list entries)
-    parameter PTR_W      = 8
+    parameter BEAT_ADDR_W = 6,
+    parameter PTR_W       = `BUF_PTR_W
 ) (
-    input  wire                     clk,
-    input  wire                     rst_n,
-    // alloc / write side
-    input  wire                     alloc_en,
-    output wire [PTR_W-1:0]         alloc_ptr,
-    output wire                     alloc_empty,
-    input  wire                     wr_en,
-    input  wire [511:0]             wr_data,
-    input  wire                     commit_en,       // with slot = commit_ptr
-    // PTR_W is generic; sim uses 16 slots so upper pointer bits are reserved.
-    /* verilator lint_off UNUSEDSIGNAL */
-    input  wire [PTR_W-1:0]         commit_ptr,
-    /* verilator lint_on UNUSEDSIGNAL */
-    input  wire [7:0]               commit_beats,    // total beats incl beat0
-    input  wire [6:0]               commit_lastkeep, // valid bytes in last beat
-    // read side (head packet)
-    output wire [PTR_W-1:0]         head_ptr,
-    output wire [7:0]               head_beats,
-    output wire [6:0]               head_lastkeep,
-    output wire                     head_valid,
-    output wire                     head_committed,
-    input  wire                     pop_beat_en,
-    output wire [511:0]             rd_data,
-    output wire                     rd_valid,        // beat FIFO non-empty
-    input  wire                     free_en
+    input  wire                 clk,
+    input  wire                 rst_n,
+    input  wire                 alloc_en,
+    output wire [PTR_W-1:0]     alloc_ptr,
+    output wire                 alloc_empty,
+    input  wire                 wr_en,
+    input  wire [511:0]         wr_data,
+    output wire                 beat_full,
+    input  wire                 commit_en,
+    input  wire [PTR_W-1:0]     commit_ptr,
+    input  wire [BEAT_ADDR_W:0] commit_beats,
+    input  wire [6:0]           commit_lastkeep,
+    output wire [PTR_W-1:0]     head_ptr,
+    output wire [BEAT_ADDR_W:0] head_beats,
+    output wire [6:0]           head_lastkeep,
+    output wire                 head_valid,
+    output wire                 head_committed,
+    input  wire                 pop_beat_en,
+    output wire [511:0]         rd_data,
+    output wire                 rd_valid,
+    input  wire                 free_en
 );
-    // beat FIFO
-    reg [511:0] beat_mem [0:BEAT_DEPTH-1];
-    reg [6:0]   wr_ptr, rd_ptr;   // BEAT_DEPTH<=128 assumed for sim model
+    localparam BEAT_DEPTH = (1 << BEAT_ADDR_W);
+    localparam PKT_SLOTS  = (1 << PTR_W);
+    localparam LEN_W      = BEAT_ADDR_W + 1;
+    localparam [LEN_W-1:0] BEAT_DEPTH_C = {{BEAT_ADDR_W{1'b0}}, 1'b1} << BEAT_ADDR_W;
+    localparam [PTR_W:0]   PKT_SLOTS_C  = {{PTR_W{1'b0}}, 1'b1} << PTR_W;
 
-    // per-slot metadata SRAMs
-    reg [7:0] len_beats_mem [0:PKT_SLOTS-1];
-    reg [6:0] len_keep_mem  [0:PKT_SLOTS-1];
-    reg       slot_committed[0:PKT_SLOTS-1];
-
-    // free-list stack (LIFO) + order queue (FIFO of allocated slots)
-    reg [PTR_W-1:0] free_stack [0:PKT_SLOTS-1];
-    reg [PTR_W-1:0] order_q    [0:PKT_SLOTS-1];
-    integer free_cnt;             // number of entries in free_stack
-    integer ord_head, ord_tail;   // circular indices into order_q
-
-    integer i;
-`ifndef SYNTHESIS
-    initial begin
-        for (i = 0; i < PKT_SLOTS; i = i + 1) begin
-            free_stack[i] = i[PTR_W-1:0];            // slot i
-            len_beats_mem[i] = 0; len_keep_mem[i] = 0; slot_committed[i] = 0;
-            order_q[i] = 0;
+    wire [PKT_SLOTS*PTR_W-1:0] init_free_stack;
+    genvar gi;
+    generate
+        for (gi = 0; gi < PKT_SLOTS; gi = gi + 1) begin : gen_init_free
+            assign init_free_stack[gi*PTR_W +: PTR_W] = gi[PTR_W-1:0];
         end
-    end
-`endif
+    endgenerate
 
-    // free_cnt / ord_* power-on values come from the reset branch.
-    assign alloc_empty = (free_cnt <= 0);
-    assign alloc_ptr   = free_stack[(free_cnt > 0) ? free_cnt-1 : 0];
-    assign head_ptr    = order_q[ord_head];
-    assign head_valid  = (ord_tail != ord_head);
-    assign head_committed = slot_committed[head_ptr[3:0]];
-    assign head_beats  = len_beats_mem[head_ptr[3:0]];
-    assign head_lastkeep = len_keep_mem[head_ptr[3:0]];
-    assign rd_valid    = (wr_ptr != rd_ptr);
-    assign rd_data     = beat_mem[rd_ptr[5:0]];
+    reg [511:0]                beat_mem        [0:BEAT_DEPTH-1];
+    reg [511:0]                rd_data_q;
+    reg                        rd_prefetched;
+    reg [BEAT_ADDR_W-1:0]      wr_ptr;
+    reg [BEAT_ADDR_W-1:0]      rd_ptr;
+    reg [LEN_W-1:0]            beat_cnt_used;
+
+    reg [LEN_W-1:0]            len_beats_mem   [0:PKT_SLOTS-1];
+    reg [6:0]                  len_keep_mem    [0:PKT_SLOTS-1];
+    reg [PKT_SLOTS-1:0]        slot_committed;
+
+    reg [PKT_SLOTS*PTR_W-1:0]  free_stack_flat;
+    reg [PTR_W-1:0]            order_q         [0:PKT_SLOTS-1];
+    reg [PTR_W:0]              free_cnt;
+    reg [PTR_W-1:0]            ord_head;
+    reg [PTR_W-1:0]            ord_tail;
+    reg [PTR_W:0]              ord_cnt;
+
+    wire [PTR_W-1:0]       alloc_slot_idx = free_cnt[PTR_W-1:0] - {{(PTR_W-1){1'b0}}, 1'b1};
+    wire [PTR_W-1:0]       free_top_ptr   = free_stack_flat[alloc_slot_idx*PTR_W +: PTR_W];
+    wire [PTR_W-1:0]       ord_head_slot  = order_q[ord_head];
+    wire                   do_wr          = wr_en && !beat_full;
+    wire                   do_pop         = pop_beat_en && rd_valid;
+    wire                   do_alloc       = alloc_en && !alloc_empty;
+    wire                   do_free        = free_en && head_valid;
+    wire [BEAT_ADDR_W-1:0] rd_ptr_plus1   = rd_ptr + {{(BEAT_ADDR_W-1){1'b0}}, 1'b1};
+    wire [BEAT_ADDR_W-1:0] rd_addr_next   = do_pop ? rd_ptr_plus1 : rd_ptr;
+    wire                   rd_wr_hazard   = do_wr && (wr_ptr == rd_addr_next);
+
+    assign beat_full      = (beat_cnt_used == BEAT_DEPTH_C);
+    assign rd_valid       = (beat_cnt_used != {LEN_W{1'b0}}) && rd_prefetched;
+    assign rd_data        = rd_data_q;
+    assign alloc_empty    = (free_cnt == {(PTR_W+1){1'b0}});
+    assign alloc_ptr      = alloc_empty ? {PTR_W{1'b0}} : free_top_ptr;
+    assign head_ptr       = ord_head_slot;
+    assign head_valid     = (ord_cnt != {(PTR_W+1){1'b0}});
+    assign head_committed = slot_committed[ord_head_slot];
+    assign head_beats     = len_beats_mem[ord_head_slot];
+    assign head_lastkeep  = len_keep_mem[ord_head_slot];
+
+    always @(posedge clk) begin
+        if (do_wr)
+            beat_mem[wr_ptr] <= wr_data;
+        rd_data_q <= beat_mem[rd_addr_next];
+    end
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            wr_ptr <= 0; rd_ptr <= 0;
-            free_cnt <= PKT_SLOTS;
-            ord_head <= 0; ord_tail <= 0;
-            for (i = 0; i < PKT_SLOTS; i = i + 1) begin
-                free_stack[i] <= i[PTR_W-1:0];
-                slot_committed[i] <= 1'b0;
-            end
+            wr_ptr          <= {BEAT_ADDR_W{1'b0}};
+            rd_ptr          <= {BEAT_ADDR_W{1'b0}};
+            beat_cnt_used   <= {LEN_W{1'b0}};
+            rd_prefetched   <= 1'b0;
+            free_cnt        <= PKT_SLOTS_C;
+            free_stack_flat <= init_free_stack;
+            slot_committed  <= {PKT_SLOTS{1'b0}};
+            ord_head        <= {PTR_W{1'b0}};
+            ord_tail        <= {PTR_W{1'b0}};
+            ord_cnt         <= {(PTR_W+1){1'b0}};
         end else begin
-            // alloc and free can coincide; free_cnt is updated once in the
-            // combined case at the end of this block.
-            if (alloc_en && (free_cnt > 0)) begin
-                order_q[ord_tail] <= free_stack[free_cnt-1];
-                ord_tail <= (ord_tail == PKT_SLOTS-1) ? 0 : ord_tail + 1;
-            end
-            if (wr_en) begin
-                beat_mem[wr_ptr[5:0]] <= wr_data;
-                wr_ptr <= (wr_ptr == BEAT_DEPTH-1) ? 7'd0 : wr_ptr + 7'd1;
-            end
+            if (do_wr)
+                wr_ptr <= wr_ptr + {{(BEAT_ADDR_W-1){1'b0}}, 1'b1};
+            if (do_pop)
+                rd_ptr <= rd_ptr_plus1;
+
+            if (rd_wr_hazard)
+                rd_prefetched <= 1'b0;
+            else if (do_pop)
+                rd_prefetched <= (beat_cnt_used > {{(LEN_W-1){1'b0}}, 1'b1}) || do_wr;
+            else if (!rd_prefetched && (beat_cnt_used != {LEN_W{1'b0}}))
+                rd_prefetched <= 1'b1;
+
+            case ({do_wr, do_pop})
+                2'b10:   beat_cnt_used <= beat_cnt_used + {{(LEN_W-1){1'b0}}, 1'b1};
+                2'b01:   beat_cnt_used <= beat_cnt_used - {{(LEN_W-1){1'b0}}, 1'b1};
+                default: beat_cnt_used <= beat_cnt_used;
+            endcase
+
             if (commit_en) begin
-                len_beats_mem[commit_ptr[3:0]] <= commit_beats;
-                len_keep_mem[commit_ptr[3:0]]  <= commit_lastkeep;
-                slot_committed[commit_ptr[3:0]] <= 1'b1;
+                len_beats_mem[commit_ptr]  <= commit_beats;
+                len_keep_mem[commit_ptr]   <= commit_lastkeep;
+                slot_committed[commit_ptr] <= 1'b1;
             end
-            if (pop_beat_en && rd_valid) begin
-                rd_ptr <= (rd_ptr == BEAT_DEPTH-1) ? 7'd0 : rd_ptr + 7'd1;
+
+            if (do_alloc) begin
+                order_q[ord_tail] <= free_top_ptr;
+                ord_tail          <= ord_tail + {{(PTR_W-1){1'b0}}, 1'b1};
             end
-            if (free_en && (ord_tail != ord_head)) begin
-                if (alloc_en && (free_cnt > 0))
-                    free_stack[free_cnt-1] <= order_q[ord_head]; // replace popped top
+            if (do_free) begin
+                if (do_alloc)
+                    free_stack_flat[alloc_slot_idx*PTR_W +: PTR_W] <= ord_head_slot;
                 else
-                    free_stack[free_cnt] <= order_q[ord_head];
-                ord_head <= (ord_head == PKT_SLOTS-1) ? 0 : ord_head + 1;
-                slot_committed[order_q[ord_head][3:0]] <= 1'b0;
+                    free_stack_flat[free_cnt[PTR_W-1:0]*PTR_W +: PTR_W] <= ord_head_slot;
+                ord_head                      <= ord_head + {{(PTR_W-1){1'b0}}, 1'b1};
+                slot_committed[ord_head_slot] <= 1'b0;
             end
-            case ({(alloc_en && (free_cnt > 0)),
-                   (free_en && (ord_tail != ord_head))})
-                2'b10: free_cnt <= free_cnt - 1;
-                2'b01: free_cnt <= free_cnt + 1;
-                default: free_cnt <= free_cnt;
+            case ({do_alloc, do_free})
+                2'b10: begin
+                    free_cnt <= free_cnt - {{PTR_W{1'b0}}, 1'b1};
+                    ord_cnt  <= ord_cnt + {{PTR_W{1'b0}}, 1'b1};
+                end
+                2'b01: begin
+                    free_cnt <= free_cnt + {{PTR_W{1'b0}}, 1'b1};
+                    ord_cnt  <= ord_cnt - {{PTR_W{1'b0}}, 1'b1};
+                end
+                default: begin
+                    free_cnt <= free_cnt;
+                    ord_cnt  <= ord_cnt;
+                end
             endcase
         end
     end
+
+`ifdef FORMAL
+    reg f_past_valid = 1'b0;
+    always @(posedge clk) begin
+        f_past_valid <= 1'b1;
+        if (!f_past_valid) begin
+            assume(!rst_n);
+        end else begin
+            assume(rst_n);
+            assert((free_cnt + ord_cnt) == PKT_SLOTS_C);
+            assert(free_cnt <= PKT_SLOTS_C);
+            assert(ord_cnt <= PKT_SLOTS_C);
+            assert(beat_cnt_used <= BEAT_DEPTH_C);
+            assert(alloc_empty == (free_cnt == {(PTR_W+1){1'b0}}));
+            assert(beat_full == (beat_cnt_used == BEAT_DEPTH_C));
+            assert(!rd_valid || (beat_cnt_used != {LEN_W{1'b0}}));
+            assert(head_valid == (ord_cnt != {(PTR_W+1){1'b0}}));
+        end
+    end
+`endif
 endmodule

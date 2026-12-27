@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="NetCore-X1: realistic single-pipe 100GbE Verilog-2001 RTL and P4_16 packet-processing core with interactive n8n-style architecture node graph, deep RTL specs, and verified proofs.">
+  <meta name="theme-color" content="#0c0a09" id="themeColorMeta">
+  <title>NetCore-X1 — Realistic 100GbE RTL + P4 Core</title>
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a href="#verification" class="announce">
+    <span>BRAM refactor cut ECP5 FFs by 56.3% — 89 sim checks, 4/4 Z3 formal BMC &amp; BMv2 11/11 packet diff verified</span>
+    <span class="announce-arrow" aria-hidden="true">→</span>
+  </a>
+
+  <header class="navbar">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <button class="btn-ghost btn-icon mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle menu" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <a href="#hero" class="brand">
+          <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <polygon points="16,2 29,9.5 29,22.5 16,30 3,22.5 3,9.5" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.5"/>
+            <polygon points="16,7 24,11.5 24,20.5 16,25 8,20.5 8,11.5" fill="#c026d3" fill-opacity="0.85"/>
+            <path d="M16 2v5M29 9.5l-5 2M29 22.5l-5-2M16 30v-5M3 22.5l5-2M3 9.5l5 2" stroke="currentColor" stroke-width="1.2"/>
+          </svg>
+          <span class="brand-name"><span class="brand-light">netcore</span><span class="brand-bold">x1</span></span>
+        </a>
+        <ul class="nav-links">
+          <li><a href="#concept" class="btn-ghost">Concept</a></li>
+          <li><a href="#nodes" class="btn-ghost">Node Graph</a></li>
+          <li><a href="#deep-dive" class="btn-ghost">Deep Dive</a></li>
+          <li><a href="#playground" class="btn-ghost">Demos</a></li>
+          <li><a href="#verification" class="btn-ghost">Proofs</a></li>
+        </ul>
+      </div>
+
+      <div class="nav-right">
+        <button class="search-trigger" id="searchTrigger" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <span>Search documentation...</span>
+          <kbd class="kbd">⌘ K</kbd>
+        </button>
+        <hr class="nav-sep">
+        <a href="#verification" class="star-pill" title="Verified RTL checks">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>
+          <span>89 PASS</span>
+        </a>
+        <hr class="nav-sep">
+        <button class="btn-ghost btn-icon" id="themeToggle" type="button" aria-label="Toggle theme">
+          <svg id="themeIconSun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+          <svg id="themeIconMoon" class="hidden" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+    </div>
+    <nav class="mobile-drawer" id="mobileDrawer">
+      <a href="#concept">Concept &amp; Philosophy</a>
+      <a href="#nodes">Interactive Node Graph</a>
+      <a href="#deep-dive">Architecture Deep Dive</a>
+      <a href="#modules">Module Strip</a>
+      <a href="#playground">Live Demos</a>
+      <a href="#fpga">ECP5 Synth</a>
+      <a href="#verification">Proofs</a>
+      <button class="btn btn-secondary" id="mobileSearchBtn" type="button">Search documentation (⌘ K)</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="hero" class="hero">
+      <svg class="hero-grid" aria-hidden="true">
+        <defs>
+          <pattern id="dashedGrid" width="30" height="30" patternUnits="userSpaceOnUse">
+            <path d="M.5 30V.5H30" fill="none" stroke="var(--grid-stroke)" stroke-dasharray="4 2"/>
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#dashedGrid)"/>
+      </svg>
+
+      <svg class="hero-spotlight" viewBox="0 0 3787 2842" fill="none" aria-hidden="true">
+        <g filter="url(#spotBlur)">
+          <ellipse cx="1924.71" cy="273.501" rx="1924.71" ry="273.501" transform="matrix(-0.822377 -0.568943 -0.568943 0.822377 3631.88 2291.09)" fill="var(--spotlight-color)"/>
+        </g>
+        <defs>
+          <filter id="spotBlur" x="0.86" y="0.84" width="3785.16" height="2840.26" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+            <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+            <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+            <feGaussianBlur stdDeviation="151" result="effect1_foregroundBlur"/>
+          </filter>
+        </defs>
+      </svg>
+
+      <hgroup class="hero-content">
+        <h1 class="hero-h1">Packet pipelines built to be verified.</h1>
+        <p class="hero-sub">
+          Realistic single-pipe <strong>100GbE</strong> core in <strong>Verilog-2001</strong> and <strong>P4_16</strong>.
+          Explore the full architecture as an interactive <strong>node workflow</strong>, inspect exact bitfield layouts, and verify every metric with <strong>Icarus</strong>, <strong>Verilator</strong>, <strong>Z3 BMC</strong>, <strong>BMv2</strong>, and <strong>Yosys ECP5</strong>.
+        </p>
+      </hgroup>
+
+      <div class="hero-ctas">
+        <a href="#nodes" class="btn btn-lg btn-primary hero-btn">
+          <span>Open Node Graph</span>
+          <span class="cta-arrow" aria-hidden="true">→</span>
+        </a>
+        <a href="#concept" class="btn btn-lg btn-secondary hero-btn">
+          <svg class="cta-star" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <span>Read Concept</span>
+        </a>
+      </div>
+
+      <div class="scroll-mouse" aria-hidden="true"><div class="scroll-dot"></div></div>
+      <div class="hero-count">11 RTL modules · 13-cycle T1 · 89 checks passing.</div>
+    </section>
+
+    <section id="concept" class="band band-ruled">
+      <hgroup class="band-header">
+        <span class="eyebrow">01 · CONCEPT &amp; ENGINEERING PHILOSOPHY</span>
+        <h2 class="band-h2">Grounded in real silicon math.</h2>
+        <h3 class="band-h3">Why NetCore-X1 dropped speculative 5 nm / 800 Gbps hype for a synthesizable, formally checked 100GbE SmartNIC core you can inspect end-to-end.</h3>
+      </hgroup>
+
+      <div class="kpi-strip">
+        <div class="kpi-card">
+          <span class="kpi-label">Internal Raw BW</span>
+          <span class="kpi-val">128 Gbps</span>
+          <span class="kpi-formula">512 b × 250 MHz (target, not STA-closed)</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">100GbE 64B Line Rate</span>
+          <span class="kpi-val">148.81 Mpps</span>
+          <span class="kpi-formula">100e9 / ((64 + 20) × 8) incl. IFG + preamble</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Beat-0 Headroom</span>
+          <span class="kpi-val">1.68×</span>
+          <span class="kpi-formula">250 Mpps peak / 148.81 Mpps worst-case</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Open-Source ASIC Note</span>
+          <span class="kpi-val">50–150 MHz</span>
+          <span class="kpi-formula">Typical SKY130 / IHP SG13G2 digital speed</span>
+        </div>
+      </div>
+
+      <div class="concept-grid">
+        <div class="concept-card">
+          <div class="concept-card-head">
+            <span class="badge badge-warn">PROBLEM → DECISION</span>
+            <h3 class="concept-title">From Slideware Draft to Verifiable Core</h3>
+          </div>
+          <p class="concept-lead">Every block in NetCore-X1 must compile in open-source tools, synthesize without blowing memory, and expose exact limits rather than marketing estimates.</p>
+          <div class="evo-list">
+            <div class="evo-row">
+              <span class="evo-key">Node &amp; Clock</span>
+              <span class="evo-old">5 nm · Dual 1.0 GHz · 800 Gbps</span>
+              <span class="evo-arrow" aria-hidden="true">→</span>
+              <span class="evo-new">Single-pipe 512b · 250 MHz nominal FPGA target</span>
+            </div>
+            <div class="evo-row">
+              <span class="evo-key">Metadata Bus</span>
+              <span class="evo-old">PHV 801b · DESC 801b (copied beat 0)</span>
+              <span class="evo-arrow" aria-hidden="true">→</span>
+              <span class="evo-new">PHV 194b (-75.8%) · DESC 135b (-83.1%)</span>
+            </div>
+            <div class="evo-row">
+              <span class="evo-key">ACL TCAM</span>
+              <span class="evo-old">8×512 (Yosys std::bad_alloc)</span>
+              <span class="evo-arrow" aria-hidden="true">→</span>
+              <span class="evo-new">4×16 × 2 shadows, 3-stage priority tree</span>
+            </div>
+            <div class="evo-row">
+              <span class="evo-key">LPM Masks</span>
+              <span class="evo-old">case ROM (16 $memrd_v2 share blowup)</span>
+              <span class="evo-arrow" aria-hidden="true">→</span>
+              <span class="evo-new">Parallel CIDR (e_plen &gt; mb), 0 ROM bits</span>
+            </div>
+            <div class="evo-row">
+              <span class="evo-key">Packet Buffer</span>
+              <span class="evo-old">Async FF beat_mem (56,383 FFs)</span>
+              <span class="evo-arrow" aria-hidden="true">→</span>
+              <span class="evo-new">Sync-read 1W1R BRAM (15 DP16KD, -56.3% FF)</span>
+            </div>
+            <div class="evo-row">
+              <span class="evo-key">Control Plane</span>
+              <span class="evo-old">Hardcoded valid=1 (no delete)</span>
+              <span class="evo-arrow" aria-hidden="true">→</span>
+              <span class="evo-new">CMD 126b · explicit valid[123] · 0 unused bits</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="concept-card">
+          <div class="concept-card-head">
+            <span class="badge badge-ok">6 CORE INVARIANTS</span>
+            <h3 class="concept-title">Hardware Guarantees Baked Into RTL</h3>
+          </div>
+          <p class="concept-lead">Instead of patching bugs in software, structural invariants prevent packet corruption, buffer overflow, and combinational loops by construction.</p>
+          <div class="inv-grid">
+            <div class="inv-item">
+              <span class="inv-num">01</span>
+              <div class="inv-body">
+                <strong>True Zero-Copy Beat 0</strong>
+                <span>All beats <code>0..N</code> stay in <code>pkt_buffer_ctrl</code> BRAM. Only a 288b header slice enters the parser; beat 0 is never replicated in pipeline FFs.</span>
+              </div>
+            </div>
+            <div class="inv-item">
+              <span class="inv-num">02</span>
+              <div class="inv-body">
+                <strong>No-Overflow Slot Accounting</strong>
+                <span>Every accepted beat 0 allocates 1 of 16 slots and emits 1 descriptor freed only in <code>S_FREE</code>: <code>in_flight + desc_cnt + dep &lt;= 16</code>.</span>
+              </div>
+            </div>
+            <div class="inv-item">
+              <span class="inv-num">03</span>
+              <div class="inv-body">
+                <strong>No-Loop Backpressure</strong>
+                <span><code>s_tready = ~buf_beat_full &amp; (~beat_is_first | ~buf_alloc_empty)</code> reads registered occupancy only, never <code>m_tready</code>.</span>
+              </div>
+            </div>
+            <div class="inv-item">
+              <span class="inv-num">04</span>
+              <div class="inv-body">
+                <strong>End-to-End Drop-Lock</strong>
+                <span>Any drop (parse, bad csum, TTL&lt;=1, ACL, LPM miss) locks <code>drop=1</code>, zeroes <code>egress_port</code>, suppresses offload tags, and frees all beats.</span>
+              </div>
+            </div>
+            <div class="inv-item">
+              <span class="inv-num">05</span>
+              <div class="inv-body">
+                <strong>Atomic Shadow-Bank Swap</strong>
+                <span>Updates write to the inactive TCAM shadow bank via CDC; one <code>CMD_KIND_SWAP</code> flips <code>active_shadow</code> cleanly on a single clock edge.</span>
+              </div>
+            </div>
+            <div class="inv-item">
+              <span class="inv-num">06</span>
+              <div class="inv-body">
+                <strong>OR-Only Offload Policy Tag</strong>
+                <span><code>offload_flags[1:0]</code> combines anomaly (<code>bit 1</code>) and crypto (<code>bit 0</code>) via bitwise OR. No hidden cipher or AI hardware is claimed.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="goal-banner">
+        <div class="goal-col">
+          <span class="goal-k">DESIGN TARGET</span>
+          <p>Educational &amp; reproducible SmartNIC core reference pairing RTL with a byte-accurate P4_16 (<code>v1model</code>) twin — zero comments in code, 100% reproducible open-source verification.</p>
+        </div>
+        <div class="goal-col">
+          <span class="goal-k">DUAL-MODEL PARITY</span>
+          <p>Same ruleset runs in Icarus Verilog <code>tb_netcore_x1_top</code> (89 PASS across 6 suites) and Docker BMv2 <code>simple_switch</code> (11/11 cases, 7 byte-exact forwards, 4 drops).</p>
+        </div>
+        <div class="goal-col">
+          <span class="goal-k">HONEST BOUNDARY</span>
+          <p>CMAC/RS-FEC, PCIe DMA, ciphers, CMS telemetry, and VOQ traffic management sit outside the 512b AXI-Stream boundary. Uncompleted <code>nextpnr</code> Fmax stays marked <strong>N/A</strong>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="nodes" class="band band-ruled">
+      <hgroup class="band-header">
+        <span class="eyebrow">02 · INTERACTIVE WORKFLOW GRAPH</span>
+        <h2 class="band-h2">Architecture Node Canvas</h2>
+        <h3 class="band-h3">n8n-style interactive graph of every clock domain, lookup table, BRAM zero-copy bypass, and control-plane CDC branch. Drag nodes, filter buses, or run a live packet trace.</h3>
+      </hgroup>
+
+      <div class="flow-shell">
+        <div class="flow-toolbar">
+          <div class="flow-toolbar-group">
+            <span class="flow-pill-label">SCENARIO</span>
+            <button class="flow-btn" data-flow-preset="t1" type="button">T1 Fast L3</button>
+            <button class="flow-btn" data-flow-preset="t11" type="button">T11 Combined</button>
+            <button class="flow-btn" data-flow-preset="t4" type="button">T4 TTL Drop</button>
+            <button class="flow-btn" data-flow-preset="frag" type="button">FRAG Skip</button>
+            <button class="flow-btn flow-btn-accent" data-flow-preset="cdc" type="button">CDC Swap</button>
+          </div>
+          <div class="flow-toolbar-group">
+            <button class="flow-btn flow-btn-play" id="flowPlayBtn" type="button">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              <span>Animate Flow</span>
+            </button>
+            <div class="flow-filter-bar" id="flowLayerFilters" role="group" aria-label="Filter bus layers">
+              <button class="flow-chip active" data-layer="all" type="button">All</button>
+              <button class="flow-chip" data-layer="data" type="button">Data</button>
+              <button class="flow-chip" data-layer="meta" type="button">PHV/DESC</button>
+              <button class="flow-chip" data-layer="bram" type="button">BRAM</button>
+              <button class="flow-chip" data-layer="cdc" type="button">CDC</button>
+            </div>
+            <div class="flow-zoom-bar">
+              <button class="flow-icon-btn" id="zoomOutBtn" type="button" aria-label="Zoom out">−</button>
+              <span class="flow-zoom-val" id="zoomReadout">100%</span>
+              <button class="flow-icon-btn" id="zoomInBtn" type="button" aria-label="Zoom in">+</button>
+              <button class="flow-icon-btn" id="fitGraphBtn" type="button" title="Fit to view">Fit</button>
+              <button class="flow-icon-btn" id="resetLayoutBtn" type="button" title="Reset node positions">Reset</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-workspace">
+          <div class="flow-viewport" id="flowViewport" aria-label="Interactive NetCore-X1 node graph">
+            <div class="flow-stage" id="flowStage">
+              <svg class="flow-edges" id="flowEdges" width="1680" height="700" viewBox="0 0 1680 700" aria-hidden="true"></svg>
+              <div class="flow-lanes" aria-hidden="true">
+                <div class="lane-tag lane-cfg" style="left:36px;top:20px;">DOMAIN: cfg_clk · CONTROL PLANE (CMD_W = 126b)</div>
+                <div class="lane-tag lane-clk" style="left:36px;top:210px;">DOMAIN: clk (250 MHz target) · SINGLE-PIPE METADATA DATAPATH</div>
+                <div class="lane-tag lane-bram" style="left:36px;top:514px;">DOMAIN: clk · ZERO-COPY PAYLOAD BUFFER (15 DP16KD BRAM · 4 KB)</div>
+              </div>
+              <div class="flow-nodes-layer" id="flowNodesLayer"></div>
+              <svg class="flow-pulses" id="flowPulses" width="1680" height="700" viewBox="0 0 1680 700" aria-hidden="true"></svg>
+            </div>
+
+            <div class="flow-legend" aria-hidden="true">
+              <span class="legend-item"><i class="lg-line lg-data"></i>512b AXI-S</span>
+              <span class="legend-item"><i class="lg-line lg-meta"></i>PHV 194b / DESC 135b</span>
+              <span class="legend-item"><i class="lg-line lg-bram"></i>BRAM / ptr / rd_data_q</span>
+              <span class="legend-item"><i class="lg-line lg-cdc"></i>CDC 126b / cfg_we</span>
+              <span class="legend-item"><i class="lg-line lg-bp"></i>Backpressure</span>
+            </div>
+            <div class="flow-hint">Drag nodes · Drag empty space to pan · Click node to inspect</div>
+          </div>
+
+          <aside class="node-inspector" id="nodeInspector" aria-live="polite"></aside>
+        </div>
+
+        <div class="flow-quick-rail" id="flowQuickRail" aria-label="Quick node selector"></div>
+      </div>
+    </section>
+
+    <section id="deep-dive" class="band band-ruled">
+      <hgroup class="band-header">
+        <span class="eyebrow">03 · ARCHITECTURE DEEP DIVE</span>
+        <h2 class="band-h2">Bitfields, timing &amp; boundaries.</h2>
+        <h3 class="band-h3">Exact offsets from <code>rtl/netcore_pkg.vh</code>, cycle-by-cycle valid alignment measured at 13 cycles, CDC Gray-code protocol, and honest external boundaries.</h3>
+      </hgroup>
+
+      <div class="deep-shell">
+        <div class="tabs-list deep-tabs" role="tablist" id="deepTabs">
+          <button class="tab-btn" role="tab" aria-selected="true" data-deep="bitfields">Bitfield Layouts</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-deep="timing">13-Cycle Timing</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-deep="cdc">Clock &amp; CDC</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-deep="boundary">External Boundary</button>
+        </div>
+        <div class="inner-card deep-panel" id="deepPanel"></div>
+      </div>
+    </section>
+
+    <section id="modules" class="band band-ruled">
+      <hgroup class="band-header">
+        <span class="eyebrow">04 · MODULE CATALOG</span>
+        <h2 class="band-h2">RTL &amp; P4 building blocks.</h2>
+        <h3 class="band-h3">Zero-comment Verilog-2001/2005 modules with zero Verilator lint pragmas and a matching BMv2 P4_16 reference.</h3>
+      </hgroup>
+      <div class="marquee-shell">
+        <div class="marquee-track" id="moduleMarquee"></div>
+      </div>
+    </section>
+
+    <section id="playground" class="band band-ruled">
+      <hgroup class="band-header">
+        <span class="eyebrow">05 · INTERACTIVE LAB</span>
+        <h2 class="band-h2">Live Demos &amp; Proofs</h2>
+        <h3 class="band-h3">Packet simulator synced to the node canvas above, RFC 1624 arithmetic, ECP5 synthesis comparison, CDC encoder, and complete proof matrix.</h3>
+      </hgroup>
+
+      <div class="demo-stack">
+        <article class="demo-stage" id="simDemo">
+          <div class="stage-toolbar">
+            <span class="stage-label">netcore_x1_top · 13-cycle datapath simulator (synced with Node Graph)</span>
+            <div class="toolbar-actions">
+              <button class="btn btn-primary" id="copySimBtn" type="button" style="height:32px;font-size:0.75rem;">Copy JSON</button>
+              <button class="btn-ghost btn-icon" id="resetSimBtn" type="button" aria-label="Reset packet" title="Reset">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="stage-body">
+            <div class="stage-head">
+              <h3 class="stage-title">Packet Pipeline Simulator</h3>
+              <p class="stage-sub">Exact logic mirroring <code>netcore_parser_512b</code>, <code>tcam_acl_lookup</code> (4×16), <code>lpm_ipv4_lookup</code> (16), and <code>crypto_policy_exact</code> (16). Running a packet updates the node graph live.</p>
+            </div>
+            <div class="tabs-list" role="tablist" id="pktPresetTabs">
+              <button class="tab-btn" role="tab" aria-selected="true" data-preset="t1">Fast L3 (T1)</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-preset="t11">Combined (T11)</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-preset="t4">TTL=1 Drop (T4)</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-preset="frag">Fragment / Bad</button>
+            </div>
+            <div class="inner-card">
+              <div>
+                <div class="card-title">Packet Stimulus</div>
+                <p class="card-desc">Active rules: TCAM anomaly <code>10.0.0.1:80/tcp</code>, <code>10.0.0.7:8080/tcp</code> · LPM <code>10.0.0.0/24 → 7</code> · Crypto tag <code>10.0.0.1:443</code>, <code>10.0.0.7:8080</code>.</p>
+              </div>
+              <div class="controls-grid">
+                <div class="field">
+                  <label for="simDstIp">dst_ip</label>
+                  <input id="simDstIp" type="text" value="10.0.0.5">
+                </div>
+                <div class="field">
+                  <label for="simDport">l4_dport</label>
+                  <input id="simDport" type="number" min="0" max="65535" value="1234">
+                </div>
+                <div class="field">
+                  <label for="simProto">ip_proto</label>
+                  <select id="simProto">
+                    <option value="6" selected>TCP (6)</option>
+                    <option value="17">UDP (17)</option>
+                    <option value="1">ICMP (1)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="simTtl">ip_ttl</label>
+                  <input id="simTtl" type="number" min="0" max="255" value="64">
+                </div>
+                <div class="field">
+                  <label for="simEtype">ethertype</label>
+                  <select id="simEtype">
+                    <option value="0x0800" selected>IPv4 (0x0800)</option>
+                    <option value="0x0806">ARP (0x0806)</option>
+                    <option value="0x8100">VLAN (0x8100)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="simIhl">ipv4_ihl</label>
+                  <select id="simIhl">
+                    <option value="5" selected>5 (20 B)</option>
+                    <option value="6">6 (options)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="check-row">
+                <label class="check-label"><input type="checkbox" id="simFrag"> fragOffset != 0 (0x00B9)</label>
+                <label class="check-label"><input type="checkbox" id="simBadCsum"> corrupt IPv4 checksum</label>
+                <label class="check-label"><input type="checkbox" id="simTrunc"> truncated &lt; 34 B</label>
+              </div>
+              <div class="pipe-strip" id="pipeStrip"></div>
+              <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;" id="simBadges"></div>
+              <pre class="code-block" id="simOutput"></pre>
+              <div class="card-footer">
+                <a href="#nodes" class="btn btn-secondary" id="jumpNodeBtn">Trace in Node Graph</a>
+                <button class="btn btn-primary" id="runSimBtn" type="button">Run Packet</button>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="demo-stage" id="csumDemo">
+          <div class="stage-toolbar">
+            <span class="stage-label">netcore_ma_stage2_lpm · RFC 1624 end-around carry</span>
+            <div class="toolbar-actions">
+              <button class="btn btn-secondary" data-edge="FEFF" type="button" style="height:30px;font-size:0.75rem;">0xFEFF</button>
+              <button class="btn btn-secondary" data-edge="FFFF" type="button" style="height:30px;font-size:0.75rem;">0xFFFF</button>
+              <button class="btn btn-secondary" data-edge="0000" type="button" style="height:30px;font-size:0.75rem;">0x0000</button>
+            </div>
+          </div>
+          <div class="stage-body">
+            <div class="stage-head">
+              <h3 class="stage-title">RFC 1624 Checksum Calculator</h3>
+              <p class="stage-sub">Incremental update for <code>{TTL, proto}</code> using <code>HC' = ~(~HC + ~m + m')</code>, matching Stage 2 RTL and Python T8 edges.</p>
+            </div>
+            <div class="inner-card">
+              <div class="controls-grid">
+                <div class="field">
+                  <label for="csumOld">old_csum (hex)</label>
+                  <input id="csumOld" type="text" value="FEFF">
+                </div>
+                <div class="field">
+                  <label for="csumTtl">old_ttl (2..255)</label>
+                  <input id="csumTtl" type="number" min="2" max="255" value="64">
+                </div>
+                <div class="field">
+                  <label for="csumProto">ip_proto</label>
+                  <select id="csumProto">
+                    <option value="6" selected>TCP (6)</option>
+                    <option value="17">UDP (17)</option>
+                    <option value="1">ICMP (1)</option>
+                  </select>
+                </div>
+              </div>
+              <pre class="code-block" id="csumOutput"></pre>
+            </div>
+          </div>
+        </article>
+
+        <article class="demo-stage" id="fpga">
+          <div class="stage-toolbar">
+            <span class="stage-label">yosys 0.33 synth_ecp5 · LFE5U-85F-CABGA381</span>
+            <span class="badge badge-ok" id="pnrBadge">BRAM INFERRED</span>
+          </div>
+          <div class="stage-body">
+            <div class="stage-head">
+              <h3 class="stage-title">ECP5-85F Synthesis Comparison</h3>
+              <p class="stage-sub">Measured before and after converting <code>beat_mem</code> (<code>64×512</code>) to synchronous-read 1W1R Block RAM.</p>
+            </div>
+            <div class="tabs-list" role="tablist" id="fpgaTabs">
+              <button class="tab-btn" role="tab" aria-selected="true" data-fpga="bars">Utilization Diff</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-fpga="table">Exact Cell Table</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-fpga="pnr">P&amp;R Status</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-fpga="storage">RTL Bit Budget</button>
+            </div>
+            <div class="inner-card" id="fpgaPanel"></div>
+          </div>
+        </article>
+
+        <article class="demo-stage" id="cdcDemo">
+          <div class="stage-toolbar">
+            <span class="stage-label">cdc_async_fifo · CMD_W = 126 bits (0 unused bits)</span>
+            <button class="btn btn-primary" id="copyCmdBtn" type="button" style="height:32px;font-size:0.75rem;">Copy Hex</button>
+          </div>
+          <div class="stage-body">
+            <div class="stage-head">
+              <h3 class="stage-title">CDC Command Word Encoder</h3>
+              <p class="stage-sub">Encodes control-plane words decoded by <code>netcore_x1_top</code> with explicit <code>valid</code> bit <code>[123]</code> for install and delete.</p>
+            </div>
+            <div class="tabs-list" role="tablist" id="cmdTabs">
+              <button class="tab-btn" role="tab" aria-selected="true" data-kind="0">TCAM Write</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-kind="2">LPM Write</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-kind="3">Crypto Tag</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-kind="1">Shadow Swap</button>
+            </div>
+            <div class="inner-card">
+              <div class="controls-grid" id="cmdFields"></div>
+              <pre class="code-block" id="cmdOutput"></pre>
+            </div>
+          </div>
+        </article>
+
+        <article class="demo-stage" id="verification">
+          <div class="stage-toolbar">
+            <span class="stage-label">reports/verification_report.md · 2026-12-27</span>
+            <span class="badge badge-ok">EXIT CODE 0</span>
+          </div>
+          <div class="stage-body">
+            <div class="stage-head">
+              <h3 class="stage-title">Verification &amp; Proof Matrix</h3>
+              <p class="stage-sub">Honest comparison of historical commit <code>3c41ec4</code> vs the current session — every number from executed tools.</p>
+            </div>
+            <div class="tabs-list" role="tablist" id="verifyTabs">
+              <button class="tab-btn" role="tab" aria-selected="true" data-verify="current">Current Proofs</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-verify="old">Old vs New</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-verify="bmv2">BMv2 Trace</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-verify="oos">Not Claimed</button>
+            </div>
+            <div class="inner-card" id="verifyPanel"></div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>© 2026 <strong>netcorex1</strong></span>
+      <span>Realistic 100GbE RTL + P4 core · zero comments in code · zero speculative specs</span>
+    </div>
+  </footer>
+
+  <div class="cmd-backdrop" id="cmdPalette" role="dialog" aria-modal="true" aria-label="Search documentation">
+    <div class="cmd-dialog">
+      <input class="cmd-input" id="cmdSearchInput" type="text" placeholder="Search concept, nodes, bitfields, modules, or proofs..." autocomplete="off">
+      <div class="cmd-results" id="cmdResults"></div>
+    </div>
+  </div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

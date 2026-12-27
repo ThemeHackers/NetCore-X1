@@ -1,114 +1,52 @@
-# NetCore-X1 — 800 Gbps Programmable NPU / SmartNIC (RTL + P4 golden model)
+# NetCore-X1 — Realistic 100GbE Packet-Processing Core (RTL + P4)
 
-Behavioral, synthesizable-clock-domain **Verilog-2001** model of the
-datapath: dual-pipe 512-bit parser → banked TCAM ACL (8×512, 3-level tree
-encoder) → LPM + RFC 1624 → crypto policy → deparser, with a 500 MHz ↔
-1 GHz async-FIFO CDC and shadow-bank atomic rule swaps.
+Synthesizable **Verilog-2001/2005** RTL and aligned **P4_16 (`v1model`)** reference model for a single-pipe **100GbE-class FPGA SmartNIC packet-processing core** (512-bit AXI-Stream @ 250 MHz nominal internal target: `128 Gbps` raw vs `148.81 Mpps` 100GbE 64B line rate).
 
-This repository supersedes the v1 design summary
-(`NetCore-X1_Chip_Design_Summary_Final.docx`, 6 chapters). The source
-document was audited chapter-by-chapter against this repo — every item is
-marked *implemented*, *superseded by*, *background*, or *explicitly out
-of scope* in `docs/spec_matrix.md` § Source-document traceability — and
-then removed from the workspace at the owner's request (23 Dec 2026). The
-v1→current specification delta (chiplet→monolithic, 1.6 Tbps→800 Gbps,
-Gen5→Gen6, 128-bit→dual 512-bit, ≤75 W→≤165 W card) is tabulated in
-`docs/architecture.md` §6, so no specification content is lost.
+All speculative 5 nm / 1 GHz / 800 Gbps / 112G PAM4 SerDes / PCIe Gen6 / 48 MB SRAM / inline cipher / AI anomaly claims and the unused legacy 128-bit parser have been removed. See [docs/architecture.md](file:///c:/Users/1com310568/Downloads/NetCore-X1/docs/architecture.md) for the exact scope and engineering budget.
 
-> Honesty policy: every PASS/FAIL in `reports/verification_report.md` comes
-> from a tool actually executed on the verification host. Anything whose
-> tool is missing is marked **SKIPPED (tool not installed)** — never guessed.
+## Rules
+
+Project rules are enforced in [AGENTS.md](file:///c:/Users/1com310568/Downloads/NetCore-X1/AGENTS.md):
+- Zero comments in all code files (verified by `scripts/check_no_comments.py`).
+- Mandatory environment check before running any test.
+- Realistic, verifiable hardware design only; feasibility check required before proposing new ideas.
 
 ## Layout
 
-```
-docs/ architecture.md (current budget, Hard-IP boundary) · spec_matrix.md (traceability)
-p4/ netcore_x1.p4 (v1model golden model) · rules_bmv2.txt
-rtl/ netcore_pkg.vh · cdc_async_fifo · netcore_parser_512b (+ legacy 128b ref)
- tcam_acl_lookup · netcore_ma_stage1_acl · lpm_ipv4_lookup
- netcore_ma_stage2_lpm · crypto_policy_exact · pkt_buffer_ctrl
- netcore_deparser_512b · netcore_x1_top (single-pipe + dual-pipe wrapper)
-tb/ self-checking testbenches (parser, CDC, TCAM, stage1, stage2, top)
-scripts/ gen_test_vectors.py · run_bmv2_check.py · run_all.ps1 (Windows make-equivalent)
-reports/ verification_report.md (real run results)
-build/ generated artifacts (git-ignored)
-Makefile env | lint | p4 | sim | verify | clean
-```
-
-## Prerequisites
-
-Installed and verified on this host (Windows):
-
-* **Icarus Verilog** (`iverilog`/`vvp`) — required for all simulation.
- Windows: installer from <https://bleyer.org/icarus/> (`C:\iverilog\bin`),
- and also bundled in the OSS CAD Suite below.
-* **OSS CAD Suite** (Yosys 0.72, Verilator 5.055, GTKWave, Icarus 14) —
- portable zip/tgz from YosysHQ, extracted at `D:\tools\oss-cad-suite`;
- add its `bin` and `lib` to PATH. Verilator on Windows must be invoked
- as `verilator_bin.exe` with `VERILATOR_ROOT=<suite>\share\verilator`
- (the extensionless `verilator` launcher is a Perl script).
-* **GNU Make** 3.81 (winget `GnuWin32.Make`) — installed, but the
- `Makefile` recipes are POSIX-shell oriented; on Windows use
- `scripts\run_all.ps1` (verified), on Linux/macOS use `make verify`.
-* **Python 3.14 + Scapy 2.8.0** (`python -m ensurepip`, then
- `python -m pip install scapy`).
-* **Not installable on Windows:** `p4c` / BMv2 `simple_switch` ship Linux
- builds only (no winget/MSYS2 package). Use WSL2 or Docker from an
- elevated shell; `scripts/run_bmv2_check.py` prints the exact commands
- and reports SKIPPED honestly until then.
+- `rtl/` — `netcore_pkg.vh`, `cdc_async_fifo.v`, `netcore_parser_512b.v`, `tcam_acl_lookup.v` (4×16 banked, 2 shadows, balanced 3-stage tree), `netcore_ma_stage1_acl.v`, `lpm_ipv4_lookup.v` (16 prefixes), `netcore_ma_stage2_lpm.v`, `crypto_policy_exact.v` (16 exact policy-tag entries), `pkt_buffer_ctrl.v` (64×512b = 4 KB zero-copy buffer, 16 slots), `netcore_deparser_512b.v`, `netcore_x1_core.v`, `netcore_x1_top.v`.
+- `p4/` — `netcore_x1.p4` (`v1model` golden model, `64/16/16` table sizes), `rules_bmv2.txt`.
+- `tb/` — `tb_parser_512b.v`, `tb_cdc_async_fifo.v`, `tb_tcam_banked.v`, `tb_stage1_acl.v`, `tb_stage2_lpm_csum.v`, `tb_netcore_x1_top.v`.
+- `web/` — Static showcase website inspired by `guarahooks.com` (`index.html`, `styles.css`, `app.js`, `favicon.ico`, `favicon.svg`, `apple-touch-icon.png`) with mobile optimization, dark/light theme, `⌘ K` search, live pipeline simulator, RFC 1624 calculator, ECP5 synthesis comparison, CDC encoder, and proof matrix.
+- `formal/` — `formal_pkt_buffer.v`, `formal_stage1_acl.v`, `formal_stage2_lpm.v`, `formal_cdc_fifo.v`.
+- `scripts/` — `check_no_comments.py`, `gen_test_vectors.py`, `bmv2_packet_diff.py`, `run_bmv2_check.py`, `run_formal.py`, `make_icons.py`, `run_all.ps1`.
+- `docs/` — [architecture.md](file:///c:/Users/1com310568/Downloads/NetCore-X1/docs/architecture.md), [spec_matrix.md](file:///c:/Users/1com310568/Downloads/NetCore-X1/docs/spec_matrix.md).
+- `reports/` — [verification_report.md](file:///c:/Users/1com310568/Downloads/NetCore-X1/reports/verification_report.md).
 
 ## Run
 
-Linux/macOS:
+Windows PowerShell (auto-detects native tools or delegates HDL steps to WSL Ubuntu):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\run_all.ps1 -Clean
+```
+
+Linux / macOS / WSL:
 
 ```sh
-make env && make verify # lint + unit TBs + integration TB + vector check
-make clean
+make clean && make verify
 ```
 
-Windows (PowerShell, no make needed):
+## Verified Snapshot (2026-12-27)
 
-```powershell
-pwsh -File scripts\run_all.ps1
-```
+- No-comment check: **32 files, 0 violations**
+- `iverilog -g2005 -Wall` (12.0, WSL Ubuntu): **PASS, 0 warnings**
+- `verilator --lint-only -Wall` (5.020, WSL Ubuntu): **PASS, 0 warnings, 0 pragmas**
+- `yosys` (0.33, WSL Ubuntu): **PASS** full `netcore_x1_top` (`3,687` RTL cells, `0` ROM bits, `$memrd=1`, `$memwr_v2=1`)
+- `yosys synth_ecp5` (`LFE5U-85F`): **PASS** (`24,648` `TRELLIS_FF` = `29.5%`, `29,973` `LUT4` = `35.8%`, `15` `DP16KD` BRAM = `7.2%`, `58,660` total cells)
+- `nextpnr-ecp5` OOC P&R: **INCOMPLETE** (placed `117.93s`, routed `67,958` nets before host restart; Fmax not yet measured)
+- Formal BMC (`yosys-smtbmc -s z3 --unroll`): **4/4 PASS** (`pkt_buffer d=20`, `stage1 d=8`, `stage2 d=6`, `cdc_fifo d=20`)
+- Simulations: **89 `PASS:` checks, 0 failures** (`beats=130`, `drops=5`, T1 latency = `13` cycles, MTU `1,514 B / 24 beats`, `BP1/BP2`, `SAT1–SAT4`, CDC delete & atomic swap, RFC 1812 checksum validation)
+- Vector check (`py -3` Python 3.14.10 + Scapy 2.7.0): **7/7 Scapy exact byte match**, `errors=0`
+- BMv2 (`p4c 1.2.5.20` / `simple_switch` via Docker `p4lang/p4c:latest`): **ALL PASS (`11/11` cases, `7` byte-exact forwards, `4` drops)**
 
-Individual suites (Windows example):
-
-```powershell
-iverilog -g2005 -Wall -I rtl -s tb_netcore_x1_top -o build\tb_top.vvp rtl\*.v tb\tb_netcore_x1_top.v
-vvp build\tb_top.vvp
-```
-
-## Verification snapshot (detail in reports/verification_report.md)
-
-| Suite | Covers | Result on this host |
-|---|---|---|
-| `tb_parser_512b` | 1-cycle parse, truncated, non-IPv4/ICMP clearing, back-to-back | ALL PASS |
-| `tb_cdc_async_fifo` | CDC order, full/empty, pointer wrap | ALL PASS |
-| `tb_tcam_banked` | Full-scale 8×512 priority (cross-bank/group), shadow swap | ALL PASS |
-| `tb_stage1_acl` | Delay-match, TTL early drop, offload OR, drop-lock | ALL PASS |
-| `tb_stage2_lpm_csum` | Longest prefix, MAC swap, RFC 1624 incl. carry edges | ALL PASS |
-| `tb_netcore_x1_top` | T1–T13 dual-pipe end-to-end, multi-beat, CDC swap live | ALL PASS (13 cycles measured) |
-| `scripts/gen_test_vectors.py` | Golden vectors + independent checksum reference | PASS (Scapy 2.8.0 installed) |
-| Verilator lint | `verilator_bin --lint-only -Wall` (5.055) | PASS, 0 warnings |
-| Yosys check | `hierarchy/proc/opt/check` per module | PASS (8 modules; TCAM array model excluded — Hard macro) |
-| BMv2 (`p4c`/`simple_switch`) | P4 compile + packet diff | SKIPPED — no Windows build; needs WSL2/Docker + admin |
-
-Total: 104 self-checks, 0 failures, `iverilog -Wall` lint clean.
-Run everything with one command (`make verify` or `scripts\run_all.ps1 -Clean`).
-
-## Documents
-
-| File | Contents |
-|---|---|
-| `docs/architecture.md` | target budget, Hard-IP boundary, pipeline/clock design, module interface table, v1→current delta, assumptions & limitations |
-| `docs/spec_matrix.md` | Requirement ↔ P4 ↔ RTL ↔ test traceability, v1 audit dispositions, full source-document (docx) traceability, unverified-items list |
-| `reports/verification_report.md` | Exact commands/tool versions, per-suite results, measured latencies, bugs found & fixed, docx audit & removal record, what is NOT verified |
-
-## Status
-
-See `reports/verification_report.md` for the exact commands run, tool
-versions present on the host, per-suite PASS/FAIL, measured cycle
-latencies, bugs found during audit/bring-up and their fixes, and the list
-of unverified items (ASIC timing, Hard IP, full-size memories, BMv2/Yosys,
-Count-Min Sketch datapath, PCAP replay, FPGA prototype).
+Full old-vs-new comparison and logs are documented in [reports/verification_report.md](file:///c:/Users/1com310568/Downloads/NetCore-X1/reports/verification_report.md).

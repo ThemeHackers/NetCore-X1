@@ -1,47 +1,53 @@
-#!/usr/bin/env python3
-"""run_bmv2_check.py - Compare P4/BMv2 golden model against RTL test vectors.
-
-Honesty rule: if p4c or simple_switch is not installed, this script prints
-"SKIPPED (tool not installed)" and exits 0 WITHOUT claiming any PASS.
-It never fabricates BMv2 output.
-"""
 import os
 import shutil
 import subprocess
 import sys
 
 
-def find(tool):
-    return shutil.which(tool)
-
-
 def main():
-    p4c = find("p4c")
-    sw = find("simple_switch")
-    print("p4c:            %s" % (p4c or "NOT FOUND"))
-    print("simple_switch:  %s" % (sw or "NOT FOUND"))
-    if not p4c or not sw:
-        print("BMv2 CHECK: SKIPPED (tool not installed)")
-        print("P4 golden model (p4/netcore_x1.p4) is provided for review;")
-        print("compile/run steps when tools exist:")
-        print("  p4c --target bmv2 --arch v1model p4/netcore_x1.p4 -o build/netcore_x1.json")
-        print("  simple_switch build/netcore_x1.json ... < p4/rules_bmv2.txt")
-        return 0
+    p4c = shutil.which("p4c")
+    sw = shutil.which("simple_switch")
+    print("p4c (native):           %s" % (p4c or "MISSING"))
+    print("simple_switch (native): %s" % (sw or "MISSING"))
+    if p4c and sw:
+        os.makedirs("build/p4", exist_ok=True)
+        r = subprocess.run([p4c, "--target", "bmv2", "--arch", "v1model",
+                            "p4/netcore_x1.p4", "-o", "build/p4"],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            print(r.stderr, file=sys.stderr)
+            print("BMv2 CHECK: FAIL (p4c compilation failed)")
+            return 1
+        print("p4c compile (native): PASS")
+        r2 = subprocess.run([sys.executable, "scripts/bmv2_packet_diff.py"])
+        return r2.returncode
 
-    os.makedirs("build", exist_ok=True)
-    print("compiling P4 ...")
-    r = subprocess.run([p4c, "--target", "bmv2", "--arch", "v1model",
-                        "p4/netcore_x1.p4", "-o", "build/netcore_x1.json"],
-                       capture_output=True, text=True)
-    print(r.stdout)
-    print(r.stderr, file=sys.stderr)
-    if r.returncode != 0:
-        print("BMv2 CHECK: FAIL (p4c compilation failed)")
-        return 1
-    print("BMv2 CHECK: FAIL (packet-level comparison not implemented in this environment)")
-    print("Next step: replay scenarios from build/test_vectors.json through")
-    print("simple_switch and diff egress bytes against RTL captures.")
-    return 1
+    docker = shutil.which("docker")
+    if docker:
+        chk = subprocess.run([docker, "image", "inspect", "p4lang/p4c:latest"],
+                             capture_output=True, text=True)
+        if chk.returncode == 0:
+            print("p4lang/p4c:latest (docker): FOUND")
+            repo = os.path.abspath(".")
+            cmd = [
+                docker, "run", "--rm",
+                "-v", "%s:/work" % repo,
+                "-w", "/work",
+                "p4lang/p4c:latest",
+                "sh", "-c",
+                "rm -rf build/p4 && mkdir -p build/p4 && p4c --target bmv2 --arch v1model p4/netcore_x1.p4 -o build/p4 && /root/p4-python-venv/bin/python3 scripts/bmv2_packet_diff.py",
+            ]
+            r = subprocess.run(cmd)
+            if r.returncode != 0:
+                print("BMv2 CHECK: FAIL")
+                return 1
+            return 0
+        print("p4lang/p4c:latest (docker): MISSING")
+    else:
+        print("docker: MISSING")
+
+    print("BMv2 CHECK: SKIPPED (tool not installed)")
+    return 0
 
 
 if __name__ == "__main__":

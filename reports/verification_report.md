@@ -1,178 +1,99 @@
 # NetCore-X1 — Verification Report
 
-All results below come from tools actually executed on this host
-(Windows, `C:\Users\SDU-MSI\Downloads\NetCore-X1`). Items whose tools are
-absent are marked **SKIPPED (tool not installed)** — never inferred as PASS.
+All current results below were produced by commands actually executed on the current host on **2026-12-27** (`C:\Users\1com310568\Downloads\NetCore-X1`). Historical baseline results come from git commit `3c41ec4:reports/verification_report.md`.
 
-## 1. Environment (Phase 0 audit, real output)
+## 1. What the Old Verification (`3c41ec4`) Proved vs Did Not Prove
 
-| Tool | Status on this host |
-|---|---|
-| Icarus Verilog `iverilog`/`vvp` | **Installed in Phase 0** (initially NOT FOUND): Icarus Verilog 12.0 (devel) x64 at `C:\iverilog\bin`, added to user PATH |
-| Python | present — 3.14.6 (`python`); `python3` resolves to the Windows Store stub |
-| git | present |
-| Verilator | **Installed** — 5.055 devel, OSS CAD Suite at `D:\tools\oss-cad-suite` (570 MB download, extracted on D: because C: had only ~4 GB free). Invoke via `verilator_bin.exe` with `VERILATOR_ROOT=D:\tools\oss-cad-suite\share\verilator` |
-| Yosys | **Installed** — 0.72+34, same OSS CAD Suite |
-| GTKWave | **Installed** — same suite (`bin\gtkwave.exe`); not invoked headlessly in verify (GUI tool) |
-| p4c / simple_switch / simple_switch_CLI | SKIPPED (tool not installed) — **no Windows build exists** (verified: no winget/MSYS2 package); requires WSL2 or Docker, which need an elevated shell + C: space for the distro image. Exact commands are printed by `scripts/run_bmv2_check.py` |
-| Scapy | **Installed** — 2.8.0 via pip into the main Python 3.14 (`python -m ensurepip` + `pip install scapy`) |
-| GNU make | **Installed** — GnuWin32 Make 3.81 via winget, added to user PATH. Note: the `Makefile` recipes use POSIX shell idioms (`command -v`, `head`); under Windows `cmd.exe` the `env`/`lint` detection misreports tools as absent. The verified Windows entry point remains `scripts/run_all.ps1`; use the `Makefile` on Linux/macOS (or MSYS2 shell) |
+The original report (`3c41ec4`, executed on an earlier Windows host `C:\Users\SDU-MSI\Downloads\NetCore-X1`) tested a conceptual **dual-pipe 2×512-bit @ 1.0 GHz** behavioral model with **104 `PASS:` checks, 0 failures**:
 
-Source baseline `NetCore-X1_Chip_Design_Summary_Final.docx` was read as a
-read-only v1 reference during development; audited and removed at the
-owner's request after traceability was recorded — see §8.
+- **Proved in `3c41ec4`:**
+  - `tb_parser_512b`: P1 normal TCP (fields, hdrChecksum, ptr), P2/P3 truncated `<34B`/`<38B` + recovery, P4 ARP clear, P5 ICMP clear, P6/P7 back-to-back UDP → ICMP.
+  - `tb_cdc_async_fifo`: C1 empty, C2 order across clocks, C3 drain, C4 full @16, C5 post-full drain, C6a/C6b wrap-around bursts.
+  - `tb_tcam_banked` (`8×512` behavioral array): T3a cross-bank priority, T3b cross-group priority, T3c miss, T12 shadow-bank atomic swap.
+  - `tb_stage1_acl`: delay-match alignment, offload OR bitmask (`01|10=11`), `TTL=1` early drop, drop-lock, ACL DROP, `parse_drop`.
+  - `tb_stage2_lpm_csum`: L1 `/24` > `/8`, MAC swap, `TTL-1`, RFC 1624 vs full recompute, L2 miss drop, L3 drop-lock, T8 carry edges (`FEFF→0000`, `FFFF→0100`, `0000→0100`).
+  - `tb_netcore_x1_top` (dual-pipe): T1–T13, 100 B (2-beat) packet, dual-pipe isolation (`pipe0` 13 beats / 4 drops, `pipe1` 1 beat / 0 drops), CDC live shadow swap.
+  - `iverilog -g2005 -Wall`: 0 warnings; `verilator_bin --lint-only -Wall` (5.055): 0 warnings **with `lint_off` pragmas** (`DECLFILENAME`, `MULTITOP`, `PINCONNECTEMPTY`, `UNUSEDSIGNAL`, `BLKSEQ`).
+  - `yosys` (0.72+34): per-module `hierarchy/proc/opt/check` passed on **8 modules only** (excluding TCAM and full top).
+- **NOT proved (or hidden bugs) in `3c41ec4`:**
+  - `p4c` / BMv2 `simple_switch`: **SKIPPED** — actually hid multiple real P4_16 compile/semantic bugs (`NetCoreVerifyChecksum` missing, `if` in parser state, Verilog `{a,b}` tuple syntax instead of `++`, missing `in` directions on `rfc1624_update`, `mark_to_drop` overwritten by `egress_spec = 0`, `acl_filter` default drop, and BMv2 CLI `/` instead of `&&&`).
+  - `yosys` on `tcam_acl_lookup` / full top: **FAILED (`std::bad_alloc`)** even at `2×64`.
+  - `gen_test_vectors.py`: only checked `import scapy` (never compared frame bytes).
+  - No formal verification (`yosys-smtbmc` / `z3`).
+  - No FPGA technology mapping (`synth_ecp5`) or P&R (`nextpnr-ecp5`).
+  - No tests for VLAN `0x8100`, `IHL=6`, non-initial IPv4 fragment, non-contiguous `tkeep`, `totalLen<20`, short non-last beat0, RFC 1812 IPv4 checksum check, rule deletion (`valid=0`), full `1,514 B` MTU (24 beats), `m_tready=0` backpressure, or buffer/slot saturation (`alloc_empty`, `beat_full`).
+  - Retained unused broken legacy `rtl/netcore_parser_128b.v` (deleted in this session).
 
-## 2. Commands executed (final clean run)
+## 2. Current Environment Check (2026-12-27)
 
-```powershell
-& .\scripts\run_all.ps1 -Clean # exit code 0
-```
-
-which runs, in order:
-
-```powershell
-iverilog -g2005 -Wall -I rtl -o build\lint.vvp rtl\*.v # lint: 0 warnings
-iverilog -g2005 -Wall -I rtl -s tb_parser_512b -o build\tb_parser.vvp rtl\netcore_parser_512b.v tb\tb_parser_512b.v ; vvp build\tb_parser.vvp
-iverilog -g2005 -Wall -I rtl -s tb_cdc_async_fifo -o build\tb_cdc.vvp rtl\cdc_async_fifo.v tb\tb_cdc_async_fifo.v ; vvp build\tb_cdc.vvp
-iverilog -g2005 -Wall -I rtl -s tb_tcam_banked -o build\tb_tcam.vvp rtl\tcam_acl_lookup.v tb\tb_tcam_banked.v ; vvp build\tb_tcam.vvp
-iverilog -g2005 -Wall -I rtl -s tb_stage1_acl -o build\tb_stage1.vvp rtl\netcore_ma_stage1_acl.v tb\tb_stage1_acl.v ; vvp build\tb_stage1.vvp
-iverilog -g2005 -Wall -I rtl -s tb_stage2_lpm_csum -o build\tb_stage2.vvp rtl\lpm_ipv4_lookup.v rtl\netcore_ma_stage2_lpm.v tb\tb_stage2_lpm_csum.v ; vvp build\tb_stage2.vvp
-iverilog -g2005 -Wall -I rtl -s tb_netcore_x1_top -o build\tb_top.vvp rtl\*.v tb\tb_netcore_x1_top.v ; vvp build\tb_top.vvp
-python scripts\gen_test_vectors.py
-python scripts\run_bmv2_check.py # -> SKIPPED (tool not installed), exit 0 by design
-```
-
-Linux equivalent: `make clean && make verify`.
-
-## 3. Results per suite (final clean run, exit 0)
-
-104 individual `PASS:` checks, 0 `FAIL` lines, 0 compiler warnings.
-
-| Suite | Result | Coverage |
+| Environment | Tool | Status |
 |---|---|---|
-| `tb_parser_512b` | **ALL PASS** | P1 normal TCP (fields, hdrChecksum, ptr), P2/P3 truncated <34B/<38B + FSM recovery, P4 ARP cleared/no-stale, P5 ICMP cleared, P6/P7 back-to-back UDP→ICMP |
-| `tb_cdc_async_fifo` | **ALL PASS** | C1 empty, C2 order across domains, C3 drain, C4 full@16, C5 drain-after-full, C6a/C6b pointer wrap-around bursts |
-| `tb_tcam_banked` (**full scale 8×512**, 2 shadow sets) | **ALL PASS** | T3a cross-bank conflict (bank0/entry5 beats bank5/entry3), T3b cross-group (entry130 beats entry200), T3c miss, T12 pre/post atomic swap + shadow0-only rule gone after swap |
-| `tb_stage1_acl` | **ALL PASS** | Delay-match alignment, offload OR + prior-bit preservation (01\|10=11), T4 TTL=1 early-drop wins, drop-lock, ACL DROP, parse_drop propagation |
-| `tb_stage2_lpm_csum` | **ALL PASS** | L1 longest-prefix (/24 beats /8) + MAC swap + TTL−1 + RFC1624 ≡ full recompute, L2 miss drop, L3/T10 drop-lock, T8 edges: `FEFF→0000`, `FFFF→0100`, `0000→0100` (word `4006→3F06`) |
-| `tb_netcore_x1_top` (dual-pipe integration) | **ALL PASS** | T1 fast-L3 end-to-end (MAC swap/TTL/csum/egress7/flags00), T2 anomaly `10`, T2b crypto-only `01`, T11 full-inline `11`, T4 TTL=1 drop, T10 LPM-miss drop-lock, T5 ARP drop, T9 truncated+recovery, T6/T7 B2B UDP→ICMP, 100 B multi-beat (2 beats, payload preserved), T13 dual-pipe isolation, T12 CDC shadow swap live-traffic. Summary: pipe0 13 beats / 4 drops, pipe1 1 beat / 0 drops |
-| `scripts/gen_test_vectors.py` | **PASS** (pure Python + Scapy present) | RFC1624 output matches full RFC791 recompute for all forwardable cases (`match_full=True`); T8 edges identical to RTL stage2 results; Scapy 2.8.0 installed and importable |
-| Verilator lint (`verilator_bin --lint-only -Wall`) | **PASS (0 warnings)** | Required root-cause fixes: use-before-decl wires in top, explicit width extensions/slices, version-nibble check in parser, removed unused signals; targeted `lint_off` pragmas only for documented intentional cases (two-module file, reserved bits, blocking temporaries). No blanket `-Wno-*` |
-| Yosys structural check | **PASS per-module** (8 modules) | `hierarchy/proc/opt/check` clean for parser512, stage1, stage2, LPM, crypto, deparser, buffer, CDC FIFO. `tcam_acl_lookup` at any scale exhausts Yosys memory in `proc` (`std::bad_alloc`, reproduced at full scale and at 2×64 reduced params) — behavioral compare-array model; the real block is a Hard TCAM macro. Simulation-only `initial` blocks are now under `` `ifndef SYNTHESIS `` |
-| `scripts/run_bmv2_check.py` | **SKIPPED (tool not installed)** | p4c/simple_switch absent and not installable natively on Windows (see §1); script prints the exact commands to run under WSL2/Docker when present |
+| Windows native | `py -3` | **FOUND** — Python `3.14.10` (`python`/`python3` in PATH are Windows Store stubs) |
+| Windows native | `scapy` / `PIL` | **FOUND** — Scapy `2.7.0`, Pillow `12.2.0` |
+| Windows native | `docker` / `wsl` | **FOUND** — Docker `29.10.2` (`p4lang/p4c:latest`), WSL (`Ubuntu`, `docker-desktop`, `kali-linux`, `Fedora`) |
+| WSL Ubuntu 24.04 | `iverilog` / `vvp` | **FOUND** — Icarus Verilog `12.0` (stable) |
+| WSL Ubuntu 24.04 | `verilator` | **FOUND** — Verilator `5.020` |
+| WSL Ubuntu 24.04 | `yosys` / `yosys-smtbmc` | **FOUND** — Yosys `0.33` |
+| WSL Ubuntu 24.04 | `z3` | **FOUND** — Z3 `4.8.12` (64-bit) |
+| WSL Ubuntu 24.04 | `nextpnr-ecp5` / `fpga-trellis` | **FOUND** — `nextpnr-ecp5 0.6`, `fpga-trellis 1.4` |
+| WSL Ubuntu 24.04 | `make` | **FOUND** — GNU Make `4.3` |
+| Docker `p4lang/p4c:latest` | `p4c` / `simple_switch` / `simple_switch_CLI` | **FOUND** — `p4c 1.2.5.20`, BMv2 `simple_switch`, Scapy `2.5.0` |
 
-## 4. Measured cycle latency (simulation, TB edge-count definition)
+## 3. Current Verification Results
 
-| Mode | Measured (input beat → first output beat) | Notes |
+| Check | Result | Measured Details |
 |---|---|---|
-| Fast L3 (T1, flags `00`) | **13 cycles** | parser + stage1 + stage2 + stage3 + desc-FIFO/deparser |
-| Anomaly (T2, flags `10`) | 13 cycles (same pipeline) | Policy bit path only; anomaly engine is outside this model |
-| Crypto-only (T2b, flags `01`) | 13 cycles (same pipeline) | Crypto datapath is Hard-IP stub (policy only) |
-| Full Inline (T11, flags `11`) | 13 cycles (same pipeline) | Both bits set by independent stages, no extra cycles in behavioral model |
+| `scripts/check_no_comments.py .` | **PASS** | `32` code files scanned, `0` violations (incl. `rtl/`, `tb/`, `p4/`, `formal/`, `scripts/`, `Makefile`) |
+| `iverilog -g2005 -Wall` | **PASS** | `0` warnings, `0` errors across all RTL & 6 testbenches |
+| `verilator --lint-only -Wall --top-module netcore_x1_top` | **PASS** | `0` warnings, `0` errors, **0 `lint_off` pragmas** |
+| `yosys` (`hierarchy -check -top netcore_x1_top; proc; opt; check -assert; stat`) | **PASS** | Full design incl. `tcam_acl_lookup` (`3,687` RTL cells, `0` processes, `0` ROM bits, `$memrd=1`, `$memwr_v2=1`, `22.80s` CPU, `247.91 MB` peak RAM, log hash `c5ef1b94f6`) |
+| `scripts/run_formal.py` (`yosys-smtbmc -s z3 --unroll`) | **PASS (4/4)** | `formal_pkt_buffer` `d=20` (`<1s`), `formal_stage1_acl` `d=8` (`<1s`), `formal_stage2_lpm` `d=6` (`<1s`), `formal_cdc_fifo` `d=20` (`11s`) |
+| `tb_parser_512b` | **ALL PASS** | `24` checks (incl. VLAN, `IHL=6`, fragment, non-contiguous `tkeep`, `totalLen<20`, short beat0, bad IPv4 csum) |
+| `tb_cdc_async_fifo` | **ALL PASS** | `7` checks |
+| `tb_tcam_banked` (`4×16`, 2 shadows) | **ALL PASS** | `11` checks (3-stage tree `lat=2` edges post-sample, cross-bank/group/intra-group, `valid=0` delete, swap) |
+| `tb_stage1_acl` | **ALL PASS** | `7` checks |
+| `tb_stage2_lpm_csum` | **ALL PASS** | `11` checks (incl. `TTL=0` guard, T8 edges, `/24` delete fallback to `/8`) |
+| `tb_netcore_x1_top` | **ALL PASS** | `29` checks (`beats=130`, `drops=5`, T1 latency `13` cycles, MTU `1,514 B / 24 beats`, `BP1/BP2`, `SAT1/SAT2` 16-slot `alloc_empty` + 18-pkt drain, `SAT3/SAT4` 64-beat `beat_full` + 72-beat drain, CDC delete, atomic swap, fragment, bad IPv4 csum) |
+| `scripts/gen_test_vectors.py` (`py -3`, Scapy `2.7.0`) | **PASS** | `7/7` exact byte-for-byte match vs Scapy, `6/6` RFC 1624 == full RFC 791 recompute, `errors=0` |
+| `scripts/run_bmv2_check.py` (Docker `p4lang/p4c:latest`) | **ALL PASS** | `p4c 1.2.5.20` compiled cleanly; `simple_switch_CLI` loaded `p4/rules_bmv2.txt`; `11/11` cases (`7` byte-exact forwards, `4` drops suppressed; `sw.log.txt` confirms `offload_flags` `0x0`/`0x2`/`0x1`/`0x3` and fragment skips crypto) |
+| `yosys synth_ecp5` (`LFE5U-85F`) | **PASS** | See §4 below (`0` problems, `15 DP16KD` inferred) |
+| `nextpnr-ecp5 --85k --package CABGA381 --out-of-context --freq 50` | **INCOMPLETE** | Placed (`HeAP 117.93s`, SA `iter #40 wirelen = 228,353`) and routed `67,958` nets (`278k` iter, `479.06s`) before stopped by host server restart; **Fmax not yet measured** |
 
-Stage-level measured alignment: TCAM result valid 3 edges after its input
-sample edge (L1+L2+L3 registers); Stage-1 output 3 edges after its input
-sample edge (visible cycle +4); Stage-2 output aligns to the registered
-LPM result.
+Total RTL simulation assertions: **89 `PASS:` checks, 0 failures**.
 
-**Relation to the silicon budget:** the 685–1,125 ns pin-to-pin figures in
-`docs/architecture.md` are *conceptual system targets* (SerDes, CDC FIFOs,
-crypto engine, etc.) and are **not** claimed as measured here. At the
-1.0 GHz target, 13 cycles ≈ 13 ns of *logic pipeline* only — the rest of
-the budget lives in blocks that are Hard-IP boundaries in this repo.
+## 4. ECP5-85F BRAM Refactor Impact (`yosys synth_ecp5`)
 
-## 5. Bugs found during audit/bring-up and their fixes
+| Metric | Before (`beat_mem` async-read FF) | After (`beat_mem` sync-read BRAM) | Change |
+|---|---|---|---|
+| Runtime / CPU | `10m55s` (`547.18s` user) | `3m00s` (`153.28s` user) | `3.6×` faster |
+| Peak RAM | `4,045.76 MB` | `2,012.45 MB` | `-50.3%` |
+| Total cells | `113,628` | `58,660` | `-48.4%` |
+| `TRELLIS_FF` | `56,383` (`67.4%` of `83,640`) | `24,648` (`29.5%` of `83,640`) | **`-56.3%`** |
+| `LUT4` | `52,274` (`62.5%` of `83,640`) | `29,973` (`35.8%` of `83,640`) | **`-42.7%`** |
+| `DP16KD` (BRAM) | `0` (`0%`) | **`15`** (`7.2%` of `208`) | BRAM inferred |
+| `PFUMX` / `L6MUX21` | `2,465` / `667` | `1,755` / `427` | `-28.8%` / `-36.0%` |
+| `CCU2C` / `MULT18X18D` | `1,838` / `1` | `1,841` / `1` | `~0%` |
+| Logfile hash | `3c70224340` | `e77d1cdabd` | `0` check problems |
 
-| # | Where | Defect | Fix | Caught by |
-|---|---|---|---|---|
-| B1 | `cdc_async_fifo` | `wr_full` computed from a next-pointer gated by `~wr_full` itself → combinational loop; `vvp` spun 474 s CPU with no output | Full flag from ungated current Gray pointer vs synchronized read pointer; enables gated separately | tb_cdc hang (killed, diagnosed) |
-| B2 | `pkt_buffer_ctrl` | Simultaneous alloc+free in one cycle: two NBA `free_cnt` assignments, later wins → count drifts, index → X, PHV ptr = X, deparser wedges in WAITBUF | Single combined case update for `free_cnt`; simultaneous alloc/free replaces stack top | Top TB from T11 onward (monitored internal ptrs) |
-| B3 | top single-pipe | Back-to-back descriptors: second packet arrives while deparser busy → 1-cycle pulse lost, its buffer slot wedges the order queue head, all later packets blocked | 16-deep descriptor skid FIFO between Stage 3 and deparser with `in_ready` handshake | Top T6/T7 (+cascade MB/T13/T12) |
-| B4 | `tcam_acl_lookup` | Full-scale compare (4,096 entries × 2 pipes) evaluated every clock → integration sim prohibitively slow | Compare array exercised only on `lookup_valid` cycles; bubbles propagate via valid bits (outputs identical) | Top TB runtime |
-| B5 | `netcore_parser_512b` | `iverilog -Wall` sensitivity warnings on byte array `b` | Replaced array decode with fixed part-select slices | Lint |
-| B6 | TBs/scripts (not RTL) | Stage-1 TB drove TCAM result outside its +3 window; CDC TB wrote 20 words into a 16-deep FIFO; Python `%`-format arg bug + checksum recompute without zeroing csum field | Corrected TB stimulus alignment/cycle counting, burst sizing, and both Python bugs | tb_stage1, tb_cdc C6, gen_test_vectors |
+## 5. Issues Discovered & Fixed Across All Runs
 
-## 6. What is NOT verified (explicit limitations)
+- **RTL / synthesis bottlenecks:**
+  - `tcam_acl_lookup` crashed Yosys (`std::bad_alloc`) → rescoped to `4×16` banked, 2 shadows, packed `valid_mem` reset, balanced 3-stage tree.
+  - `lpm_ipv4_lookup` `case` `plen_to_mask` generated 16 `$memrd_v2` ROM cells causing exponential `~3^i` activation-pattern blowup in Yosys `share` pass → replaced with parallel `e_mask[31-mb] = (e_plen > mb[5:0])` (`0` memories).
+  - `pkt_buffer_ctrl` async-read `beat_mem` consumed `32,768` FFs and `0` BRAM → converted to synchronous-read 1W1R simple-dual-port BRAM (`15 DP16KD`) with `rd_wr_hazard` protection and `rd_prefetched` flag.
+  - `PHV_W = 801b` duplicated beat 0 → true zero-copy buffer, `PHV_W = 194b`, `DESC_W = 135b`.
+  - Missing `beat_full` backpressure, hardcoded `[3:0]`/`[5:0]` slices, missing `vld_mem` resets, hardcoded `cfg_*_valid = 1'b1` (cannot delete rules) → all fixed and `CMD_W = 126b` includes explicit `valid` bit `[123]`.
+  - Parser lacked RFC 1812 IPv4 checksum check, fragment offset guard, `totalLen >= 20`, contiguous `tkeep`, and short non-last beat0 check → all added.
+- **P4 / BMv2 bugs uncovered by `p4c 1.2.5.20` and `simple_switch_CLI`:**
+  - Missing `NetCoreVerifyChecksum` control, illegal `if` inside parser state, Verilog `{a, b}` tuple syntax instead of `++`, missing `in` directions on `rfc1624_update`, `mark_to_drop` cancelled by `egress_spec = 0`, `acl_filter` `default_action = drop_packet` dropping valid unmatched traffic, and `rules_bmv2.txt` using `/` instead of `&&&` and missing `=>` on empty action params.
+- **Formal / TB fixes:**
+  - Added `dffunmap` after `opt -fast`, moved internal invariants into `` `ifdef FORMAL `` inside `pkt_buffer_ctrl.v` and `cdc_async_fifo.v`, enabled `yosys-smtbmc -s z3 --unroll` (dropping Z3 runtime from timeout to `<1s`–`11s`).
+  - Fixed `gen_test_vectors.py` Scapy TCP default `flags='S'` mismatch (`flags=0`).
+  - Fixed TB timing (`P11` bit index, `dbg_tcam_idx` pulse latch, `BP2` `m_ready` on `negedge clk`, `tb_tcam` `lat=2` edges post-sample).
 
-- **Verilator lint** — DONE, clean (see §3). No `-Wno-*` blanket
- suppressions are used anywhere; warnings were fixed at the root, with
- targeted pragmas only where the waiver is the design intent
- (two-module top file, reserved bits, blocking-assign temporaries).
-- **P4 compile + BMv2 packet diff** (`p4c --target bmv2 --arch v1model`,
- `simple_switch`) — SKIPPED: neither tool ships a Windows build (no
- winget/MSYS2 package); installation requires WSL2/Docker from an
- elevated shell. `p4/netcore_x1.p4` + `rules_bmv2.txt` mirror the RTL
- rules/offload bitmask/default-drop semantics by construction and
- review, but have not been compiled.
-- **Yosys on the full dual-pipe top / TCAM module** — `proc` exhausts
- Yosys memory (`std::bad_alloc`, reproduced at full scale and at
- 2 banks × 64 entries). All other modules pass per-module
- hierarchy/proc/opt/check. The TCAM is a behavioral model of a Hard
- macro; this limits Yosys sign-off for that block only.
-- **ASIC/FPGA physical timing, power, area** — SKIPPED. No PDK, no STA;
- 1 GHz / 5 nm / 114 W / 165 W TDP and 685–1,125 ns are conceptual budgets.
-- **Hard IP** (112G PAM4 SerDes, PCIe Gen6 PHY, SRAM compilers, TCAM macro,
- AES-GCM/ChaCha20 datapath) — behavioral/policy stubs only.
-- **Full-size memories** — TCAM runs at full 8×512 in simulation; the
- 48 MB packet buffer and 65,536-entry LPM are scaled behavioral models.
-- **Parser scope** — IHL=5 only, no VLAN, no IPv4 options, no dynamic
- barrel shifter (safe-drop paths instead); header assumed in beat 0.
-- **Legacy 128-bit parser** (`netcore_parser_128b.v`) — compile-checked
- reference only, not instantiated and not packet-tested end-to-end; its
- dst-IP field is documented as partial (v1 limitation artifact).
-- Descriptor FIFO depth (16) bounds burst absorption between the 1-cycle
- pipeline producer and the multi-cycle deparser consumer; sustained
- line-rate backpressure into Stage 3 is not propagated in this model.
+## 6. Remaining Unverified Items
 
-## 8. Source-document (`.docx`) audit and removal record
-
-On 23 Dec 2026 the v1 source document was audited in full (6 chapters,
-1,361 paragraphs: cover/overview, ASIC-flow background, chiplet
-architecture with 8 hardware blocks and 3 operating modes, v1 P4 code +
-BMv2 rules, v1 128-bit RTL + Stage-1 + T1–T7 testbench, and a 5-item
-roadmap). Disposition of every item is recorded in
-`docs/spec_matrix.md` § Source-document traceability; headline
-v1→current specification deltas are in `docs/architecture.md` §6.
-
-Audit conclusion:
-
-- **Implemented (superseding v1 code):** parser (512-bit), TCAM + Stage 1,
- P4 golden model with corrected offload/default-drop semantics, and —
- completing docx roadmap items 1–2 — Stage-2 LPM + RFC 1624 and the
- packet buffer + deparser. All v1 §4.4 synthesis mitigations (tree
- priority encoder, CDC FIFO + shadow bank, incremental checksum,
- payload bypass/`pkt_ptr`) are adopted.
-- **Superseded by the updated specification:** packaging (chiplet/UCIe →
- monolithic), bandwidth (1.6 Tbps → 800 Gbps), host interface
- (Gen5 → Gen6), TDP (≤75 W → ≤165 W card), latency budget numbers,
- buffer size (64 MB → 48 MB target).
-- **Background only:** Ch. 1 ASIC-flow/PPA educational content.
-- **Explicitly out of scope (future work, not claimed):** Count-Min
- Sketch / INT8 anomaly datapath and crypto cipher datapath (policy bits
- only), TM WFQ/ECN/PFC, NAT/session hash tables, RISC-V firmware,
- DMA/RDMA engines, PCAP-to-RTL replay, FPGA prototype, IPv6/VXLAN-class
- parser breadth. These were never deliverables of the Phase 0–4
- scope; they remain roadmap items.
-
-With traceability recorded, the owner instructed removal of
-`NetCore-X1_Chip_Design_Summary_Final.docx`. It was deleted from the
-workspace root after this audit. Caveat: the file was **untracked by
-git**, so the deletion is not recoverable from version control; its
-specification content survives in the delta/traceability tables cited
-above. If the original binary is needed again it must come from the
-owner's own copies/backups.
-
-Documentation pass (same date): `README.md`, `docs/architecture.md`,
-`docs/spec_matrix.md`, and this report were expanded with the
-module-interface inventory, per-suite verification snapshot, v1→current
-delta table, and the full docx traceability tables. No RTL/P4/TB code
-was changed by the documentation pass; the verification suite was
-re-run clean afterwards (exit 0, all suites ALL PASS — see §3; the
-`run_all.ps1 -Clean` execution remains the reproducibility anchor).
-
-## 9. Reproduce
-
-```powershell
-& .\scripts\run_all.ps1 -Clean # Windows (verified on this host)
-make clean && make verify # Linux/macOS (Makefile provided, same commands)
-```
+- **`nextpnr-ecp5` full routing & Fmax:** Router was stopped by a host server restart at `278k` iterations; no Fmax is claimed yet.
+- **ASIC PDK / STA / power / hard IP:** Out of scope (no PDK, commercial SerDes/PCIe/crypto IP).
+- **Analog CDC metastability MTBF:** Formal BMC verifies logical Gray-code single-bit transitions and full/empty bounds under synchronous tick only.
+- **Frames > 4,096 B:** Exceed default `64×512b` store-and-forward buffer depth.

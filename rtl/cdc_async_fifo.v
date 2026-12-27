@@ -1,82 +1,128 @@
 `timescale 1ns/1ps
-// cdc_async_fifo.v - Dual-clock async FIFO (Gray pointers, 2-FF sync). Wr: 500 MHz, rd: 1 GHz (targets).
 `include "netcore_pkg.vh"
 module cdc_async_fifo #(
     parameter DATA_W = `CMD_W,
-    parameter ADDR_W = 4              // depth = 2**ADDR_W = 16
+    parameter ADDR_W = 4
 ) (
-    input  wire            wr_clk,
-    input  wire            wr_rst_n,
-    input  wire            wr_en,
+    input  wire              wr_clk,
+    input  wire              wr_rst_n,
+    input  wire              wr_en,
     input  wire [DATA_W-1:0] wr_data,
-    output wire            wr_full,
-
-    input  wire            rd_clk,
-    input  wire            rd_rst_n,
-    input  wire            rd_en,
+    output wire              wr_full,
+    input  wire              rd_clk,
+    input  wire              rd_rst_n,
+    input  wire              rd_en,
     output wire [DATA_W-1:0] rd_data,
-    output wire            rd_empty
+    output wire              rd_empty
 );
     localparam DEPTH = (1 << ADDR_W);
 
     reg [DATA_W-1:0] mem [0:DEPTH-1];
-    reg [ADDR_W:0]   wr_bin, wr_gray, rd_bin, rd_gray;
-    reg [ADDR_W:0]   wr_gray_sync1, wr_gray_sync2; // in rd domain
-    reg [ADDR_W:0]   rd_gray_sync1, rd_gray_sync2; // in wr domain
+    reg [ADDR_W:0]   wr_bin;
+    reg [ADDR_W:0]   wr_gray;
+    reg [ADDR_W:0]   rd_bin;
+    reg [ADDR_W:0]   rd_gray;
+    reg [ADDR_W:0]   wr_gray_sync1;
+    reg [ADDR_W:0]   wr_gray_sync2;
+    reg [ADDR_W:0]   rd_gray_sync1;
+    reg [ADDR_W:0]   rd_gray_sync2;
 
-    // Ungated +1 pointers; flags compare registered pointers only
-    // (gating a next-pointer with its own flag would form a comb. loop).
-    wire [ADDR_W:0] wr_bin_next = wr_bin + {{ADDR_W{1'b0}}, 1'b1};
-    wire [ADDR_W:0] rd_bin_next = rd_bin + {{ADDR_W{1'b0}}, 1'b1};
+    wire [ADDR_W:0] wr_bin_next  = wr_bin + {{ADDR_W{1'b0}}, 1'b1};
+    wire [ADDR_W:0] rd_bin_next  = rd_bin + {{ADDR_W{1'b0}}, 1'b1};
     wire [ADDR_W:0] wr_gray_next = wr_bin_next ^ (wr_bin_next >> 1);
     wire [ADDR_W:0] rd_gray_next = rd_bin_next ^ (rd_bin_next >> 1);
-    wire            wr_en_gated = wr_en & ~wr_full;
-    wire            rd_en_gated = rd_en & ~rd_empty;
+    wire            wr_en_gated  = wr_en & ~wr_full;
+    wire            rd_en_gated  = rd_en & ~rd_empty;
 
-    // full when current wr_gray matches the inverted synced read pointer
-    assign wr_full = (wr_gray == {~rd_gray_sync2[ADDR_W:ADDR_W-1],
-                                  rd_gray_sync2[ADDR_W-2:0]});
+    assign wr_full  = (wr_gray == {~rd_gray_sync2[ADDR_W:ADDR_W-1], rd_gray_sync2[ADDR_W-2:0]});
     assign rd_empty = (rd_gray == wr_gray_sync2);
+    assign rd_data  = mem[rd_bin[ADDR_W-1:0]];
 
-    // write side
     always @(posedge wr_clk or negedge wr_rst_n) begin
         if (!wr_rst_n) begin
-            wr_bin <= 0; wr_gray <= 0;
-        end else begin
-            if (wr_en_gated) begin
-                mem[wr_bin[ADDR_W-1:0]] <= wr_data;
-                wr_bin  <= wr_bin_next;
-                wr_gray <= wr_gray_next;
-            end
+            wr_bin  <= {(ADDR_W+1){1'b0}};
+            wr_gray <= {(ADDR_W+1){1'b0}};
+        end else if (wr_en_gated) begin
+            mem[wr_bin[ADDR_W-1:0]] <= wr_data;
+            wr_bin                  <= wr_bin_next;
+            wr_gray                 <= wr_gray_next;
         end
     end
+
     always @(posedge wr_clk or negedge wr_rst_n) begin
         if (!wr_rst_n) begin
-            rd_gray_sync1 <= 0; rd_gray_sync2 <= 0;
+            rd_gray_sync1 <= {(ADDR_W+1){1'b0}};
+            rd_gray_sync2 <= {(ADDR_W+1){1'b0}};
         end else begin
             rd_gray_sync1 <= rd_gray;
             rd_gray_sync2 <= rd_gray_sync1;
         end
     end
 
-    // read side (asynchronous read of mem at rd_bin gives current head word)
-    assign rd_data = mem[rd_bin[ADDR_W-1:0]];
     always @(posedge rd_clk or negedge rd_rst_n) begin
         if (!rd_rst_n) begin
-            rd_bin <= 0; rd_gray <= 0;
-        end else begin
-            if (rd_en_gated) begin
-                rd_bin  <= rd_bin_next;
-                rd_gray <= rd_gray_next;
-            end
+            rd_bin  <= {(ADDR_W+1){1'b0}};
+            rd_gray <= {(ADDR_W+1){1'b0}};
+        end else if (rd_en_gated) begin
+            rd_bin  <= rd_bin_next;
+            rd_gray <= rd_gray_next;
         end
     end
+
     always @(posedge rd_clk or negedge rd_rst_n) begin
         if (!rd_rst_n) begin
-            wr_gray_sync1 <= 0; wr_gray_sync2 <= 0;
+            wr_gray_sync1 <= {(ADDR_W+1){1'b0}};
+            wr_gray_sync2 <= {(ADDR_W+1){1'b0}};
         end else begin
             wr_gray_sync1 <= wr_gray;
             wr_gray_sync2 <= wr_gray_sync1;
         end
     end
+
+`ifdef FORMAL
+    reg f_past_valid = 1'b0;
+    reg [ADDR_W:0] f_prev_wr_gray;
+    reg [ADDR_W:0] f_prev_rd_gray;
+    reg [ADDR_W:0] f_prev_wr_bin;
+    reg [ADDR_W:0] f_prev_rd_bin;
+    reg            f_prev_full;
+    reg            f_prev_empty;
+    reg            f_prev_wr_en;
+    reg            f_prev_rd_en;
+    reg            f_prev_rst_n;
+    wire [ADDR_W:0] f_wr_diff = wr_gray ^ f_prev_wr_gray;
+    wire [ADDR_W:0] f_rd_diff = rd_gray ^ f_prev_rd_gray;
+    wire [ADDR_W:0] f_occ     = wr_bin - rd_bin;
+
+    always @(posedge wr_clk) begin
+        f_past_valid   <= 1'b1;
+        f_prev_wr_gray <= wr_gray;
+        f_prev_rd_gray <= rd_gray;
+        f_prev_wr_bin  <= wr_bin;
+        f_prev_rd_bin  <= rd_bin;
+        f_prev_full    <= wr_full;
+        f_prev_empty   <= rd_empty;
+        f_prev_wr_en   <= wr_en;
+        f_prev_rd_en   <= rd_en;
+        f_prev_rst_n   <= wr_rst_n;
+        if (!f_past_valid) begin
+            assume(!wr_rst_n);
+            assume(!rd_rst_n);
+        end else begin
+            assume(wr_rst_n);
+            assume(rd_rst_n);
+            assert(wr_gray == (wr_bin ^ (wr_bin >> 1)));
+            assert(rd_gray == (rd_bin ^ (rd_bin >> 1)));
+            assert(f_occ <= DEPTH[ADDR_W:0]);
+            if (f_prev_rst_n) begin
+                assert((f_wr_diff & (f_wr_diff - {{ADDR_W{1'b0}}, 1'b1})) == {(ADDR_W+1){1'b0}});
+                assert((f_rd_diff & (f_rd_diff - {{ADDR_W{1'b0}}, 1'b1})) == {(ADDR_W+1){1'b0}});
+                if (f_prev_full && f_prev_wr_en)
+                    assert(wr_bin == f_prev_wr_bin);
+                if (f_prev_empty && f_prev_rd_en)
+                    assert(rd_bin == f_prev_rd_bin);
+            end
+        end
+    end
+`endif
 endmodule
