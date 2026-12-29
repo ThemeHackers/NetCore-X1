@@ -13,12 +13,25 @@ module tb_parser_512b;
     wire                  phv_valid;
     wire [`PHV_W-1:0]     phv;
 
+    function [6:0] pop64;
+        input [63:0] v;
+        integer k;
+        begin
+            pop64 = 7'd0;
+            for (k = 0; k < 64; k = k + 1)
+                pop64 = pop64 + {6'd0, v[k]};
+        end
+    endfunction
+
+    wire [6:0] tb_keep_cnt = pop64(s_tkeep);
+
     netcore_parser_512b dut (
         .clk(clk),
         .rst_n(rst_n),
         .s_tvalid(s_tvalid),
         .s_hdr_data({s_tdata[511:208], s_tdata[191:176]}),
         .s_tkeep(s_tkeep),
+        .s_keep_cnt(tb_keep_cnt),
         .s_tlast(s_tlast),
         .s_pkt_ptr(4'hA),
         .s_beat_is_first(s_first),
@@ -146,10 +159,11 @@ module tb_parser_512b;
             s_tlast  = last_i;
             s_first  = 1'b1;
             @(posedge clk);
-            #1;
             @(negedge clk);
             s_tvalid = 1'b0;
             s_tlast  = 1'b0;
+            @(posedge clk);
+            #1;
         end
     endtask
 
@@ -239,7 +253,7 @@ module tb_parser_512b;
         @(posedge clk);
         @(negedge clk);
         #1;
-        check(phv_valid === 1'b1 && phv[`PHV_IPDST +: 32] === 32'h0A000002, "P6 first UDP dst correct");
+        check(phv_valid === 1'b0, "P6 latency is 2 cycles");
         build_frame(48'h001122334455, 48'h66778899AABB, `ETHERTYPE_IPV4,
                     8'h45, 16'd28, 16'h4000,
                     32'h0A000001, 32'h0A000003, 8'd64, `PROTO_ICMP,
@@ -248,9 +262,12 @@ module tb_parser_512b;
         s_tkeep = cap_keep;
         @(posedge clk);
         #1;
+        check(phv_valid === 1'b1 && phv[`PHV_IPDST +: 32] === 32'h0A000002, "P6 first UDP dst correct");
         @(negedge clk);
         s_tvalid = 1'b0;
         s_tlast  = 1'b0;
+        @(posedge clk);
+        #1;
         check(phv_valid === 1'b1 && phv[`PHV_IPDST +: 32] === 32'h0A000003 && phv[`PHV_DPORT +: 16] === 16'd0 && phv[`PHV_L4VALID] === 1'b0,
               "P7 B2B ICMP no cross-frame leak");
 

@@ -1,0 +1,18 @@
+{
+    "DESIGN_NAME": "lpm_ipv4_lookup",
+    "VERILOG_FILES": [
+        "dir::../../../rtl/lpm_ipv4_lookup.v"
+    ],
+    "VERILOG_INCLUDE_DIRS": [
+        "dir::../../../rtl"
+    ],
+    "CLOCK_PORT": "clk",
+    "CLOCK_PERIOD": 20.0,
+    "FP_CORE_UTIL": 40,
+    "PL_TARGET_DENSITY_PCT": 50,
+    "RT_MAX_LAYER": "met4",
+    "RUN_KLAYOUT_DRC": true,
+    "RUN_KLAYOUT_XOR": false,
+    "RUN_MAGIC_DRC": true,
+    "RUN_LVS": true
+}

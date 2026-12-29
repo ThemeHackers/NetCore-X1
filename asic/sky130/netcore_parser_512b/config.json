@@ -1,0 +1,21 @@
+{
+    "DESIGN_NAME": "netcore_parser_512b",
+    "VERILOG_FILES": [
+        "dir::../../../rtl/netcore_parser_512b.v"
+    ],
+    "VERILOG_INCLUDE_DIRS": [
+        "dir::../../../rtl"
+    ],
+    "CLOCK_PORT": "clk",
+    "CLOCK_PERIOD": 20.0,
+    "FP_CORE_UTIL": 40,
+    "PL_TARGET_DENSITY_PCT": 50,
+    "FP_SIZING": "absolute",
+    "DIE_AREA": [0, 0, 560, 560],
+    "CORE_AREA": [20, 20, 540, 540],
+    "RT_MAX_LAYER": "met4",
+    "RUN_KLAYOUT_DRC": true,
+    "RUN_KLAYOUT_XOR": false,
+    "RUN_MAGIC_DRC": true,
+    "RUN_LVS": true
+}

@@ -1,0 +1,492 @@
+{
+  "format_version": "1.5",
+  "design_name": "NetCore-X1",
+  "created_at": "2026-12-27T00:00:00Z",
+  "updated_at": "2026-12-29T14:37:00Z",
+  "cross_domain_iteration_count": 4,
+  "arch_refinement_iteration_count": 3,
+  "pipeline_session_id": "v4-parser-2stg-csa-bit-gds",
+  "pipeline_config": {
+    "max_cross_domain_iterations": 10,
+    "max_arch_refinement_iterations": 4,
+    "replay_idle_minutes": 10,
+    "checkpoints": [
+      "rtl-design",
+      "verification",
+      "formal",
+      "synthesis",
+      "sta"
+    ]
+  },
+  "pending_approval": null,
+  "approved_checkpoints": [
+    {
+      "stage": "rtl-design",
+      "scope": "hardened_v4_parser2stg_csa"
+    },
+    {
+      "stage": "formal",
+      "scope": "hardened_v4_parser2stg_csa"
+    },
+    {
+      "stage": "verification",
+      "scope": "hardened_v4_parser2stg_csa"
+    }
+  ],
+  "constraints": {
+    "objective": {
+      "mode": "pareto",
+      "profile": "balanced",
+      "min_fidelity": "cts_proxy"
+    },
+    "target_fpga_device": "LFE5U-85F-6CABGA381",
+    "target_fpga_clk_mhz": 50.0,
+    "target_fpga_cfg_clk_mhz": 50.0,
+    "nominal_smartnic_clk_mhz": 250.0,
+    "target_asic_pdk": "sky130A",
+    "target_asic_block_clk_mhz": 50.0
+  },
+  "refinement_replay": null,
+  "architecture": {
+    "selected_candidate": "hardened_v4_parser2stg_csa",
+    "microarch_doc": "docs/architecture.md",
+    "signoff": true,
+    "refinement_needed": false,
+    "refinement_request": null,
+    "candidates": [
+      {
+        "name": "baseline_async_ff",
+        "profile": "other",
+        "freq_mhz": null,
+        "area_um2": null,
+        "power_mw": null,
+        "risk": "high",
+        "assumptions": [
+          "Async-read FF packet buffer (4 KB)",
+          "52,274 LUT4, 56,383 FF, 113,628 total cells, 4,045.76 MB Yosys RAM"
+        ],
+        "status": "rejected",
+        "rejection_reason": "Excessive FF/LUT usage and Yosys memory footprint",
+        "evaluated_in_run": "3c41ec4",
+        "fidelity": "analytical_est"
+      },
+      {
+        "name": "bram_v1",
+        "profile": "conservative",
+        "freq_mhz": null,
+        "area_um2": null,
+        "power_mw": null,
+        "risk": "medium",
+        "assumptions": [
+          "Zero-copy 4 KB sync-read BRAM (15 DP16KD)",
+          "29,973 LUT4, 24,648 FF, 58,660 cells, 1 DSP, 2,012.45 MB RAM"
+        ],
+        "status": "rejected",
+        "rejection_reason": "Unpipelined LPM + ROM DSP + LSR fanout blocked P&R timing",
+        "evaluated_in_run": "2026-12-27-v1",
+        "fidelity": "floorplan_proxy"
+      },
+      {
+        "name": "hardened_v2_lsr",
+        "profile": "balanced",
+        "freq_mhz": 31.4,
+        "area_um2": null,
+        "power_mw": null,
+        "risk": "medium",
+        "assumptions": [
+          "merge_ecp5_lsr.py cut control sets 5,241 -> 276",
+          "0 DSP, 20,038 LUT4, 25,392 FF, 47,814 cells; cfg_clk 59.69 MHz, clk 31.40 MHz"
+        ],
+        "status": "rejected",
+        "rejection_reason": "u_lpm comb tree and async-read CDC FF limited clk/cfg_clk",
+        "evaluated_in_run": "7991be4",
+        "fidelity": "cts_proxy"
+      },
+      {
+        "name": "hardened_v3_dpram_vlan",
+        "profile": "balanced",
+        "freq_mhz": 30.23,
+        "area_um2": null,
+        "power_mw": null,
+        "risk": "medium",
+        "assumptions": [
+          "3-stage pipelined LPM, FWFT 32 DPR16X4 CDC (cfg_clk 151.22 MHz), 16 KB buffer (15 DP16KD), 802.1Q VLAN",
+          "18,211 LUT4, 24,131 FF, 44,803 cells; T1=15 cyc; 764 KB .bit"
+        ],
+        "status": "rejected",
+        "rejection_reason": "Single-cycle 802.1Q mux + checksum tree moved clk critical path to u_parser (30.23 MHz)",
+        "evaluated_in_run": "5ca43e8",
+        "fidelity": "cts_proxy"
+      },
+      {
+        "name": "hardened_v4_parser2stg_csa",
+        "profile": "balanced",
+        "freq_mhz": 42.94,
+        "area_um2": 131238.4,
+        "power_mw": 15.2466,
+        "risk": "low",
+        "assumptions": [
+          "2-stage parser (p0 238 FFs), 3:2 CSA, single-fold ==17'h0FFFF, shared s_keep_cnt",
+          "17,721 LUT4, 24,369 FF, 44,138 cells, 186 L6MUX21, 814.50 MB RAM; T1=16 cyc",
+          "ECP5-85F router2 (seed=3, alpha=0.25): clk 42.94 MHz (+42.0%), cfg_clk 108.03 MHz, 765 KB .bit",
+          "SKY130A area_um2 and power_mw cover the 2 verified macro-free blocks only (parser + lpm)"
+        ],
+        "status": "selected",
+        "rejection_reason": null,
+        "evaluated_in_run": "2026-12-29-v4",
+        "pareto_optimal": true,
+        "fidelity": "cts_proxy"
+      }
+    ],
+    "refinement_history": []
+  },
+  "rtl": {
+    "signoff": true,
+    "stale_reason": null,
+    "filelist": "rtl/filelist.f",
+    "modules": 12,
+    "no_comment_files_checked": 37,
+    "no_comment_violations": 0,
+    "verilator_warnings": 0,
+    "iverilog_warnings": 0,
+    "lint_off_pragmas": 0
+  },
+  "verification_status": {
+    "signoff": true,
+    "sim_signoff": true,
+    "formal_signoff": true,
+    "stale_reason": null,
+    "icarus_checks_passed": 106,
+    "icarus_checks_failed": 0,
+    "formal_proofs_passed": 6,
+    "formal_proofs_total": 6,
+    "scapy_vectors_passed": 7,
+    "scapy_vectors_total": 7,
+    "t1_latency_cycles": 16,
+    "bmv2_p4_status": "SKIPPED (p4c and simple_switch not installed on host)"
+  },
+  "synthesis": {
+    "signoff": true,
+    "stale_reason": null,
+    "tool": "Yosys 0.33 synth_ecp5 + merge_ecp5_lsr.py",
+    "core_total_cells": 44138,
+    "core_lut4": 17721,
+    "core_trellis_ff": 24369,
+    "core_l6mux21": 186,
+    "core_pfumx": 1147,
+    "core_ccu2c": 668,
+    "core_dp16kd": 15,
+    "core_dpr16x4": 32,
+    "core_dsp": 0,
+    "core_ctrl_sets": 264,
+    "core_lsr_merged": 5859,
+    "core_peak_ram_mb": 814.5,
+    "core_logfile_hash": "93198d3d07",
+    "wrap_total_cells": 45058,
+    "wrap_logfile_hash": "a5fc6c77cc",
+    "bitstream_path": "build/netcore_x1_v4_ecp5_85f.bit",
+    "bitstream_bytes": 782649,
+    "bitstream_note": "25-pin DCCA timing wrapper bitstream; no board-specific .lpf pinout"
+  },
+  "dft": {
+    "signoff": false,
+    "stale_reason": null,
+    "note": "No scan chain / BIST inserted; FPGA timing wrapper and academic SKY130A block runs only"
+  },
+  "sta": {
+    "signoff": false,
+    "stale_reason": null,
+    "tool": "nextpnr-ecp5 0.6 router2 (seed=3, placer-heap-alpha=0.25)",
+    "ecp5_clk_mhz": 42.94,
+    "ecp5_cfg_clk_mhz": 108.03,
+    "ecp5_constraint_mhz": 50.0,
+    "ecp5_router2_iters": 92,
+    "ecp5_router2_time_s": 365.82,
+    "ecp5_wires": 568183,
+    "ecp5_overused": 0,
+    "ecp5_cp0_ns": 23.288,
+    "ecp5_cp0_logic_ns": 4.786,
+    "ecp5_cp0_routing_ns": 17.977,
+    "ecp5_cp0_hops": 81,
+    "ecp5_cp0_path": "u_dut.cmd_reg[51] -> 10.064 ns route -> u_dut.u_core.u_crypto.vld_mem",
+    "ecp5_cross_cfg_to_clk_ns": 1.34,
+    "ecp5_cross_clk_to_cfg_ns": 1.23,
+    "sky130_blocks_closed_at_50mhz": 2
+  },
+  "pd": {
+    "signoff": false,
+    "stale_reason": null,
+    "tool": "LibreLane v2.4.2 (OpenROAD edf00dff, Yosys 0.46, Magic, KLayout, Netgen)",
+    "pdk": "sky130A (0fe599b2afb6708d281543108caf8310912f54af)",
+    "full_chip_gds_status": "Deferred: 16 KB beat_mem requires 16x sky130_sram_1kbyte_1rw1r_32x256_8 macros instead of flat std-cell DFFs",
+    "blocks": [
+      {
+        "name": "netcore_parser_512b",
+        "gds_path": "asic/sky130/netcore_parser_512b/runs/v4_sky130/final/gds/netcore_parser_512b.gds",
+        "die_um": [560.0, 560.0],
+        "core_area_um2": 268395,
+        "stdcell_count": 7205,
+        "stdcell_area_um2": 39148.8,
+        "route_drc_errors": 0,
+        "magic_drc_errors": 0,
+        "klayout_drc_errors": 0,
+        "lvs_errors": 0,
+        "antenna_violating_nets": 13,
+        "antenna_violating_pins": 15,
+        "setup_wns_ss_ns": 1.065,
+        "setup_wns_tt_ns": 8.536,
+        "hold_wns_ff_ns": 0.102,
+        "power_total_mw": 4.232
+      },
+      {
+        "name": "lpm_ipv4_lookup",
+        "gds_path": "asic/sky130/lpm_ipv4_lookup/runs/v4_sky130/final/gds/lpm_ipv4_lookup.gds",
+        "die_um": [444.97, 455.69],
+        "core_area_um2": 187601,
+        "stdcell_count": 10422,
+        "stdcell_area_um2": 92089.6,
+        "route_drc_errors": 0,
+        "magic_drc_errors": 0,
+        "klayout_drc_errors": 0,
+        "lvs_errors": 0,
+        "antenna_violating_nets": 20,
+        "antenna_violating_pins": 29,
+        "setup_wns_ss_ns": 7.01,
+        "setup_wns_tt_ns": 12.058,
+        "hold_wns_ff_ns": 0.105,
+        "power_total_mw": 11.015
+      }
+    ]
+  },
+  "fix_requests": [
+    {
+      "id": "FR-V5-001",
+      "created_at": "2026-12-29T14:35:00Z",
+      "updated_at": "2026-12-29T14:35:00Z",
+      "created_by": "sta-orchestrator",
+      "failure_class": "timing",
+      "retry_strategy": "refine",
+      "route_to": "rtl-design",
+      "test_name": "nextpnr-ecp5 v4 post-route clk Fmax",
+      "property_or_assertion": "clk >= 50.00 MHz on LFE5U-85F-6CABGA381",
+      "seed": 3,
+      "waveform_path": null,
+      "log_path": "build/pnr_ecp5_report_v4_s3_a25.json",
+      "suspected_rtl": {
+        "module": "netcore_x1_top / crypto_policy_exact",
+        "signal": "cmd_reg[51] -> u_crypto.vld_mem",
+        "file": "rtl/netcore_x1_top.v",
+        "line_range": "1-220"
+      },
+      "summary": "Single shared cmd_reg fans out ~190 loads across tables, creating a 10.064 ns single routing hop to u_crypto.vld_mem",
+      "expected_behavior": "clk >= 50.00 MHz on ECP5-85F (250 MHz requires SmartNIC-class FPGA)",
+      "observed_behavior": "clk = 42.94 MHz (23.288 ns: 4.786 ns logic, 17.977 ns routing, 81 hops)",
+      "session_id": "v4-parser-2stg-csa-bit-gds",
+      "status": "open",
+      "rtl_response": null,
+      "history": [
+        {
+          "from_status": null,
+          "to_status": "open",
+          "note": "Opened after v4 eliminated u_parser from critical path"
+        }
+      ]
+    },
+    {
+      "id": "FR-V5-002",
+      "created_at": "2026-12-29T14:35:00Z",
+      "updated_at": "2026-12-29T14:35:00Z",
+      "created_by": "pd-orchestrator",
+      "failure_class": "drc_lvs",
+      "retry_strategy": "regenerate",
+      "route_to": "pd",
+      "test_name": "LibreLane SKY130A antenna check",
+      "property_or_assertion": "antenna__violating__nets == 0",
+      "seed": null,
+      "waveform_path": null,
+      "log_path": "asic/sky130/netcore_parser_512b/runs/v4_sky130/final/metrics.json",
+      "suspected_rtl": {
+        "module": "netcore_parser_512b / lpm_ipv4_lookup",
+        "signal": "IO port antenna diodes / heuristic repair",
+        "file": "asic/sky130/netcore_parser_512b/config.json",
+        "line_range": "1-20"
+      },
+      "summary": "Magic/KLayout DRC=0 and LVS=0 pass on both blocks, but antenna violations remain (parser 13 nets, lpm 20 nets)",
+      "expected_behavior": "0 antenna violating nets before MPW submission",
+      "observed_behavior": "parser: 13 nets / 15 pins; lpm: 20 nets / 29 pins",
+      "session_id": "v4-parser-2stg-csa-bit-gds",
+      "status": "open",
+      "rtl_response": null,
+      "history": [
+        {
+          "from_status": null,
+          "to_status": "open",
+          "note": "Requires DIODE_ON_PORTS or antenna repair margin tuning in LibreLane config"
+        }
+      ]
+    }
+  ],
+  "archive_fix_requests": [
+    {
+      "id": "FR-V2-001",
+      "created_at": "2026-12-29T00:00:00Z",
+      "updated_at": "2026-12-29T12:03:00Z",
+      "created_by": "sta-orchestrator",
+      "failure_class": "timing",
+      "retry_strategy": "refine",
+      "route_to": "rtl-design",
+      "test_name": "nextpnr-ecp5 v2 cfg_clk Fmax",
+      "property_or_assertion": "cfg_clk >= 100 MHz without 2,016 FF .CE fanout",
+      "seed": 1,
+      "waveform_path": null,
+      "log_path": "build/pnr_ecp5_report_v3.json",
+      "suspected_rtl": {
+        "module": "cdc_async_fifo",
+        "signal": "mem (async-read FF)",
+        "file": "rtl/cdc_async_fifo.v",
+        "line_range": "1-120"
+      },
+      "summary": "Async-read FF FIFO caused 2,016 .CE fanout pins and 59.69 MHz cfg_clk",
+      "expected_behavior": "Sync-read distributed RAM inference with high cfg_clk margin",
+      "observed_behavior": "Resolved in v3: 32 TRELLIS_DPR16X4 inferred, cfg_clk jumped to 151.22 MHz (108.03 MHz in v4)",
+      "session_id": "hardened-v3",
+      "status": "fixed",
+      "rtl_response": {
+        "fixed_at": "2026-12-29T12:03:00Z",
+        "diff_summary": "Split cdc_async_fifo into sync-read SDP RAM + 1-word FWFT prefetch register (depth 16+1=17)",
+        "files_changed": ["rtl/cdc_async_fifo.v", "formal/formal_cdc_fifo.v", "tb/tb_cdc_async_fifo.v"],
+        "commit_ref": "5ca43e8"
+      },
+      "history": [
+        { "from_status": null, "to_status": "open" },
+        { "from_status": "open", "to_status": "fixed" }
+      ]
+    },
+    {
+      "id": "FR-V2-002",
+      "created_at": "2026-12-29T00:00:00Z",
+      "updated_at": "2026-12-29T12:03:00Z",
+      "created_by": "sta-orchestrator",
+      "failure_class": "timing",
+      "retry_strategy": "refine",
+      "route_to": "rtl-design",
+      "test_name": "nextpnr-ecp5 v2 clk Fmax (u_lpm)",
+      "property_or_assertion": "Remove u_lpm from ECP5 clk critical path",
+      "seed": 1,
+      "waveform_path": null,
+      "log_path": "build/pnr_ecp5_report_v3.json",
+      "suspected_rtl": {
+        "module": "lpm_ipv4_lookup",
+        "signal": "match_vec -> reduction tree",
+        "file": "rtl/lpm_ipv4_lookup.v",
+        "line_range": "1-151"
+      },
+      "summary": "Single-cycle LPM match + reduction tree dominated v2 clk critical path (31.40 MHz)",
+      "expected_behavior": "3-stage pipelined LPM with atomic Stage-0 snapshot",
+      "observed_behavior": "Eliminated u_lpm from critical path in v3 (T1 13 -> 15 cyc); SKY130A .gds closed at +7.010 ns SS @50 MHz",
+      "session_id": "hardened-v3",
+      "status": "fixed",
+      "rtl_response": {
+        "fixed_at": "2026-12-29T12:03:00Z",
+        "diff_summary": "Pipelined lpm_ipv4_lookup to LPM_LATENCY=3 and aligned stage2 delay taps",
+        "files_changed": ["rtl/lpm_ipv4_lookup.v", "rtl/netcore_ma_stage2_lpm.v", "formal/formal_stage2_lpm.v"],
+        "commit_ref": "5ca43e8"
+      },
+      "history": [
+        { "from_status": null, "to_status": "open" },
+        { "from_status": "open", "to_status": "fixed" }
+      ]
+    },
+    {
+      "id": "FR-V3-001",
+      "created_at": "2026-12-29T12:03:00Z",
+      "updated_at": "2026-12-29T14:35:00Z",
+      "created_by": "sta-orchestrator",
+      "failure_class": "timing",
+      "retry_strategy": "refine",
+      "route_to": "rtl-design",
+      "test_name": "nextpnr-ecp5 v3 clk Fmax (u_parser)",
+      "property_or_assertion": "Eliminate u_parser from ECP5 clk critical path",
+      "seed": 3,
+      "waveform_path": null,
+      "log_path": "build/pnr_ecp5_report_v4_s3_a25.json",
+      "suspected_rtl": {
+        "module": "netcore_parser_512b",
+        "signal": "is_vlan_ipv4_c -> ipv4_hdr_c -> ip_sum20 -> ip_fold2 -> phv.DI",
+        "file": "rtl/netcore_parser_512b.v",
+        "line_range": "1-155"
+      },
+      "summary": "Single-cycle 802.1Q mux + 10-word checksum + fold2 + duplicate popcount sat at 33.076 ns (30.23 MHz)",
+      "expected_behavior": "Pipeline parser into 2 stages, fold once via CSA, share s_keep_cnt",
+      "observed_behavior": "Resolved in v4: clk jumped 30.23 -> 42.94 MHz (+42.0%), logic 10.41 -> 4.79 ns, u_parser completely gone from cp0",
+      "session_id": "v4-parser-2stg-csa-bit-gds",
+      "status": "fixed",
+      "rtl_response": {
+        "fixed_at": "2026-12-29T14:35:00Z",
+        "diff_summary": "2-stage p0_*_r pipeline (238 FFs), 3:2 CSA, single-fold ==17'h0FFFF, shared s_keep_cnt, formal_parser_512b Z3 BMC",
+        "files_changed": ["rtl/netcore_parser_512b.v", "rtl/netcore_x1_core.v", "formal/formal_parser_512b.v", "scripts/run_formal.py", "tb/tb_parser_512b.v", "tb/tb_netcore_x1_top.v"],
+        "commit_ref": "working-tree-v4"
+      },
+      "history": [
+        { "from_status": null, "to_status": "open" },
+        { "from_status": "open", "to_status": "fixed" }
+      ]
+    }
+  ],
+  "history": [
+    {
+      "stage": "synthesis",
+      "run": "bram_v1",
+      "confidence": "high",
+      "failure_class": "power_area",
+      "retry_strategy": "refine",
+      "suggested_next_step": "loop_back_to:rtl-design",
+      "summary": "Replaced async FF packet buffer with 15 DP16KD BRAM (113,628 -> 58,660 cells, RAM 4,046 -> 2,012 MB)"
+    },
+    {
+      "stage": "sta",
+      "run": "hardened_v2_lsr",
+      "confidence": "high",
+      "failure_class": "timing",
+      "retry_strategy": "refine",
+      "suggested_next_step": "loop_back_to:rtl-design",
+      "summary": "Added merge_ecp5_lsr.py (ctrl sets 5,241 -> 276); clk=31.40 MHz (u_lpm), cfg_clk=59.69 MHz (cdc .CE)"
+    },
+    {
+      "stage": "sta",
+      "run": "hardened_v3_dpram_vlan",
+      "confidence": "high",
+      "failure_class": "timing",
+      "retry_strategy": "refine",
+      "suggested_next_step": "loop_back_to:rtl-design",
+      "summary": "3-stg LPM + 32 DPR16X4 FWFT CDC lifted cfg_clk to 151.22 MHz; 802.1Q mux shifted clk crit to u_parser (30.23 MHz)"
+    },
+    {
+      "stage": "verification",
+      "run": "hardened_v4_p4_bmv2",
+      "confidence": "high",
+      "failure_class": "tool_missing",
+      "retry_strategy": "escalate",
+      "suggested_next_step": "proceed",
+      "summary": "p4c and simple_switch not installed on host; BMv2 parity reported SKIPPED honestly"
+    },
+    {
+      "stage": "pd",
+      "run": "hardened_v4_sky130_fullchip",
+      "confidence": "high",
+      "failure_class": "resource_limit",
+      "retry_strategy": "escalate",
+      "suggested_next_step": "proceed",
+      "summary": "Full netcore_x1_top flat std-cell GDS infeasible on 15 GB RAM (16 KB beat_mem); delivered 2 macro-free SKY130A blocks (0 DRC/LVS)"
+    },
+    {
+      "stage": "sta",
+      "run": "hardened_v4_parser2stg_csa",
+      "confidence": "high",
+      "failure_class": "timing",
+      "retry_strategy": "refine",
+      "suggested_next_step": "loop_back_to:rtl-design",
+      "summary": "2-stg CSA parser + alpha=0.25 router2 (92 iters, 0 ov) lifted clk 30.23 -> 42.94 MHz (+42.0%), packed 765 KB .bit; new cp0 is cmd_reg[51] -> u_crypto"
+    }
+  ]
+}

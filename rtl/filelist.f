@@ -1,0 +1,12 @@
+rtl/rst_sync.v
+rtl/cdc_async_fifo.v
+rtl/pkt_buffer_ctrl.v
+rtl/netcore_parser_512b.v
+rtl/tcam_acl_lookup.v
+rtl/netcore_ma_stage1_acl.v
+rtl/lpm_ipv4_lookup.v
+rtl/netcore_ma_stage2_lpm.v
+rtl/crypto_policy_exact.v
+rtl/netcore_deparser_512b.v
+rtl/netcore_x1_core.v
+rtl/netcore_x1_top.v

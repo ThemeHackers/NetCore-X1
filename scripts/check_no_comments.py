@@ -5,7 +5,7 @@ import sys
 
 CODE_EXTS = {".v", ".vh", ".sv", ".p4", ".py", ".ps1", ".sh"}
 EXACT_NAMES = {"Makefile", "rules_bmv2.txt"}
-SKIP_DIRS = {".git", "build", "__pycache__"}
+SKIP_DIRS = {".git", "build", "__pycache__", "runs"}
 
 
 def has_c_comments(text):

@@ -4,3 +4,6 @@ build/
 obj_dir/
 __pycache__/
 *.vvp
+asic/**/runs/
+*.bit
+*.gds

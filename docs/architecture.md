@@ -1,4 +1,4 @@
-# NetCore-X1 — Architecture (Realistic 100GbE Packet-Processing Core, v3)
+# NetCore-X1 — Architecture (Realistic 100GbE Packet-Processing Core, v4)
 
 This repository implements a synthesizable, open-source-verifiable **Verilog-2001/2005** RTL packet-processing pipeline and matching **P4_16 (`v1model`)** untagged baseline reference targeting a **single-pipe 100GbE-class FPGA SmartNIC core** (512-bit AXI-Stream @ 250 MHz nominal internal target).
 
@@ -46,7 +46,7 @@ This repository implements a synthesizable, open-source-verifiable **Verilog-200
 cfg_clk ─► rst_sync ─► cdc_async_fifo FWFT (32 DPR16X4, 16+1×126b) ─► Command Decoder ─► cfg bus + CSR Bank (8×32b)
 AXI-S in (512b + s_tuser) ─► pkt_buffer_ctrl (256×512b = 16 KB, 15 DP16KD, >16 KB abort)
        │                                                                   │
-       └─ beat-0 (320b) ─► Parser (802.1Q +4B, csum tree) ─► TCAM (4×16) ─► Stg1 ─► LPM (3-stg, 0 DSP) ─► Stg2 ─► Crypto (16) ─► Stg3 ─► Desc FIFO (16×136b) ─► Deparser (802.1Q + abort) ─► AXI-S out (512b)
+       └─ beat-0 (320b) ─► Parser (2-stg CSA, 802.1Q +4B) ─► TCAM (4×16) ─► Stg1 ─► LPM (3-stg, 0 DSP) ─► Stg2 ─► Crypto (16) ─► Stg3 ─► Desc FIFO (16×136b) ─► Deparser (802.1Q + abort) ─► AXI-S out (512b)
 ```
 
 Key invariants:
@@ -79,7 +79,7 @@ Measured Yosys 0.33 & `nextpnr-ecp5` results are recorded in [verification_repor
 | `rtl/netcore_pkg.vh` | macros | shared | `BUF_BEAT_DEPTH=256`, `BUF_BEAT_ADDR_W=8`, `BUF_LEN_W=9`, `PHV_VLAN=194`, `PHV_W=195`, `DESC_VLAN=135`, `DESC_W=136`, `CMD_W=126`, `CSR_*` |
 | `rtl/rst_sync.v` | `rst_sync` | per-domain | Async-assert / sync-deassert 2-FF reset synchronizer |
 | `rtl/cdc_async_fifo.v` | `cdc_async_fifo` | `cfg_clk` → `clk` | Sync-read SDP RAM (`32 DPR16X4`) + 1-word FWFT output reg (`17` total), Gray-code 2-FF sync |
-| `rtl/netcore_parser_512b.v` | `netcore_parser_512b` | `clk` | `320b` slice, single-tag 802.1Q (`0x8100 → 0x0800`), QinQ drop, `O(1)` `tkeep`, popcount + csum trees |
+| `rtl/netcore_parser_512b.v` | `netcore_parser_512b` | `clk` | **2-stage (`lat=2`)**, `p0_*_r` (`238` FFs), `3:2` CSA, single-fold `==17'h0FFFF`, shared `s_keep_cnt`, 802.1Q +4B, QinQ drop |
 | `rtl/tcam_acl_lookup.v` | `tcam_acl_lookup` | `clk` | `4×16` banked TCAM, 2 shadows, balanced 3-stage priority tree (`TCAM_LATENCY = 4`) |
 | `rtl/netcore_ma_stage1_acl.v` | `netcore_ma_stage1_acl` | `clk` | Delay-match (`4`), TTL <= 1 early drop, drop-lock, ACL OR-mask |
 | `rtl/lpm_ipv4_lookup.v` | `lpm_ipv4_lookup` | `clk` | `16` unpacked prefixes, precomputed masks, **3 registered stages (`LPM_LATENCY = 3`)**, atomic Stage-0 snapshot |
@@ -87,14 +87,22 @@ Measured Yosys 0.33 & `nextpnr-ecp5` results are recorded in [verification_repor
 | `rtl/crypto_policy_exact.v` | `crypto_policy_exact` | `clk` | `16` unpacked exact `{dst_ip, dport}` entries, parallel `|match_vec`, gated by `lookup_l4_valid` |
 | `rtl/pkt_buffer_ctrl.v` | `pkt_buffer_ctrl` | `clk` | Zero-copy `256×512b` (`16 KB`) sync-read BRAM (`15 DP16KD`), `commit_err`/`head_err`, unpacked `free_stack` |
 | `rtl/netcore_deparser_512b.v` | `netcore_deparser_512b` | `clk` | Wire-concat beat-0 patch with `work_vlan` `+4 B` mux, silent discard + `abort_pulse` |
-| `rtl/netcore_x1_core.v` | `netcore_x1_core` | `clk` | Single-pipe datapath, `320b` parser slice, `LPM_LATENCY=3`, `>16 KB` abort drain, 16-deep desc FIFO, `8×32b` CSR |
+| `rtl/netcore_x1_core.v` | `netcore_x1_core` | `clk` | Single-pipe datapath, `320b` parser slice, shared `in_keep_cnt → u_parser.s_keep_cnt`, `LPM_LATENCY=3`, `>16 KB` abort drain, 16-deep desc FIFO, `8×32b` CSR |
 | `rtl/netcore_x1_top.v` | `netcore_x1_top` | both | Dual `rst_sync`, FWFT `cdc_async_fifo`, `126b` command decoder, `netcore_x1_core`, CSR/abort outputs |
 | `fpga/ecp5_timing_wrap.v` | `ecp5_timing_wrap` | ECP5 P&R | `25`-pin `DCCA` global-clock wrapper for `nextpnr-ecp5` |
 | `scripts/merge_ecp5_lsr.py` | utility | ECP5 P&R | Deduplicates Yosys 0.33 `LSR_LUT4` inverters without touching `PFUMX`/`CCU2C` |
 
-## 7. Known Limitations & v4 Roadmap
+## 7. Known Limitations & v5 Roadmap
 
-1. **Parser single-cycle timing (`u_parser`):** With v3 pipelining `u_lpm`, `nextpnr-ecp5` `clk` Fmax sits at **`30.23 MHz`** (`33.1 ns`: `10.4 ns` logic / `22.7 ns` routing through `is_vlan_ipv4_c → ipv4_hdr_c → ip_sum20 → phv.DI`). Next RTL step (v4): pipeline `netcore_parser_512b` into 2 stages (Stage 0: `tkeep`/VLAN extract/partial sums; Stage 1: fold/compare/`phv`), plus target SmartNIC-class silicon (UltraScale+/Versal/Agilex) for `250 MHz` closure.
-2. **P4_16 VLAN parity caveat:** `p4/netcore_x1.p4` remains the **untagged** baseline (`11/11` BMv2 PASS on 2026-12-27; `SKIPPED` on 2026-12-29 host due to missing `p4c` / `simple_switch`). Updating P4 with `vlan_t` and re-running BMv2 parity is pending a host with `p4c` installed.
-3. **Protocol scope:** Supports Ethernet + untagged/single-tag `802.1Q` (`0x8100`) IPv4 (`IHL = 5`, no IPv4 options). QinQ (`0x88A8` / nested `0x8100`), VLAN strip/push/rewrite, IPv6, and VXLAN are out of scope (dropped safely).
-4. **Buffer & external IP:** `16,384 B` buffer forwards full `9,216 B` jumbo frames (`144` beats) and aborts `> 16,384 B` cleanly. 100GbE MAC/CMAC/RS-FEC/SerDes, PCIe DMA/RDMA, AES-GCM/ChaCha20 ciphers, CMS/INT8 anomaly engines, VOQ/WFQ/ECN/PFC, and analog CDC metastability MTBF remain external/out of scope.
+1. **ECP5 `clk` critical path (`cmd_reg → u_crypto`):** Hardened v4 eliminated `u_parser` completely (`30.23 → 42.94 MHz`, `+42.0%`, logic `10.41 → 4.79 ns`). The remaining bottleneck is a single `10.064 ns` routing hop from `u_dut.cmd_reg[51]` to `u_core.u_crypto.vld_mem` (`~190` fanout across tables). **Next RTL step (v5):** register-duplicate `cmd_reg` per table to pass `50 MHz` on ECP5-85F; SmartNIC-class silicon (UltraScale+/Versal/Agilex) is still required for `250 MHz`.
+2. **SKY130A `.gds` scope & antenna violations:** `netcore_parser_512b.gds` (`9.8 MB`) and `lpm_ipv4_lookup.gds` (`19 MB`) pass `0` Route/Magic/KLayout DRC, `0` LVS, and `0` setup/hold violations at `50 MHz`, but carry `13` / `20` antenna-violating nets (tuning `DIODE_ON_PORTS` / margin needed). Full-chip `netcore_x1_top` flat std-cell GDS is infeasible on `15 GB` RAM because `16 KB` `beat_mem` maps to `131,072` DFFs; replace with `16 × sky130_sram_1kbyte_1rw1r_32x256_8` macros (`32b × 256` exact match).
+3. **ECP5 `.bit` pinout:** `build/netcore_x1_v4_ecp5_85f.bit` (`765 KB`) packs `fpga/ecp5_timing_wrap.v` (`25-pin DCCA`) without a devboard `.lpf` file.
+4. **P4_16 VLAN parity caveat:** `p4/netcore_x1.p4` remains the untagged baseline (`11/11` BMv2 PASS on 2026-12-27; `SKIPPED` on 2026-12-29 host due to missing `p4c` / `simple_switch`).
+5. **External hard IP & protocol scope:** Ethernet + untagged/single-tag `802.1Q` (`0x8100`) IPv4 (`IHL = 5`); QinQ, IPv6, VXLAN dropped safely; `>16,384 B` aborted cleanly. CMAC/RS-FEC/SerDes, PCIe DMA/RDMA, AES-GCM/ChaCha20 ciphers, CMS/INT8 anomaly engines, VOQ/WFQ/ECN/PFC, DFT scan/BIST, and analog CDC MTBF remain out of scope.
+
+## 8. Hardened v4 Upgrades vs v3
+
+1. **2-Stage Pipelined CSA Parser (`rtl/netcore_parser_512b.v`, `lat=2`):** Splits beat-0 parsing across `p0_*_r` (`238` FFs), replaces the extra carry chain with a `3:2` CSA reduction on `(p0_s03_r, p0_s47_r, p0_s89_r)`, checks RFC 1071 via single-fold `(ip_fold1_c == 17'h0FFFF)` (eliminating `ip_fold2`), pre-registers `p0_err_no_csum_r`, and reuses `in_keep_cnt` from `netcore_x1_core.v` (`s_keep_cnt`). Proved equivalent in `formal/formal_parser_512b.v` (`Z3 d=4`). **Result:** `T1` latency `15 → 16` cycles, `LUT4` `18,211 → 17,721`, `L6MUX21` `334 → 186` (`−44.3%`), Yosys Peak RAM `1,086 → 814.5 MB` (`−25.0%`), ECP5 post-route `clk` **`30.23 → 42.94 MHz` (`+42.0%`)**.
+2. **Closed-Loop Chip Flow (`hdl-tools/digital-chip-design-agents` MIT):** Added `rtl/filelist.f` (`12` relative paths), `design_state.json` (`format_version: "1.5"`), and custom skill `netcore-x1-chip-flow`.
+3. **ECP5 `.bit` & SKY130A `.gds` Flows:** Added `bit-ecp5` (`ecppack`) in `Makefile` (`765 KB .bit`) and LibreLane v2.4.2 configs under `asic/sky130/` (`netcore_parser_512b.gds` & `lpm_ipv4_lookup.gds`, `0` DRC / `0` LVS).
+

@@ -2758,14 +2758,14 @@ html.dark .insp-dir-in {
 }
 
 .gantt-grid {
-  min-width: 780px;
+  min-width: 830px;
   display: flex;
   flex-direction: column;
 }
 
 .gantt-row {
   display: grid;
-  grid-template-columns: 190px repeat(16, minmax(0, 1fr));
+  grid-template-columns: 190px repeat(17, minmax(0, 1fr));
   border-bottom: 1px solid var(--border);
   align-items: stretch;
 }

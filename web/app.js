@@ -4,43 +4,43 @@ const NODE_W = 178;
 const NODE_H = 84;
 
 const MODULES = [
-  { name: "netcore_parser_512b", badge: "802.1Q +4B", kind: "ok", desc: "320b slice, single-tag 802.1Q VLAN (+4B mux), QinQ safe drop, balanced popcount & csum trees, IHL=5.", svg: '<svg width="100%" height="58" viewBox="0 0 280 58"><rect x="6" y="14" width="60" height="30" stroke="currentColor" fill="none"/><text x="36" y="33" font-size="9" text-anchor="middle" fill="currentColor" font-family="monospace">HDR 320b</text><path d="M66 29h24" stroke="currentColor"/><rect x="90" y="10" width="94" height="38" stroke="#c026d3" fill="none"/><text x="137" y="27" font-size="9" text-anchor="middle" fill="currentColor" font-family="monospace">802.1Q+IP4</text><text x="137" y="40" font-size="8" text-anchor="middle" fill="currentColor" opacity=".7" font-family="monospace">csum tree</text><path d="M184 29h24" stroke="currentColor"/><rect x="208" y="14" width="66" height="30" stroke="currentColor" fill="none"/><text x="241" y="33" font-size="9" text-anchor="middle" fill="currentColor" font-family="monospace">PHV 195b</text></svg>' },
+  { name: "netcore_parser_512b", badge: "2-stg CSA · .gds", kind: "ok", desc: "2-stage pipelined 320b parser, 3:2 CSA + 1-fold ==17'h0FFFF, 802.1Q +4B, shared s_keep_cnt. SKY130A .gds 0 DRC/LVS.", svg: '<svg width="100%" height="58" viewBox="0 0 280 58"><rect x="6" y="14" width="60" height="30" stroke="currentColor" fill="none"/><text x="36" y="33" font-size="9" text-anchor="middle" fill="currentColor" font-family="monospace">HDR 320b</text><path d="M66 29h24" stroke="currentColor"/><rect x="90" y="10" width="94" height="38" stroke="#c026d3" fill="none"/><text x="137" y="27" font-size="9" text-anchor="middle" fill="currentColor" font-family="monospace">2-STG CSA</text><text x="137" y="40" font-size="8" text-anchor="middle" fill="currentColor" opacity=".7" font-family="monospace">1-fold · lat=2</text><path d="M184 29h24" stroke="currentColor"/><rect x="208" y="14" width="66" height="30" stroke="currentColor" fill="none"/><text x="241" y="33" font-size="9" text-anchor="middle" fill="currentColor" font-family="monospace">PHV 195b</text></svg>' },
   { name: "tcam_acl_lookup", badge: "4×16 banked", kind: "ok", desc: "64 active rules × 2 shadows, balanced 3-stage priority tree, valid=0 delete, packed reset.", svg: '<svg width="100%" height="58" viewBox="0 0 280 58"><rect x="8" y="8" width="44" height="18" stroke="currentColor" fill="none"/><rect x="8" y="32" width="44" height="18" stroke="currentColor" fill="none"/><rect x="62" y="8" width="44" height="18" stroke="currentColor" fill="none"/><rect x="62" y="32" width="44" height="18" stroke="currentColor" fill="none"/><path d="M106 17h36M106 41h36M142 17v24M142 29h32" stroke="currentColor"/><rect x="174" y="16" width="42" height="26" stroke="#c026d3" fill="none"/><text x="195" y="32" font-size="8" text-anchor="middle" fill="currentColor" font-family="monospace">L1-L3</text><path d="M216 29h20" stroke="currentColor"/><text x="256" y="32" font-size="8" text-anchor="middle" fill="currentColor" font-family="monospace">idx[5:0]</text></svg>' },
-  { name: "lpm_ipv4_lookup", badge: "3-stg lat=3", kind: "ok", desc: "16 unpacked entries, 3-stage pipelined tree (atomic Stage-0 snap), 0 ROM, 0 MULT18X18D.", svg: '<svg width="100%" height="58" viewBox="0 0 280 58"><rect x="10" y="10" width="76" height="38" stroke="currentColor" fill="none"/><text x="48" y="27" font-size="9" text-anchor="middle" fill="currentColor" font-family="monospace">16×CIDR</text><text x="48" y="40" font-size="8" text-anchor="middle" fill="currentColor" opacity=".7" font-family="monospace">0 DSP</text><path d="M86 29h36" stroke="currentColor"/><rect x="122" y="14" width="74" height="30" stroke="#c026d3" fill="none"/><text x="159" y="33" font-size="9" text-anchor="middle" fill="currentColor" font-family="monospace">3-stg reg</text><path d="M196 29h22" stroke="currentColor"/><text x="246" y="32" font-size="8" text-anchor="middle" fill="currentColor" font-family="monospace">egress[7:0]</text></svg>' },
+  { name: "lpm_ipv4_lookup", badge: "3-stg · .gds", kind: "ok", desc: "16 unpacked entries, 3-stage pipelined tree (atomic Stage-0 snap), 0 DSP. SKY130A .gds 0 DRC/LVS.", svg: '<svg width="100%" height="58" viewBox="0 0 280 58"><rect x="10" y="10" width="76" height="38" stroke="currentColor" fill="none"/><text x="48" y="27" font-size="9" text-anchor="middle" fill="currentColor" font-family="monospace">16×CIDR</text><text x="48" y="40" font-size="8" text-anchor="middle" fill="currentColor" opacity=".7" font-family="monospace">0 DSP</text><path d="M86 29h36" stroke="currentColor"/><rect x="122" y="14" width="74" height="30" stroke="#c026d3" fill="none"/><text x="159" y="33" font-size="9" text-anchor="middle" fill="currentColor" font-family="monospace">3-stg reg</text><path d="M196 29h22" stroke="currentColor"/><text x="246" y="32" font-size="8" text-anchor="middle" fill="currentColor" font-family="monospace">egress[7:0]</text></svg>' },
   { name: "pkt_buffer_ctrl", badge: "16 KB · 15 BRAM", kind: "ok", desc: "Zero-copy 256×512b (16 KB, 9K jumbo) sync-read BRAM, 16 slots, commit_err/head_err, 0 extra DP16KD.", svg: '<svg width="100%" height="58" viewBox="0 0 280 58"><rect x="10" y="10" width="94" height="38" stroke="#c026d3" fill="none"/><text x="57" y="27" font-size="9" text-anchor="middle" fill="currentColor" font-family="monospace">BRAM 256×512</text><text x="57" y="40" font-size="8" text-anchor="middle" fill="currentColor" opacity=".7" font-family="monospace">15 DP16KD</text><path d="M104 29h28" stroke="currentColor"/><rect x="132" y="10" width="76" height="38" stroke="currentColor" fill="none"/><text x="170" y="27" font-size="8" text-anchor="middle" fill="currentColor" font-family="monospace">16 KB 9K</text><text x="170" y="40" font-size="8" text-anchor="middle" fill="currentColor" opacity=".7" font-family="monospace">16 slots</text><path d="M208 29h24" stroke="currentColor"/><text x="255" y="32" font-size="8" text-anchor="middle" fill="currentColor" font-family="monospace">rd_data_q</text></svg>' },
   { name: "rst_sync", badge: "2-FF sync", kind: "ok", desc: "Dual async-assert / sync-deassert reset synchronizers for clk and cfg_clk. Z3 BMC proved at d=12.", svg: '<svg width="100%" height="58" viewBox="0 0 280 58"><rect x="16" y="14" width="60" height="30" stroke="currentColor" fill="none"/><text x="46" y="33" font-size="8.5" text-anchor="middle" fill="currentColor" font-family="monospace">rst_n</text><path d="M76 29h26" stroke="currentColor"/><rect x="102" y="12" width="46" height="34" stroke="#c026d3" fill="none"/><text x="125" y="33" font-size="8.5" text-anchor="middle" fill="currentColor" font-family="monospace">FF1</text><path d="M148 29h22" stroke="currentColor"/><rect x="170" y="12" width="46" height="34" stroke="#c026d3" fill="none"/><text x="193" y="33" font-size="8.5" text-anchor="middle" fill="currentColor" font-family="monospace">FF2</text><path d="M216 29h24" stroke="currentColor"/><text x="258" y="33" font-size="8" text-anchor="middle" fill="currentColor" font-family="monospace">sync</text></svg>' },
   { name: "netcore_ma_stage2_lpm", badge: "RFC 1624", kind: "ok", desc: "MAC swap, TTL-1, incremental checksum, LPM_LATENCY=3 align, packs DESC_VLAN into 136b descriptor.", svg: '<svg width="100%" height="58" viewBox="0 0 280 58"><rect x="12" y="12" width="112" height="34" stroke="currentColor" fill="none"/><text x="68" y="33" font-size="8.5" text-anchor="middle" fill="currentColor" font-family="monospace">~(~HC + ~m + m\')</text><path d="M124 29h32" stroke="currentColor"/><rect x="156" y="12" width="112" height="34" stroke="currentColor" fill="none"/><text x="212" y="33" font-size="8.5" text-anchor="middle" fill="currentColor" font-family="monospace">DESC 136b + drop</text></svg>' },
   { name: "crypto_policy_exact", badge: "tag bit 0", kind: "warn", desc: "16 unpacked exact {dst_ip, dport} entries with parallel |match_vec. Steering tag bit only.", svg: '<svg width="100%" height="58" viewBox="0 0 280 58"><rect x="16" y="12" width="100" height="34" stroke="currentColor" fill="none"/><text x="66" y="33" font-size="8.5" text-anchor="middle" fill="currentColor" font-family="monospace">{ip, dport} × 16</text><path d="M116 29h38" stroke="currentColor"/><rect x="154" y="12" width="108" height="34" stroke="currentColor" stroke-dasharray="4 2" fill="none"/><text x="208" y="33" font-size="8.5" text-anchor="middle" fill="currentColor" font-family="monospace">OR flags[0]</text></svg>' },
-  { name: "cdc_async_fifo", badge: "32 DPR16X4", kind: "ok", desc: "FWFT sync-read SDP RAM (16+1 × 126b) + Gray 2-FF sync; cfg_clk 151.22 MHz (2.53× vs v2). Z3 d=20.", svg: '<svg width="100%" height="58" viewBox="0 0 280 58"><rect x="12" y="10" width="72" height="38" stroke="currentColor" fill="none"/><text x="48" y="33" font-size="8.5" text-anchor="middle" fill="currentColor" font-family="monospace">cfg_clk</text><path d="M84 29h18" stroke="currentColor"/><rect x="102" y="8" width="76" height="42" stroke="#c026d3" fill="none"/><text x="140" y="27" font-size="8" text-anchor="middle" fill="currentColor" font-family="monospace">DPR16X4</text><text x="140" y="40" font-size="7.5" text-anchor="middle" fill="currentColor" opacity=".7" font-family="monospace">FWFT+Gray</text><path d="M178 29h18" stroke="currentColor"/><rect x="196" y="10" width="72" height="38" stroke="currentColor" fill="none"/><text x="232" y="33" font-size="8.5" text-anchor="middle" fill="currentColor" font-family="monospace">clk</text></svg>' },
+  { name: "cdc_async_fifo", badge: "32 DPR16X4", kind: "ok", desc: "FWFT sync-read SDP RAM (16+1 × 126b) + Gray 2-FF sync; cfg_clk 108.03 MHz (v4) / 151.22 MHz (v3). Z3 d=20.", svg: '<svg width="100%" height="58" viewBox="0 0 280 58"><rect x="12" y="10" width="72" height="38" stroke="currentColor" fill="none"/><text x="48" y="33" font-size="8.5" text-anchor="middle" fill="currentColor" font-family="monospace">cfg_clk</text><path d="M84 29h18" stroke="currentColor"/><rect x="102" y="8" width="76" height="42" stroke="#c026d3" fill="none"/><text x="140" y="27" font-size="8" text-anchor="middle" fill="currentColor" font-family="monospace">DPR16X4</text><text x="140" y="40" font-size="7.5" text-anchor="middle" fill="currentColor" opacity=".7" font-family="monospace">FWFT+Gray</text><path d="M178 29h18" stroke="currentColor"/><rect x="196" y="10" width="72" height="38" stroke="currentColor" fill="none"/><text x="232" y="33" font-size="8.5" text-anchor="middle" fill="currentColor" font-family="monospace">clk</text></svg>' },
   { name: "netcore_deparser_512b", badge: "802.1Q +4B", kind: "ok", desc: "Dual wire-concat beat-0 patch (untagged or 802.1Q +4B preserving TCI), silent discard + abort_pulse.", svg: '<svg width="100%" height="58" viewBox="0 0 280 58"><rect x="12" y="12" width="84" height="34" stroke="currentColor" fill="none"/><text x="54" y="33" font-size="8.5" text-anchor="middle" fill="currentColor" font-family="monospace">beat0 BRAM</text><path d="M96 29h24" stroke="currentColor"/><rect x="120" y="12" width="66" height="34" stroke="currentColor" fill="none"/><text x="153" y="33" font-size="8.5" text-anchor="middle" fill="currentColor" font-family="monospace">VLAN mux</text><path d="M186 29h24" stroke="currentColor"/><rect x="210" y="12" width="58" height="34" stroke="currentColor" fill="none"/><text x="239" y="33" font-size="8.5" text-anchor="middle" fill="currentColor" font-family="monospace">AXI-S</text></svg>' },
   { name: "netcore_x1.p4", badge: "untagged v1", kind: "warn", desc: "Untagged P4_16 baseline (p4c 1.2.5.20, 11/11 on 2026-12-27); SKIPPED on 2026-12-29 host (no p4c).", svg: '<svg width="100%" height="58" viewBox="0 0 280 58"><rect x="14" y="12" width="72" height="34" stroke="currentColor" fill="none"/><text x="50" y="33" font-size="8.5" text-anchor="middle" fill="currentColor" font-family="monospace">p4c 1.2.5</text><path d="M86 29h28" stroke="currentColor"/><rect x="114" y="12" width="76" height="34" stroke="#c026d3" fill="none"/><text x="152" y="33" font-size="8.5" text-anchor="middle" fill="currentColor" font-family="monospace">BMv2 7/4</text><path d="M190 29h28" stroke="currentColor"/><text x="244" y="33" font-size="8" text-anchor="middle" fill="currentColor" font-family="monospace">untagged</text></svg>' }
 ];
 
 const FPGA_METRICS = [
-  { label: "LUT4", before: 52274, after: 18211, max: 83640, delta: "−65.2%" },
-  { label: "TRELLIS_FF", before: 56383, after: 24131, max: 83640, delta: "−57.2%" },
-  { label: "Total Cells", before: 113628, after: 44803, max: 120000, delta: "−60.6%" },
-  { label: "CCU2C Carry", before: 1838, after: 649, max: 2000, delta: "−64.7%" },
+  { label: "LUT4", before: 52274, after: 17721, max: 83640, delta: "−66.1%" },
+  { label: "TRELLIS_FF", before: 56383, after: 24369, max: 83640, delta: "−56.8%" },
+  { label: "Total Cells", before: 113628, after: 44138, max: 120000, delta: "−61.2%" },
+  { label: "L6MUX21", before: 667, after: 186, max: 700, delta: "−72.1%" },
   { label: "DP16KD BRAM", before: 0, after: 15, max: 208, delta: "+15 blocks (16 KB)" },
-  { label: "Peak RAM (MB)", before: 4045.76, after: 1086.20, max: 4500, delta: "−73.2%" }
+  { label: "Peak RAM (MB)", before: 4045.76, after: 814.50, max: 4500, delta: "−79.9%" }
 ];
 
 const SEARCH_INDEX = [
-  { title: "Concept & Engineering Philosophy", desc: "100GbE 148.81 Mpps math, v3 hardening evolution, 6 invariants", href: "#concept" },
+  { title: "Concept & Engineering Philosophy", desc: "100GbE 148.81 Mpps math, v4 CSA parser, design_state.json v1.5", href: "#concept" },
   { title: "Interactive n8n Node Graph", desc: "Draggable 16-node RTL workflow canvas incl. FWFT CDC & CSR bank", href: "#nodes" },
   { title: "Bitfield Layouts (PHV / DESC / CMD)", desc: "Exact offsets: PHV 195b, DESC 136b, CMD 126b from netcore_pkg.vh", href: "#deep-dive", tab: ["deepTabs", "bitfields"] },
-  { title: "15-Cycle Pipeline Timing", desc: "Cycle-by-cycle valid alignment with 3-stage LPM (LPM_LATENCY=3)", href: "#deep-dive", tab: ["deepTabs", "timing"] },
-  { title: "Clock Domains, FWFT CDC & rst_sync", desc: "32 DPR16X4 SDP RAM (cfg_clk 151.22 MHz), dual 2-FF rst_sync", href: "#deep-dive", tab: ["deepTabs", "cdc"] },
-  { title: "External IP Boundary & Limits", desc: "CMAC/RS-FEC, PCIe DMA, 16 KB/9K jumbo, 30.23 MHz u_parser crit", href: "#deep-dive", tab: ["deepTabs", "boundary"] },
+  { title: "16-Cycle Pipeline Timing", desc: "Cycle-by-cycle valid alignment (2-stg parser + 3-stg LPM)", href: "#deep-dive", tab: ["deepTabs", "timing"] },
+  { title: "Clock Domains, FWFT CDC & rst_sync", desc: "32 DPR16X4 SDP RAM (cfg_clk 108.03 MHz v4), dual 2-FF rst_sync", href: "#deep-dive", tab: ["deepTabs", "cdc"] },
+  { title: "External IP Boundary & Limits", desc: "CMAC/RS-FEC, PCIe DMA, 16 KB/9K jumbo, 42.94 MHz cmd_reg→crypto", href: "#deep-dive", tab: ["deepTabs", "boundary"] },
   { title: "Module Catalog Strip", desc: "10 featured RTL & P4_16 blocks with micro-diagrams", href: "#modules" },
   { title: "Packet Pipeline Simulator", desc: "Interactive sim incl. 802.1Q VLAN +4B, QinQ drop & >16 KB abort", href: "#simDemo" },
   { title: "RFC 1624 Checksum Calculator", desc: "T8 edges 0xFEFF, 0xFFFF, 0x0000 verified vs RFC 791", href: "#csumDemo" },
-  { title: "ECP5-85F Synthesis & P&R Report", desc: "4-stage evolution, 32 DPR16X4, cfg_clk 151.22 / clk 30.23 MHz", href: "#fpga" },
+  { title: "ECP5-85F (.bit) & SKY130A (.gds)", desc: "5-stage evolution, 765 KB .bit, clk 42.94 MHz, 2 macro-free .gds", href: "#fpga" },
   { title: "CDC Command Word Encoder", desc: "126-bit async FIFO format with explicit valid bit [123]", href: "#cdcDemo" },
-  { title: "Current Proof Matrix (2026-12-29 v3)", desc: "105 sim checks, 5/5 Z3 BMC, 0 DSP, 15 DP16KD, 32 DPR16X4", href: "#verification" },
-  { title: "4-Stage Evolution Table", desc: "3c41ec4 vs BRAM v1 vs Hardened v2 vs Hardened v3", href: "#verification", tab: ["verifyTabs", "old"] },
+  { title: "Current Proof Matrix (2026-12-29 v4)", desc: "106 sim checks, 6/6 Z3 BMC, .bit + SKY130A .gds (0 DRC/LVS)", href: "#verification" },
+  { title: "5-Stage Evolution Table", desc: "3c41ec4 vs BRAM v1 vs v2 vs v3 vs Hardened v4", href: "#verification", tab: ["verifyTabs", "old"] },
   { title: "BMv2 Packet-Level Trace", desc: "Untagged baseline 2026-12-27 pass; SKIPPED on 2026-12-29 host", href: "#verification", tab: ["verifyTabs", "bmv2"] },
-  { title: "Not Implemented / Out of Scope", desc: "No 5 nm / 800G / SerDes / AES-GCM / CMS / RISC-V claims", href: "#verification", tab: ["verifyTabs", "oos"] }
+  { title: "Not Implemented / Out of Scope", desc: "No 5 nm / 800G / SerDes / AES-GCM / CMS / full-chip SRAM .gds", href: "#verification", tab: ["verifyTabs", "oos"] }
 ];
 
 const NODE_ICONS = {
@@ -53,18 +53,18 @@ const NODE_ICONS = {
 
 const DEFAULT_NODES = [
   {
-    id: "cfg_host", name: "Host / cfg_clk", sub: "151.22 MHz · rst_sync", cat: "cdc", icon: "cdc", domain: "cfg_clk", cyc: "async",
-    x: 276, y: 60, file: "external → netcore_x1_top.v", storage: "2-FF rst_sync", proof: "151.22 MHz",
+    id: "cfg_host", name: "Host / cfg_clk", sub: "108.03 MHz · rst_sync", cat: "cdc", icon: "cdc", domain: "cfg_clk", cyc: "async",
+    x: 276, y: 60, file: "external → netcore_x1_top.v", storage: "2-FF rst_sync", proof: "108.03 MHz",
     desc: "External control-plane driver on cfg_clk pushes 126-bit install, delete (valid=0), or shadow-bank swap words into cdc_async_fifo. Protected by built-in rst_sync (STAGES=2).",
     ports: [["IN", "cdc_wr_en", "1b"], ["IN", "cdc_wr_data", "126b"], ["OUT", "cdc_wr_full", "1b"], ["IN", "cfg_rst_n", "1b"]],
-    invariants: ["Wait while cdc_wr_full == 1", "Dual rst_sync async-assert/sync-deassert built in", "ECP5 post-route cfg_clk = 151.22 MHz (2.53× vs v2)"]
+    invariants: ["Wait while cdc_wr_full == 1", "Dual rst_sync async-assert/sync-deassert built in", "ECP5 post-route cfg_clk = 108.03 MHz (v4) / 151.22 (v3)"]
   },
   {
     id: "cdc_fifo", name: "cdc_async_fifo", sub: "FWFT · 32 DPR16X4", cat: "cdc", icon: "cdc", domain: "cfg_clk → clk", cyc: "FWFT 17×",
     x: 512, y: 60, file: "rtl/cdc_async_fifo.v", storage: "17×126b (LUT-RAM)", proof: "Z3 d=20 PASS",
     desc: "Dual-clock Gray-code FWFT asynchronous FIFO using sync-read SDP RAM (32 TRELLIS_DPR16X4) plus 1-word rd_data_q output register (effective depth 17). Eliminates v2's 2,016-FF .CE fanout.",
     ports: [["IN", "wr_en / wr_data", "126b"], ["OUT", "wr_full", "1b"], ["IN", "rd_en", "1b"], ["OUT", "rd_data / rd_empty", "126b"]],
-    invariants: ["Single-bit Gray transition proved by Z3 BMC (d=20)", "tb_cdc C4/C5 verified FWFT depth 17 in order", "Boosts cfg_clk from 59.69 → 151.22 MHz on ECP5-85F"]
+    invariants: ["Single-bit Gray transition proved by Z3 BMC (d=20)", "tb_cdc C4/C5 verified FWFT depth 17 in order", "PASS @50 MHz on ECP5-85F (108.03 MHz v4)"]
   },
   {
     id: "cmd_dec", name: "CMD Decoder", sub: "kind[125:124] valid", cat: "cdc", icon: "cdc", domain: "clk", cyc: "+1 cyc",
@@ -88,11 +88,11 @@ const DEFAULT_NODES = [
     invariants: ["s_tready = drain ? 1 : (~beat_full & (~first | ~alloc_empty))", "Never depends combinationally on m_tready", "JUMBO_9K passes; JUMBO1 (262 beats / 16,768 B) aborts"]
   },
   {
-    id: "parser", name: "netcore_parser", sub: "320b · 802.1Q +4B", cat: "pipe", icon: "pipe", domain: "clk", cyc: "+1 cyc",
-    x: 276, y: 252, file: "rtl/netcore_parser_512b.v", storage: "196 b PHV reg", proof: "28 checks PASS",
-    desc: "Single-cycle beat-0 parser reading the trimmed 320b header slice. Supports untagged IPv4 and single-tag 802.1Q (0x8100→0x0800), muxing ipv4_hdr_c (+4B) into the shared 10-word checksum tree. Currently the 30.23 MHz clk critical path.",
-    ports: [["IN", "s_hdr_data", "320b"], ["IN", "s_tkeep / s_tlast", "64b / 1b"], ["IN", "s_pkt_ptr", "4b"], ["OUT", "phv_valid / phv", "195b"]],
-    invariants: ["Single-tag 802.1Q sets PHV_VLAN=1; QinQ/0x88A8 drops", "Shifts len bounds: 18/14 L2, 38/34 IPv4, 42/38 L4", "33.1 ns ECP5 crit path (split into 2 stages in v4)"]
+    id: "parser", name: "netcore_parser", sub: "2-stg CSA · .gds", cat: "pipe", icon: "pipe", domain: "clk", cyc: "+2 cyc",
+    x: 276, y: 252, file: "rtl/netcore_parser_512b.v", storage: "p0 (238b) + PHV", proof: "29 PASS · Z3 d=4",
+    desc: "2-stage pipelined beat-0 parser (320b slice, 802.1Q +4B, shared s_keep_cnt) using 3:2 CSA + single-fold ==17'h0FFFF check. Removed u_parser from ECP5 critical path and taped out to SKY130A .gds (0 DRC/LVS).",
+    ports: [["IN", "s_hdr_data", "320b"], ["IN", "s_keep_cnt / tkeep", "7b / 64b"], ["IN", "s_pkt_ptr", "4b"], ["OUT", "phv_valid / phv", "195b"]],
+    invariants: ["Single-tag 802.1Q sets PHV_VLAN=1; QinQ/0x88A8 drops", "Shifts len bounds: 18/14 L2, 38/34 IPv4, 42/38 L4", "Eliminated u_parser from ECP5 clk crit path (+42.0%)"]
   },
   {
     id: "tcam", name: "tcam_acl_lookup", sub: "4×16 · 2 shadows", cat: "table", icon: "table", domain: "clk", cyc: "+3 cyc*",
@@ -151,7 +151,7 @@ const DEFAULT_NODES = [
     invariants: ["Covers 9,216 B jumbo (144 beats) & 16,384 B exact", "commit_err/head_err verified by Z3 BMC d=20", "+0 extra DP16KD vs 4 KB v2 (still 15 blocks)"]
   },
   {
-    id: "deparser", name: "deparser_512b", sub: "802.1Q +4B mux", cat: "pipe", icon: "pipe", domain: "clk", cyc: "15 cyc total",
+    id: "deparser", name: "deparser_512b", sub: "802.1Q +4B mux", cat: "pipe", icon: "pipe", domain: "clk", cyc: "16 cyc total",
     x: 1220, y: 554, file: "rtl/netcore_deparser_512b.v", storage: "FSM + 512b", proof: "VLAN1–2 PASS",
     desc: "Pops beat 0 in S_WAITBUF, selects patched_beat0_vlan_c (preserving 0x8100+TCI+0x0800, patching TTL/csum at +4B) or untagged wire concat, or silently discards on drop/head_err.",
     ports: [["IN", "in_desc / head_err", "136b / 1b"], ["IN", "buf_rd_data / valid", "512b"], ["OUT", "abort_pulse / free", "1b"], ["OUT", "m_tvalid / m_tdata", "512b"]],
@@ -162,7 +162,7 @@ const DEFAULT_NODES = [
     x: 1456, y: 554, file: "rtl/netcore_x1_core.v", storage: "0 b (port)", proof: "beats=748",
     desc: "512-bit AXI-Stream egress port connecting to external MAC/CMAC TX or host DMA. tb_netcore_x1_top verified 41 checks: beats=748, drops=9, aborts=3, tx_pkts=50.",
     ports: [["OUT", "m_tvalid / m_tlast", "1b"], ["OUT", "m_tdata / m_tkeep", "512b / 64b"], ["IN", "m_tready", "1b"]],
-    invariants: ["T1 first-beat latency measured = 15 cycles", "JUMBO_9K (9,216 B) & JUMBO2 (16,384 B) byte-exact", "BP2 verified zero data loss when m_tready=0"]
+    invariants: ["T1 first-beat latency measured = 16 cycles", "JUMBO_9K (9,216 B) & JUMBO2 (16,384 B) byte-exact", "BP2 verified zero data loss when m_tready=0"]
   }
 ];
 
@@ -497,7 +497,7 @@ function syncGraphFromSim(r) {
     stage3: { cls: isDrop ? "state-drop" : (r.offload !== 0 ? "state-tag" : "state-pass"), badge: isAbort ? "ERR=1" : (isDrop ? "EGR=0" : r.offload_flags), detail: `Final descriptor offload_flags=${r.offload_flags}, egress=${r.egress_port}, vlan=${r.is_vlan ? 1 : 0}` },
     desc_fifo: { cls: isDrop ? "state-drop" : "state-pass", badge: "136b", detail: "1 descriptor queued matching 1 allocated BRAM slot." },
     deparser: { cls: isDrop ? "state-drop" : "state-pass", badge: isAbort ? "ABORT" : (isDrop ? "DISCARD" : (r.is_vlan ? "VLAN+4B" : "PATCH")), detail: isAbort ? "buf_head_err=1: discards all beats silently, pulses abort_pulse, frees slot." : (isDrop ? "Pops and frees all beats without emitting m_tvalid." : (r.is_vlan ? "Preserves 0x8100+TCI+0x0800; patches DMAC/SMAC & TTL/csum at +4B." : "Reads beat 0 from BRAM, wire-concats DMAC/SMAC/TTL/csum.")) },
-    axis_out: { cls: isDrop ? "state-drop" : "state-pass", badge: isDrop ? "SUPPRESS" : `FWD p${r.egress_port}`, detail: isAbort ? "Frame aborted cleanly (m_tvalid stays 0; zero deadlock)." : (isDrop ? "Frame dropped silently (m_tvalid stays 0)." : `Emitted patched frame on egress_port=${r.egress_port} (15 cycles).`) }
+    axis_out: { cls: isDrop ? "state-drop" : "state-pass", badge: isDrop ? "SUPPRESS" : `FWD p${r.egress_port}`, detail: isAbort ? "Frame aborted cleanly (m_tvalid stays 0; zero deadlock)." : (isDrop ? "Frame dropped silently (m_tvalid stays 0)." : `Emitted patched frame on egress_port=${r.egress_port} (16 cycles).`) }
   };
 
   activeEdgeIds = new Set(["e_in_buf", "e_buf_ptr", "e_in_par", "e_par_tcam", "e_tcam_s1", "e_par_s1", "e_s1_lpm", "e_lpm_s2", "e_s2_cry", "e_cry_s3", "e_s2_s3", "e_s3_fifo", "e_fifo_dep"]);
@@ -513,7 +513,7 @@ function syncGraphFromSim(r) {
 
 function triggerCdcSwapView() {
   nodeLiveMap = {
-    cfg_host: { cls: "state-cdc", badge: "WRITE", detail: "Writes 126'h1000... (kind=2'd1 SWAP) on cfg_clk (151.22 MHz)." },
+    cfg_host: { cls: "state-cdc", badge: "WRITE", detail: "Writes 126'h1000... (kind=2'd1 SWAP) on cfg_clk (108.03 MHz)." },
     cdc_fifo: { cls: "state-cdc", badge: "FWFT RAM", detail: "32 DPR16X4 SDP RAM + 1-word rd_data_q; Gray pointer crosses cfg_clk → clk." },
     cmd_dec: { cls: "state-cdc", badge: "SWAP=1", detail: "Pulses dec_swap and cfg_cmd_pulse for 1 clk cycle." },
     csr_bank: { cls: "state-cdc", badge: "CMD+1", detail: "CSR_CDC_CMDS increments on cfg_cmd_pulse." },
@@ -751,11 +751,11 @@ function runPipelineSim() {
 
   const stages = [
     { name: "Ingress / Buf", cyc: "t=0", cls: isAbort ? "state-drop" : "state-pass", note: isAbort ? abortNote : "16 KB BRAM" },
-    { name: "Parser 320b", cyc: "+1", cls: parseDrop ? "state-drop" : "state-pass", note: parseDrop ? "parse_drop" : (isVlan ? "802.1Q +4B" : (l4Valid ? "L4 valid" : "L4=0")) },
+    { name: "Parser 2-stg", cyc: "+2", cls: parseDrop ? "state-drop" : "state-pass", note: parseDrop ? "parse_drop" : (isVlan ? "802.1Q +4B" : (l4Valid ? "L4 valid" : "L4=0")) },
     { name: "TCAM 4×16", cyc: "+3", cls: tcamHit && !drop && !isAbort ? "state-tag" : (drop || isAbort ? "state-drop" : "state-pass"), note: tcamHit ? `idx=${tcamIdx}` : "miss" },
     { name: "Stage1 ACL", cyc: "+4", cls: (parseDrop || ttl <= 1) ? "state-drop" : (tcamHit ? "state-tag" : "state-pass"), note: s1Reason },
     { name: "LPM + S2", cyc: "+4", cls: drop || isAbort ? "state-drop" : "state-pass", note: isAbort ? "suppressed" : s2Reason },
-    { name: "Deparser", cyc: "15 cyc", cls: drop || isAbort ? "state-drop" : "state-pass", note: isAbort ? "abort_pulse" : (drop ? "discard slot" : (isVlan ? `VLAN+4B p${egress}` : `emit p${egress}`)) }
+    { name: "Deparser", cyc: "16 cyc", cls: drop || isAbort ? "state-drop" : "state-pass", note: isAbort ? "abort_pulse" : (drop ? "discard slot" : (isVlan ? `VLAN+4B p${egress}` : `emit p${egress}`)) }
   ];
 
   document.getElementById("pipeStrip").innerHTML = stages.map(s => `
@@ -770,7 +770,7 @@ function runPipelineSim() {
     <span class="badge">offload_flags = 2'b${flagsBin}</span>
     <span class="badge">egress_port = ${egress}</span>
     ${isVlan && !parseDrop ? '<span class="badge badge-warn">PHV_VLAN = 1 (+4 B)</span>' : ""}
-    <span class="badge">${isAbort ? "CSR_ABORT_PKTS +1" : (drop ? "CSR_DROP_PKTS +1" : "latency = 15 cycles")}</span>`;
+    <span class="badge">${isAbort ? "CSR_ABORT_PKTS +1" : (drop ? "CSR_DROP_PKTS +1" : "latency = 16 cycles")}</span>`;
 
   const result = {
     decision,
@@ -869,25 +869,25 @@ function renderDeepTab(key) {
     const rows = [
       { label: "AXI-S Beat-0 accept", start: 0, span: 1, cls: "g-ok" },
       { label: "pkt_buffer_ctrl write", start: 0, span: 2, cls: "g-bram" },
-      { label: "netcore_parser_512b (320b)", start: 1, span: 1, cls: "" },
-      { label: "tcam_acl_lookup (tree)", start: 2, span: 3, cls: "g-table" },
-      { label: "stage1_acl (delay=4)", start: 2, span: 4, cls: "" },
-      { label: "lpm_ipv4_lookup (3-stg)", start: 6, span: 3, cls: "g-table" },
-      { label: "stage2_lpm (dly=3 + csum)", start: 6, span: 4, cls: "" },
-      { label: "crypto_policy_exact", start: 10, span: 1, cls: "g-table" },
-      { label: "stage3 + desc_mem push", start: 10, span: 2, cls: "" },
-      { label: "BRAM prefetch + deparser", start: 12, span: 3, cls: "g-bram" },
-      { label: "AXI-S m_tvalid (T1)", start: 15, span: 1, cls: "g-ok" }
+      { label: "netcore_parser_512b (2-stg)", start: 1, span: 2, cls: "" },
+      { label: "tcam_acl_lookup (tree)", start: 3, span: 3, cls: "g-table" },
+      { label: "stage1_acl (delay=4)", start: 3, span: 4, cls: "" },
+      { label: "lpm_ipv4_lookup (3-stg)", start: 7, span: 3, cls: "g-table" },
+      { label: "stage2_lpm (dly=3 + csum)", start: 7, span: 4, cls: "" },
+      { label: "crypto_policy_exact", start: 11, span: 1, cls: "g-table" },
+      { label: "stage3 + desc_mem push", start: 11, span: 2, cls: "" },
+      { label: "BRAM prefetch + deparser", start: 13, span: 3, cls: "g-bram" },
+      { label: "AXI-S m_tvalid (T1)", start: 16, span: 1, cls: "g-ok" }
     ];
     panel.innerHTML = `
-      <div class="card-desc">Illustrative valid-pulse schedule aligned to <code>tb_netcore_x1_top</code> measured <strong>T1 first-beat latency = 15 cycles</strong> (+2 vs v2 from pipelining <code>lpm_ipv4_lookup</code> to <code>LPM_LATENCY=3</code>).</div>
+      <div class="card-desc">Illustrative valid-pulse schedule aligned to <code>tb_netcore_x1_top</code> measured <strong>T1 first-beat latency = 16 cycles</strong> (+1 vs v3 from 2-stage CSA parser; +3 vs v2 incl. 3-stage LPM).</div>
       <div class="gantt-wrap"><div class="gantt-grid">
-        <div class="gantt-row"><div class="gantt-hdr">Pipeline Stage</div>${Array.from({ length: 16 }, (_, i) => `<div class="gantt-hdr">C${i}</div>`).join("")}</div>
-        ${rows.map(r => `<div class="gantt-row"><div class="gantt-label">${r.label}</div>${Array.from({ length: 16 }, (_, c) => `<div class="gantt-cell">${c >= r.start && c < r.start + r.span ? `<div class="gantt-fill ${r.cls}"></div>` : ""}</div>`).join("")}</div>`).join("")}
+        <div class="gantt-row"><div class="gantt-hdr">Pipeline Stage</div>${Array.from({ length: 17 }, (_, i) => `<div class="gantt-hdr">C${i}</div>`).join("")}</div>
+        ${rows.map(r => `<div class="gantt-row"><div class="gantt-label">${r.label}</div>${Array.from({ length: 17 }, (_, c) => `<div class="gantt-cell">${c >= r.start && c < r.start + r.span ? `<div class="gantt-fill ${r.cls}"></div>` : ""}</div>`).join("")}</div>`).join("")}
       </div></div>
       <div class="metric-row">
         <div class="metric-box"><span class="metric-label">Nominal Period</span><span class="metric-val">4.0 ns</span><span class="metric-note">If 250 MHz closed (target only)</span></div>
-        <div class="metric-box"><span class="metric-label">Core Cycles (T1)</span><span class="metric-val">15 cyc</span><span class="metric-note">Measured in Icarus Verilog</span></div>
+        <div class="metric-box"><span class="metric-label">Core Cycles (T1)</span><span class="metric-val">16 cyc</span><span class="metric-note">Measured in Icarus Verilog</span></div>
         <div class="metric-box"><span class="metric-label">Pin-to-Pin ns</span><span class="metric-val">Not Claimed</span><span class="metric-note">Requires STA + SerDes/MAC IP</span></div>
         <div class="metric-box"><span class="metric-label">9,216 B Jumbo</span><span class="metric-val">144 beats</span><span class="metric-note">Fits inside 256-beat BRAM (16 KB)</span></div>
       </div>`;
@@ -931,7 +931,7 @@ function renderDeepTab(key) {
         <tr><td>Inline Crypto (AES-GCM / ChaCha20)</td><td><span class="badge badge-warn">TAG ONLY</span></td><td><code>crypto_policy_exact</code> sets <code>offload_flags[0]</code> steering bit only.</td></tr>
         <tr><td>Anomaly / Telemetry (CMS / INT8)</td><td><span class="badge badge-warn">TAG ONLY</span></td><td><code>tcam_acl_lookup</code> sets <code>offload_flags[1]</code> steering bit only.</td></tr>
         <tr><td>VOQ / WFQ / ECN / PFC TM</td><td><span class="badge badge-drop">OUT OF SCOPE</span></td><td>Single FIFO store-and-forward buffer (16 KB, 16 slots) only.</td></tr>
-        <tr><td>65K+ FIB / IPv6 / VXLAN / 250 MHz</td><td><span class="badge badge-warn">SCALED / v4+</span></td><td>16-entry LPM; ECP5-85F post-route <code>clk = 30.23 MHz</code> (<code>u_parser</code> crit — split parser in v4).</td></tr>
+        <tr><td>65K+ FIB / IPv6 / VXLAN / 250 MHz</td><td><span class="badge badge-warn">SCALED / v4+</span></td><td>16-entry LPM; ECP5-85F post-route <code>clk = 42.94 MHz</code> (<code>cmd_reg→u_crypto</code> crit — dup reg in v5).</td></tr>
       </tbody></table></div>`;
   }
 }
@@ -955,10 +955,10 @@ function renderFpgaTab(key) {
   const panel = document.getElementById("fpgaPanel");
   if (key === "bars") {
     panel.innerHTML = `<div class="metric-row">
-      <div class="metric-box"><span class="metric-label">LUT4 (v3 + DPRAM)</span><span class="metric-val">18,211</span><span class="metric-note">21.8% of 83,640 (−65.2% vs orig)</span></div>
-      <div class="metric-box"><span class="metric-label">TRELLIS_FF</span><span class="metric-val">24,131</span><span class="metric-note">28.9% of 83,640 (−57.2% vs orig)</span></div>
-      <div class="metric-box"><span class="metric-label">RAM / DSP</span><span class="metric-val">15 · 32 · 0</span><span class="metric-note">DP16KD · DPR16X4 · MULT18X18D</span></div>
-      <div class="metric-box"><span class="metric-label">cfg_clk / clk</span><span class="metric-val">151.2 / 30.2</span><span class="metric-note">MHz post-route (cfg 2.53× vs v2)</span></div>
+      <div class="metric-box"><span class="metric-label">LUT4 (v4 CSA)</span><span class="metric-val">17,721</span><span class="metric-note">21.2% of 83,640 (−66.1% vs orig)</span></div>
+      <div class="metric-box"><span class="metric-label">TRELLIS_FF</span><span class="metric-val">24,369</span><span class="metric-note">29.1% of 83,640 (−56.8% vs orig)</span></div>
+      <div class="metric-box"><span class="metric-label">Peak RAM (Yosys)</span><span class="metric-val">814.5 MB</span><span class="metric-note">−79.9% vs 4,045.8 MB orig</span></div>
+      <div class="metric-box"><span class="metric-label">clk / cfg_clk</span><span class="metric-val">42.9 / 108.0</span><span class="metric-note">MHz post-route (clk +42.0% vs v3)</span></div>
     </div>
     <div class="bar-group">${FPGA_METRICS.map(m => `
       <div class="bar-item">
@@ -970,29 +970,36 @@ function renderFpgaTab(key) {
       </div>`).join("")}</div>`;
   } else if (key === "table") {
     panel.innerHTML = `<div class="data-table-wrap"><table class="data-table">
-      <thead><tr><th>Cell / Metric</th><th>Baseline (Async FF)</th><th>BRAM v1</th><th>Hardened v2 + LSR</th><th>Hardened v3 + DPRAM</th></tr></thead>
+      <thead><tr><th>Cell / Metric</th><th>Baseline</th><th>v1 / v2</th><th>v3 + DPRAM</th><th>Hardened v4 (CSA)</th></tr></thead>
       <tbody>
-        <tr><td>Total cells</td><td class="mono">113,628</td><td class="mono">58,660</td><td class="mono">47,814</td><td class="mono"><strong>44,803 (−60.6%)</strong></td></tr>
-        <tr><td>LUT4 (/ 83,640)</td><td class="mono">52,274</td><td class="mono">29,973</td><td class="mono">20,038</td><td class="mono"><strong>18,211 (−65.2%)</strong></td></tr>
-        <tr><td>TRELLIS_FF (/ 83,640)</td><td class="mono">56,383</td><td class="mono">24,648</td><td class="mono">25,392</td><td class="mono"><strong>24,131 (−57.2%)</strong></td></tr>
-        <tr><td>TRELLIS_DPR16X4</td><td class="mono">0</td><td class="mono">0</td><td class="mono">0</td><td class="mono"><strong>32 (FWFT CDC)</strong></td></tr>
-        <tr><td>CCU2C (carry)</td><td class="mono">1,838</td><td class="mono">1,841</td><td class="mono">640</td><td class="mono"><strong>649 (−64.7%)</strong></td></tr>
-        <tr><td>PFUMX / L6MUX21</td><td class="mono">2,465 / 667</td><td class="mono">1,755 / 427</td><td class="mono">1,421 / 308</td><td class="mono"><strong>1,431 / 334</strong></td></tr>
-        <tr><td>MULT18X18D (DSP)</td><td class="mono">1</td><td class="mono">1</td><td class="mono">0</td><td class="mono"><strong>0 (−100%)</strong></td></tr>
-        <tr><td>DP16KD (BRAM / 208)</td><td class="mono">0</td><td class="mono">15 (4 KB)</td><td class="mono">15 (4 KB)</td><td class="mono"><strong>15 (16 KB, 9K jumbo)</strong></td></tr>
-        <tr><td>LSR_LUT4 / Ctrl sets</td><td class="mono">—</td><td class="mono">—</td><td class="mono">5,044→2 / 276</td><td class="mono"><strong>5,623→2 / 263</strong></td></tr>
-        <tr><td>Yosys Peak RAM / CPU</td><td class="mono">4,045.76 MB</td><td class="mono">2,012.45 MB</td><td class="mono">1,031.49 MB</td><td class="mono"><strong>1,086.20 MB · 163.1s</strong></td></tr>
-        <tr><td>Post-route cfg / clk</td><td class="mono">—</td><td class="mono">—</td><td class="mono">59.69 / 31.40 MHz</td><td class="mono"><strong>151.22 / 30.23 MHz</strong></td></tr>
-        <tr><td>Logfile hash</td><td class="mono">3c70224340</td><td class="mono">e77d1cdabd</td><td class="mono">f9bef15d27</td><td class="mono"><strong>7e7d92ccef</strong></td></tr>
+        <tr><td>Total cells</td><td class="mono">113,628</td><td class="mono">58,660 / 47,814</td><td class="mono">44,803</td><td class="mono"><strong>44,138 (−61.2%)</strong></td></tr>
+        <tr><td>LUT4 (/ 83,640)</td><td class="mono">52,274</td><td class="mono">29,973 / 20,038</td><td class="mono">18,211</td><td class="mono"><strong>17,721 (−66.1%)</strong></td></tr>
+        <tr><td>TRELLIS_FF (/ 83,640)</td><td class="mono">56,383</td><td class="mono">24,648 / 25,392</td><td class="mono">24,131</td><td class="mono"><strong>24,369 (−56.8%)</strong></td></tr>
+        <tr><td>TRELLIS_DPR16X4</td><td class="mono">0</td><td class="mono">0 / 0</td><td class="mono">32</td><td class="mono"><strong>32 (FWFT CDC)</strong></td></tr>
+        <tr><td>CCU2C (carry)</td><td class="mono">1,838</td><td class="mono">1,841 / 640</td><td class="mono">649</td><td class="mono"><strong>668 (−63.7%)</strong></td></tr>
+        <tr><td>PFUMX / L6MUX21</td><td class="mono">2,465 / 667</td><td class="mono">1,755 / 427 · 1,421 / 308</td><td class="mono">1,431 / 334</td><td class="mono"><strong>1,147 / 186 (−72.1%)</strong></td></tr>
+        <tr><td>MULT18X18D (DSP)</td><td class="mono">1</td><td class="mono">1 / 0</td><td class="mono">0</td><td class="mono"><strong>0 (−100%)</strong></td></tr>
+        <tr><td>DP16KD (BRAM / 208)</td><td class="mono">0</td><td class="mono">15 (4 KB)</td><td class="mono">15 (16 KB)</td><td class="mono"><strong>15 (16 KB, 9K jumbo)</strong></td></tr>
+        <tr><td>LSR merged / Ctrl sets</td><td class="mono">—</td><td class="mono">5,044 / 276 (v2)</td><td class="mono">5,621 / 263</td><td class="mono"><strong>5,859 / 264</strong></td></tr>
+        <tr><td>Yosys Peak RAM / CPU</td><td class="mono">4,045.76 MB</td><td class="mono">2,012 / 1,031 MB</td><td class="mono">1,086.20 MB</td><td class="mono"><strong>814.50 MB · 154.1s</strong></td></tr>
+        <tr><td>Post-route clk / cfg</td><td class="mono">—</td><td class="mono">31.40 / 59.69 (v2)</td><td class="mono">30.23 / 151.22</td><td class="mono"><strong>42.94 / 108.03 MHz</strong></td></tr>
+        <tr><td>ECP5 Bitstream (.bit)</td><td class="mono">—</td><td class="mono">—</td><td class="mono">764 KB</td><td class="mono"><strong>765 KB (ecppack)</strong></td></tr>
       </tbody></table></div>`;
   } else if (key === "pnr") {
     panel.innerHTML = `<div class="metric-row" id="pnrMetrics">
-      <div class="metric-box"><span class="metric-label">Device &amp; Wrapper</span><span class="metric-val">ECP5-85F</span><span class="metric-note">45,611 cells · 25 IO · 2 DCCA</span></div>
-      <div class="metric-box"><span class="metric-label">Place (HeAP + SA)</span><span class="metric-val">254.99s</span><span class="metric-note">HeAP 90.22s + SA 164.77s (110,004 wl)</span></div>
-      <div class="metric-box"><span class="metric-label">Route (router2)</span><span class="metric-val">126 iters</span><span class="metric-note">573,232 wires · 0 overuse · 441.18s</span></div>
-      <div class="metric-box"><span class="metric-label">Post-Route Fmax</span><span class="metric-val">151.22 / 30.23</span><span class="metric-note">MHz: cfg_clk PASS · clk FAIL @50</span></div>
+      <div class="metric-box"><span class="metric-label">ECP5-85F .bit</span><span class="metric-val">765 KB</span><span class="metric-note">45,058 wrap cells · 0x5eb563f1</span></div>
+      <div class="metric-box"><span class="metric-label">Route (router2, a=0.25)</span><span class="metric-val">92 iters</span><span class="metric-note">568,183 wires · 0 ov · 365.82s</span></div>
+      <div class="metric-box"><span class="metric-label">Post-Route clk / cfg</span><span class="metric-val">42.94 / 108.03</span><span class="metric-note">MHz: clk +42.0% · cfg PASS @50</span></div>
+      <div class="metric-box"><span class="metric-label">SKY130A Block .gds</span><span class="metric-val">2 Blocks</span><span class="metric-note">0 DRC · 0 LVS · 0 setup vio @50</span></div>
     </div>
-    <p class="card-desc"><strong>Big win:</strong> FWFT DPRAM CDC lifted <code>cfg_clk</code> from <code>59.69 → 151.22 MHz</code> (<code>6.6 ns</code>: <code>1.5 ns</code> logic, <code>5.1 ns</code> routing) and pipelining <code>u_lpm</code> removed it completely from the <code>clk</code> critical path. <strong>New bottleneck:</strong> <code>clk</code> is <code>30.23 MHz</code> (<code>33.1 ns</code>: <code>10.4 ns</code> logic, <code>22.7 ns</code> routing) inside <code>u_parser.is_vlan_ipv4_c → ipv4_hdr_c → ip_sum20 → phv_TRELLIS_FF_Q_22.DI</code>. Next step (v4): split <code>netcore_parser_512b</code> into 2 pipeline stages. Cross-domain delays: <code>cfg→clk 1.34 ns</code>, <code>clk→cfg 1.77 ns</code>.</p>`;
+    <p class="card-desc"><strong>Parser bottleneck eliminated:</strong> 2-stage 3:2 CSA + single-fold RFC1071 lifted <code>clk</code> from <code>30.23 → 42.94 MHz</code> (<code>23.29 ns</code>: <code>4.79 ns</code> logic, <code>17.98 ns</code> routing, <code>81</code> hops vs <code>127</code>). <strong>Next v5 path:</strong> <code>cmd_reg[51] → 10.06 ns single wire → u_crypto.vld_mem</code> (duplicate/register <code>cmd_reg</code> per table). Full-chip <code>.bit</code> is ready (<code>25-pin DCCA</code> wrapper, no devboard <code>.lpf</code>).</p>
+    <div class="data-table-wrap" style="margin-top:0.75rem;"><table class="data-table">
+      <thead><tr><th>SKY130A Block (LibreLane 2.4.2)</th><th>.gds Size</th><th>Die (µm) / Cells</th><th>DRC / LVS</th><th>WNS @50 MHz (SS)</th><th>Antenna / Power</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">netcore_parser_512b</td><td class="mono">9.8 MB</td><td class="mono">560×560 · 7,205</td><td><span class="badge badge-ok">0 / 0</span></td><td class="mono">+1.065 ns (0 vio)</td><td class="mono">13 nets · 4.23 mW</td></tr>
+        <tr><td class="mono">lpm_ipv4_lookup</td><td class="mono">19 MB</td><td class="mono">445×456 · 10,422</td><td><span class="badge badge-ok">0 / 0</span></td><td class="mono">+7.010 ns (0 vio)</td><td class="mono">20 nets · 11.01 mW</td></tr>
+        <tr><td class="mono">netcore_x1_top (full chip)</td><td class="mono">—</td><td class="mono">16 KB beat_mem</td><td><span class="badge badge-warn">MACRO REQ</span></td><td class="mono">—</td><td class="mono">Needs 16× 1 KB SRAM</td></tr>
+      </tbody></table></div>`;
   } else {
     panel.innerHTML = `<div class="data-table-wrap"><table class="data-table">
       <thead><tr><th>Structure</th><th>Dimensions</th><th>Bits</th></tr></thead>
@@ -1080,30 +1087,29 @@ function renderVerifyTab(key) {
   const panel = document.getElementById("verifyPanel");
   if (key === "current") {
     panel.innerHTML = `<div class="data-table-wrap"><table class="data-table">
-      <thead><tr><th>Check / Tool (2026-12-29 v3)</th><th>Status</th><th>Measured Result</th></tr></thead>
+      <thead><tr><th>Check / Tool (2026-12-29 v4)</th><th>Status</th><th>Measured Result</th></tr></thead>
       <tbody>
-        <tr><td>No-comment policy</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">36 code files, 0 violations</td></tr>
-        <tr><td>iverilog 12.0 (-g2005 -Wall)</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">0 warnings, 0 errors (12 RTL + 6 TB)</td></tr>
-        <tr><td>Verilator 5.020 (-Wall)</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">0 warnings, 0 lint_off pragmas (320b slice)</td></tr>
-        <tr><td>Yosys 0.33 check -assert</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">3,148 RTL cells, 243.51 MB, hash e959d760ff</td></tr>
-        <tr><td>Yosys synth_ecp5 + merge_ecp5_lsr</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">18,211 LUT4, 24,131 FF, 32 DPR16X4, 15 DP16KD, 0 DSP</td></tr>
-        <tr><td>nextpnr-ecp5 0.6 (router2, DCCA)</td><td><span class="badge badge-warn">CLK &lt; 50</span></td><td class="mono">0 overuse (126 iters): cfg 151.22 MHz / clk 30.23 MHz</td></tr>
-        <tr><td>Formal BMC (Z3 4.8.12 --unroll)</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">5/5 (stage2 d=8, FWFT cdc d=20, rst_sync d=12)</td></tr>
-        <tr><td>Simulation (6 suites, 41 in top)</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">105 PASS (lat=15, beats=748, drops=9, aborts=3)</td></tr>
+        <tr><td>No-comment policy</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">37 code files, 0 violations</td></tr>
+        <tr><td>iverilog 12.0 &amp; Verilator 5.020</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">0 warnings, 0 errors, 0 lint_off pragmas</td></tr>
+        <tr><td>Yosys 0.33 check -assert</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">3,110 RTL cells, 243.23 MB, hash 89a1fe4052</td></tr>
+        <tr><td>Yosys synth_ecp5 + merge_ecp5_lsr</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">17,721 LUT4, 24,369 FF, 186 L6MUX21, 814.5 MB</td></tr>
+        <tr><td>nextpnr-ecp5 0.6 + ecppack (.bit)</td><td><span class="badge badge-warn">CLK &lt; 50</span></td><td class="mono">0 ov (92 iters): clk 42.94 / cfg 108.03 MHz · 765 KB .bit</td></tr>
+        <tr><td>LibreLane 2.4.2 SKY130A (.gds)</td><td><span class="badge badge-ok">2 BLOCKS</span></td><td class="mono">parser (9.8 MB) &amp; lpm (19 MB): 0 DRC, 0 LVS, 0 setup vio</td></tr>
+        <tr><td>Formal BMC (Z3 4.8.12 --unroll)</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">6/6 (incl. formal_parser_512b d=4)</td></tr>
+        <tr><td>Simulation (6 suites, 41 in top)</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">106 PASS (lat=16, beats=748, drops=9, aborts=3)</td></tr>
         <tr><td>Scapy 2.8.0 vector cross-check</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">7/7 exact byte match, errors=0</td></tr>
         <tr><td>p4c / BMv2 simple_switch</td><td><span class="badge badge-warn">SKIPPED</span></td><td class="mono">No p4c image on host (untagged v1 11/11 on 2026-12-27)</td></tr>
       </tbody></table></div>`;
   } else if (key === "old") {
     panel.innerHTML = `<div class="data-table-wrap"><table class="data-table">
-      <thead><tr><th>Area</th><th>3c41ec4</th><th>BRAM v1</th><th>Hardened v2</th><th>Hardened v3 (2026-12-29)</th></tr></thead>
+      <thead><tr><th>Area</th><th>3c41ec4 / v1</th><th>Hardened v2</th><th>Hardened v3</th><th>Hardened v4 (2026-12-29)</th></tr></thead>
       <tbody>
-        <tr><td>Sim checks</td><td>104 (draft)</td><td>88 (top=29)</td><td>96 (top=37)</td><td><strong>105</strong> (top=41, 9K/VLAN)</td></tr>
-        <tr><td>RTL / ECP5 cells</td><td>bad_alloc</td><td>3,687 / 58,660</td><td>3,168 / 47,814</td><td><strong>3,148 / 44,803 (0 DSP)</strong></td></tr>
-        <tr><td>Buffer / RAM</td><td>Async FF</td><td>4 KB (15 DP16KD)</td><td>4 KB (15 DP16KD)</td><td><strong>16 KB (15 DP16KD) + 32 DPR16X4</strong></td></tr>
-        <tr><td>nextpnr-ecp5</td><td>Not run</td><td>Incomplete</td><td>59.69 / 31.40 MHz</td><td><strong>151.22 / 30.23 MHz (0 ov)</strong></td></tr>
-        <tr><td>Formal BMC (Z3)</td><td>Not run</td><td>4/4 PASS</td><td>5/5 PASS</td><td><strong>5/5 PASS (s2 d=8, FWFT d=20)</strong></td></tr>
-        <tr><td>802.1Q / LPM</td><td>None</td><td>Untagged / 1-cyc</td><td>Untagged / 1-cyc</td><td><strong>Single-tag +4B / 3-stg lat=3</strong></td></tr>
-        <tr><td>P4 / BMv2</td><td>SKIPPED</td><td>11/11 PASS</td><td>SKIPPED</td><td>SKIPPED (untagged baseline)</td></tr>
+        <tr><td>Sim checks</td><td>104 / 88</td><td>96 (top=37)</td><td>105 (top=41)</td><td><strong>106</strong> (T1=16 cyc, B2B)</td></tr>
+        <tr><td>RTL / ECP5 cells</td><td>bad_alloc / 58,660</td><td>3,168 / 47,814</td><td>3,148 / 44,803</td><td><strong>3,110 / 44,138 (814.5 MB)</strong></td></tr>
+        <tr><td>nextpnr-ecp5</td><td>Not run / Inc.</td><td>31.40 / 59.69</td><td>30.23 / 151.22</td><td><strong>42.94 / 108.03 MHz (92 it)</strong></td></tr>
+        <tr><td>.bit / .gds</td><td>None</td><td>None</td><td>764 KB .bit</td><td><strong>765 KB .bit + 2 SKY130 .gds</strong></td></tr>
+        <tr><td>Formal BMC (Z3)</td><td>None / 4/4</td><td>5/5 PASS</td><td>5/5 PASS</td><td><strong>6/6 PASS (+parser d=4)</strong></td></tr>
+        <tr><td>P4 / BMv2</td><td>SKIP / 11/11</td><td>SKIPPED</td><td>SKIPPED</td><td>SKIPPED (untagged baseline)</td></tr>
       </tbody></table></div>`;
   } else if (key === "bmv2") {
     panel.innerHTML = `<pre class="code-block">2026-12-29 host: SKIPPED (p4c / simple_switch / p4lang/p4c:latest absent)
@@ -1127,7 +1133,7 @@ PASS: BMv2 forwarded exact count 7 (all 4 drop cases suppressed)
       <thead><tr><th>Item</th><th>Status</th><th>Reason</th></tr></thead>
       <tbody>
         <tr><td>5 nm / 1 GHz / 800 Gbps / 1.6 Tbps</td><td><span class="badge badge-drop">REMOVED</span></td><td>No foundry PDK, EDA license, or STA sign-off</td></tr>
-        <tr><td>250 MHz timing closure on ECP5</td><td><span class="badge badge-warn">30.23 MHz</span></td><td>u_parser crit after 802.1Q mux (cfg_clk closed at 151.22 MHz); split parser in v4 + use SmartNIC FPGA</td></tr>
+        <tr><td>250 MHz timing closure on ECP5</td><td><span class="badge badge-warn">42.94 MHz</span></td><td>cmd_reg[51]→u_crypto crit (dup reg in v5); full-chip SKY130 .gds needs 16× 1 KB SRAM macros + antenna diodes</td></tr>
         <tr><td>112G PAM4 SerDes / PCIe Gen6 PHY</td><td><span class="badge badge-drop">EXTERNAL</span></td><td>Commercial hard IP; AXI-Stream 512b + s_tuser is boundary</td></tr>
         <tr><td>AES-GCM-256 / ChaCha20 cipher</td><td><span class="badge badge-warn">TAG ONLY</span></td><td>Only offload_flags[0] steering bit is modeled</td></tr>
         <tr><td>Count-Min Sketch / INT8 AI anomaly</td><td><span class="badge badge-warn">TAG ONLY</span></td><td>Only offload_flags[1] steering bit is modeled</td></tr>

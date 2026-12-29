@@ -5,7 +5,7 @@ YOSYS     ?= yosys
 PYTHON    ?= python3
 RTL       := $(sort $(wildcard rtl/*.v))
 
-.PHONY: env check-comments lint yosys synth-ecp5 pnr-ecp5 formal sim p4 verify-hdl verify clean
+.PHONY: env check-comments lint yosys synth-ecp5 pnr-ecp5 bit-ecp5 formal sim p4 verify-hdl verify clean
 
 env:
 	@echo "== environment check =="
@@ -16,6 +16,7 @@ env:
 	@if command -v yosys-smtbmc >/dev/null 2>&1; then echo "yosys-smtbmc:  FOUND ($$(command -v yosys-smtbmc))"; else echo "yosys-smtbmc:  MISSING"; fi
 	@if command -v z3 >/dev/null 2>&1; then echo "z3:            FOUND ($$(z3 --version))"; else echo "z3:            MISSING"; fi
 	@if command -v nextpnr-ecp5 >/dev/null 2>&1; then echo "nextpnr-ecp5:  FOUND ($$(nextpnr-ecp5 --version 2>&1 | sed -n '1p'))"; else echo "nextpnr-ecp5:  MISSING"; fi
+	@if command -v ecppack >/dev/null 2>&1; then echo "ecppack:       FOUND ($$(command -v ecppack))"; else echo "ecppack:       MISSING"; fi
 	@if command -v p4c >/dev/null 2>&1; then echo "p4c:           FOUND ($$(p4c --version))"; else echo "p4c:           MISSING"; fi
 	@if command -v simple_switch >/dev/null 2>&1; then echo "simple_switch: FOUND ($$(command -v simple_switch))"; else echo "simple_switch: MISSING"; fi
 	@if command -v $(PYTHON) >/dev/null 2>&1; then echo "python:        FOUND ($$($(PYTHON) --version))"; else echo "python:        MISSING"; fi
@@ -39,7 +40,10 @@ synth-ecp5: env
 
 pnr-ecp5: env
 	@mkdir -p build
-	@if command -v $(YOSYS) >/dev/null 2>&1 && command -v nextpnr-ecp5 >/dev/null 2>&1; then printf "read_verilog -Irtl $(RTL) fpga/ecp5_timing_wrap.v\nsynth_ecp5 -top ecp5_timing_wrap -json build/ecp5_timing_wrap.json\nstat\n" > build/ys_ecp5_wrap.ys && $(YOSYS) -s build/ys_ecp5_wrap.ys -l build/yosys_ecp5_wrap.log && $(PYTHON) scripts/merge_ecp5_lsr.py build/ecp5_timing_wrap.json build/ecp5_timing_wrap_lsr.json ecp5_timing_wrap && nextpnr-ecp5 --85k --package CABGA381 --threads 4 --parallel-refine --router router2 --freq 50 --timing-allow-fail --json build/ecp5_timing_wrap_lsr.json --textcfg build/ecp5_timing_wrap.config --report build/pnr_ecp5_report.json --log build/nextpnr_ecp5.log; else echo "pnr-ecp5: SKIPPED (tool not installed)"; fi
+	@if command -v $(YOSYS) >/dev/null 2>&1 && command -v nextpnr-ecp5 >/dev/null 2>&1; then printf "read_verilog -Irtl $(RTL) fpga/ecp5_timing_wrap.v\nsynth_ecp5 -top ecp5_timing_wrap -json build/ecp5_timing_wrap.json\nstat\n" > build/ys_ecp5_wrap.ys && $(YOSYS) -s build/ys_ecp5_wrap.ys -l build/yosys_ecp5_wrap.log && $(PYTHON) scripts/merge_ecp5_lsr.py build/ecp5_timing_wrap.json build/ecp5_timing_wrap_lsr.json ecp5_timing_wrap && nextpnr-ecp5 --85k --package CABGA381 --threads 4 --parallel-refine --seed 3 --placer-heap-alpha 0.25 --router router2 --freq 50 --timing-allow-fail --json build/ecp5_timing_wrap_lsr.json --textcfg build/ecp5_timing_wrap.config --report build/pnr_ecp5_report.json --log build/nextpnr_ecp5.log; else echo "pnr-ecp5: SKIPPED (tool not installed)"; fi
+
+bit-ecp5: pnr-ecp5
+	@if command -v ecppack >/dev/null 2>&1 && [ -f build/ecp5_timing_wrap.config ]; then ecppack --compress --input build/ecp5_timing_wrap.config --bit build/netcore_x1_ecp5_85f.bit && ls -lh build/netcore_x1_ecp5_85f.bit; else echo "bit-ecp5: SKIPPED (tool or config missing)"; fi
 
 formal: env
 	$(PYTHON) scripts/run_formal.py

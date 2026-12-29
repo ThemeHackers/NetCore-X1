@@ -181,6 +181,7 @@ module netcore_x1_core (
         .s_tvalid(do_buf_alloc),
         .s_hdr_data({s_tdata[511:208], s_tdata[191:176]}),
         .s_tkeep(s_tkeep),
+        .s_keep_cnt(in_keep_cnt),
         .s_tlast(s_tlast),
         .s_pkt_ptr(buf_alloc_ptr),
         .s_beat_is_first(beat_is_first),
