@@ -118,7 +118,7 @@ Full P&amp;R breakdown (critical paths, wrapper utilization, logfile hashes) is 
 
 ## Interactive Web Showcase
 
-- **Live Deployment:** https://netcore-x1-chip.vercel.app *(auto-deploys from `main`; note that the GitHub repo `homepage` field still references `netcore-x1.vercel.app` which returns `404`)*
+- **Live Deployment:** https://netcore-x1-chip.vercel.app *(auto-deploys from `main`)*
 - Zero-build static app in [`web/`](web/) (`index.html`, `styles.css`, `app.js`, icons) featuring the **16-node interactive graph** (incl. `CSR Telemetry` &amp; `Jumbo Abort` trace), **Packet Simulator** (`s_tuser` + `>4,096 B` abort checkboxes), **RFC 1624 Checksum Calculator**, **3-Stage ECP5-85F Synthesis &amp; Post-Route STA**, **CDC Command Encoder**, and **Verification Proof Matrix**.
 
 Preview locally:
