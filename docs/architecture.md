@@ -62,7 +62,7 @@ Key architectural properties:
 | `lpm_ipv4_lookup` | `16 × (32 + 6 + 8 + 1)` | 752 |
 | `stage2` delay registers | `2 × 194` | 388 |
 
-Actual Yosys 0.33 RTL check (`3,687` cells, `0` ROM bits, `$memrd=1`, `$memwr_v2=1`) and `synth_ecp5` (`LFE5U-85F`: `58,660` total cells, `24,648` `TRELLIS_FF`, `29,973` `LUT4`, `15` `DP16KD`) counts are recorded in [verification_report.md](file:///c:/Users/1com310568/Downloads/NetCore-X1/reports/verification_report.md).
+Actual Yosys 0.33 RTL check (`3,687` cells, `0` ROM bits, `$memrd=1`, `$memwr_v2=1`) and `synth_ecp5` (`LFE5U-85F`: `58,660` total cells, `24,648` `TRELLIS_FF`, `29,973` `LUT4`, `15` `DP16KD`) counts are recorded in [verification_report.md](../reports/verification_report.md).
 
 ## 5. Module Inventory
 

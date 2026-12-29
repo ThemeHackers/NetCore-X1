@@ -35,7 +35,7 @@ const SEARCH_INDEX = [
   { title: "RFC 1624 Checksum Calculator", desc: "T8 edges 0xFEFF, 0xFFFF, 0x0000 verified vs RFC 791", href: "#csumDemo" },
   { title: "ECP5-85F Synthesis Report", desc: "Yosys 0.33 BRAM refactor: 56,383 → 24,648 FFs, 15 DP16KD", href: "#fpga" },
   { title: "CDC Command Word Encoder", desc: "126-bit async FIFO format with explicit valid bit [123]", href: "#cdcDemo" },
-  { title: "Current Proof Matrix", desc: "89 sim checks, 4/4 Z3 BMC, BMv2 11/11, Verilator 0 warn", href: "#verification" },
+  { title: "Current Proof Matrix", desc: "88 sim checks, 4/4 Z3 BMC, BMv2 11/11, Verilator 0 warn", href: "#verification" },
   { title: "Old vs New Proof Comparison", desc: "Commit 3c41ec4 vs current verified session", href: "#verification", tab: ["verifyTabs", "old"] },
   { title: "BMv2 Packet-Level Trace", desc: "p4c 1.2.5.20 + simple_switch offload_flags log", href: "#verification", tab: ["verifyTabs", "bmv2"] },
   { title: "Not Implemented / Out of Scope", desc: "No 5 nm / 800G / SerDes / AES-GCM / CMS / RISC-V claims", href: "#verification", tab: ["verifyTabs", "oos"] }
@@ -1046,7 +1046,7 @@ function renderVerifyTab(key) {
         <tr><td>Yosys 0.33 check -assert</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">3,687 RTL cells, $memrd=1, $memwr_v2=1</td></tr>
         <tr><td>Yosys synth_ecp5 (LFE5U-85F)</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">24,648 FF, 29,973 LUT4, 15 DP16KD</td></tr>
         <tr><td>Formal BMC (Z3 4.8.12 --unroll)</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">4/4 modules (pkt_buf d=20, s1 d=8, s2 d=6, cdc d=20)</td></tr>
-        <tr><td>Simulation (6 suites incl. SAT1–SAT4)</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">89 PASS, 0 FAIL (beats=130, drops=5, 13 cyc)</td></tr>
+        <tr><td>Simulation (6 suites incl. SAT1–SAT4)</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">88 PASS, 0 FAIL (beats=130, drops=5, 13 cyc)</td></tr>
         <tr><td>Scapy 2.7.0 vector cross-check</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">7/7 exact byte match, errors=0</td></tr>
         <tr><td>p4c 1.2.5.20 + BMv2 simple_switch</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">11/11 cases (7 byte-exact fwd, 4 drop)</td></tr>
       </tbody></table></div>`;
@@ -1054,7 +1054,7 @@ function renderVerifyTab(key) {
     panel.innerHTML = `<div class="data-table-wrap"><table class="data-table">
       <thead><tr><th>Area</th><th>Old Commit (3c41ec4)</th><th>Current Session</th></tr></thead>
       <tbody>
-        <tr><td>Simulation checks</td><td>104 PASS (dual-pipe 1 GHz concept; no VLAN/IHL/frag/csum/SAT/delete)</td><td>89 PASS (realistic 100GbE core + MTU 1514B, BP, SAT1–SAT4, RFC 1812 csum, delete)</td></tr>
+        <tr><td>Simulation checks</td><td>104 PASS (dual-pipe 1 GHz concept; no VLAN/IHL/frag/csum/SAT/delete)</td><td>88 PASS (realistic 100GbE core + MTU 1514B, BP, SAT1–SAT4, RFC 1812 csum, delete)</td></tr>
         <tr><td>Yosys TCAM + Top</td><td>FAIL (std::bad_alloc even at 2×64)</td><td>PASS full chip (3,687 RTL cells + synth_ecp5 58,660 cells, 15 DP16KD)</td></tr>
         <tr><td>Verilator lint</td><td>PASS with lint_off pragmas</td><td>PASS with 0 pragmas and 0 comments</td></tr>
         <tr><td>P4 / BMv2</td><td>SKIPPED (5+ hidden P4_16 &amp; CLI bugs)</td><td>PASS (p4c 1.2.5.20 + simple_switch 11/11)</td></tr>

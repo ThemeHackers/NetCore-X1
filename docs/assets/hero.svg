@@ -1,0 +1,188 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="NetCore-X1 — Realistic 100GbE Packet-Processing Core">
+  <defs>
+    <pattern id="heroGrid" width="30" height="30" patternUnits="userSpaceOnUse">
+      <path d="M.5 30V.5H30" fill="none" stroke="rgba(168,162,158,0.14)" stroke-dasharray="4 2"/>
+    </pattern>
+    <radialGradient id="spotMagenta" cx="18%" cy="32%" r="48%">
+      <stop offset="0%" stop-color="#c026d3" stop-opacity="0.30"/>
+      <stop offset="55%" stop-color="#c026d3" stop-opacity="0.07"/>
+      <stop offset="100%" stop-color="#0c0a09" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="spotWhite" cx="85%" cy="18%" r="42%">
+      <stop offset="0%" stop-color="#e7e5e4" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#0c0a09" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accentLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#c026d3" stop-opacity="0"/>
+      <stop offset="20%" stop-color="#c026d3" stop-opacity="0.9"/>
+      <stop offset="55%" stop-color="#f0abfc" stop-opacity="0.9"/>
+      <stop offset="85%" stop-color="#34d399" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="cardBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1c1917" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#141110" stop-opacity="0.95"/>
+    </linearGradient>
+    <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <clipPath id="heroClip">
+      <rect x="0" y="0" width="1200" height="320" rx="10"/>
+    </clipPath>
+    <style>
+      .sans { font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif; }
+      .mono { font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .core-pulse {
+        transform-origin: 102px 118px;
+        animation: pulseHex 3.4s ease-in-out infinite;
+      }
+      .ring-spin {
+        transform-origin: 102px 118px;
+        animation: rotateSlow 22s linear infinite;
+      }
+      .status-dot {
+        animation: blink 2.2s ease-in-out infinite;
+      }
+      .bus-dash {
+        stroke-dasharray: 8 10;
+        animation: march 1.6s linear infinite;
+      }
+      .bus-dash-slow {
+        stroke-dasharray: 6 12;
+        animation: march 2.6s linear infinite;
+      }
+      @keyframes pulseHex {
+        0%, 100% { transform: scale(1); opacity: 0.92; }
+        50% { transform: scale(1.06); opacity: 1; }
+      }
+      @keyframes rotateSlow {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
+      @keyframes blink {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.35; }
+      }
+      @keyframes march {
+        from { stroke-dashoffset: 36; }
+        to { stroke-dashoffset: 0; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .core-pulse, .ring-spin, .status-dot, .bus-dash, .bus-dash-slow { animation: none; }
+      }
+    </style>
+  </defs>
+
+  <g clip-path="url(#heroClip)">
+    <rect x="0" y="0" width="1200" height="320" fill="#0c0a09"/>
+    <rect x="0" y="0" width="1200" height="320" fill="url(#heroGrid)"/>
+    <rect x="0" y="0" width="1200" height="320" fill="url(#spotMagenta)"/>
+    <rect x="0" y="0" width="1200" height="320" fill="url(#spotWhite)"/>
+
+    <rect x="0" y="0" width="1200" height="3" fill="url(#accentLine)"/>
+
+    <g opacity="0.55" stroke="#57534e" stroke-width="1">
+      <path d="M18 30h16M26 22v16"/>
+      <path d="M1166 30h16M1174 22v16"/>
+      <path d="M18 290h16M26 282v16"/>
+      <path d="M1166 290h16M1174 282v16"/>
+    </g>
+
+    <g stroke="#292524" stroke-width="1" opacity="0.9">
+      <line x1="0" y1="204" x2="1200" y2="204"/>
+      <line x1="0" y1="216" x2="1200" y2="216"/>
+    </g>
+    <line x1="0" y1="204" x2="1200" y2="204" stroke="#c026d3" stroke-width="1.2" opacity="0.45" class="bus-dash"/>
+    <line x1="0" y1="216" x2="1200" y2="216" stroke="#34d399" stroke-width="1.2" opacity="0.35" class="bus-dash-slow"/>
+
+    <g filter="url(#softGlow)">
+      <rect x="-26" y="201" width="24" height="6" rx="2" fill="#e879f9">
+        <animate attributeName="x" from="-30" to="1220" dur="4.2s" repeatCount="indefinite"/>
+      </rect>
+      <rect x="-26" y="201" width="16" height="6" rx="2" fill="#f0abfc" opacity="0.85">
+        <animate attributeName="x" from="-30" to="1220" dur="4.2s" begin="2.1s" repeatCount="indefinite"/>
+      </rect>
+      <rect x="-32" y="213" width="32" height="6" rx="2" fill="#34d399">
+        <animate attributeName="x" from="-40" to="1220" dur="5.8s" begin="0.6s" repeatCount="indefinite"/>
+      </rect>
+      <rect x="-20" y="213" width="20" height="6" rx="2" fill="#6ee7b7" opacity="0.75">
+        <animate attributeName="x" from="-40" to="1220" dur="5.8s" begin="3.5s" repeatCount="indefinite"/>
+      </rect>
+    </g>
+
+    <g>
+      <circle cx="102" cy="118" r="54" fill="none" stroke="#44403c" stroke-width="1" stroke-dasharray="4 5" class="ring-spin"/>
+      <polygon points="102,68 145.3,93 145.3,143 102,168 58.7,143 58.7,93" fill="#1c1917" stroke="#e7e5e4" stroke-width="2"/>
+      <g class="core-pulse" filter="url(#softGlow)">
+        <polygon points="102,86 129.7,102 129.7,134 102,150 74.3,134 74.3,102" fill="#c026d3" fill-opacity="0.9" stroke="#f0abfc" stroke-width="1.2"/>
+      </g>
+      <path d="M102 68v18M145.3 93l-15.6 9M145.3 143l-15.6-9M102 168v-18M58.7 143l15.6-9M58.7 93l15.6 9" stroke="#e7e5e4" stroke-width="1.6"/>
+      <polygon points="102,107 111.5,112.5 111.5,123.5 102,129 92.5,123.5 92.5,112.5" fill="#0c0a09" stroke="#f5d0fe" stroke-width="1"/>
+    </g>
+
+    <g>
+      <rect x="180" y="54" width="388" height="26" fill="#1c1917" stroke="#3f3a36" stroke-width="1"/>
+      <circle cx="196" cy="67" r="3.8" fill="#34d399" class="status-dot"/>
+      <text x="208" y="71" class="mono" font-size="11.2" font-weight="600" letter-spacing="0.8" fill="#e7e5e4">SINGLE-PIPE 100GbE · VERILOG-2001/2005 · P4_16</text>
+
+      <text x="180" y="128" class="sans" font-size="56" font-weight="700" letter-spacing="-1.6" fill="#fafaf9">NetCore<tspan fill="#d946ef">-X1</tspan></text>
+      <text x="182" y="159" class="sans" font-size="17" font-weight="400" fill="#a8a29e">Realistic SmartNIC packet-processing core built for</text>
+      <text x="182" y="182" class="sans" font-size="17" font-weight="400" fill="#a8a29e">open-source RTL, formal BMC, P4 BMv2 &amp; FPGA verification.</text>
+    </g>
+
+    <g transform="translate(838,54)">
+      <rect x="0" y="0" width="318" height="122" fill="url(#cardBg)" stroke="#2f2a27" stroke-width="1"/>
+      <text x="16" y="23" class="mono" font-size="10.5" font-weight="600" letter-spacing="1" fill="#a8a29e">VERIFICATION SNAPSHOT (2026-12-27)</text>
+      <line x1="0" y1="33" x2="318" y2="33" stroke="#292524" stroke-width="1"/>
+
+      <rect x="16" y="45" width="7" height="7" fill="#34d399"/>
+      <text x="31" y="52" class="mono" font-size="11.5" fill="#e7e5e4">No-comment: 32 files · 0 issues</text>
+
+      <rect x="16" y="65" width="7" height="7" fill="#34d399"/>
+      <text x="31" y="72" class="mono" font-size="11.5" fill="#e7e5e4">iverilog &amp; verilator: 0 warnings</text>
+
+      <rect x="16" y="85" width="7" height="7" fill="#34d399"/>
+      <text x="31" y="92" class="mono" font-size="11.5" fill="#e7e5e4">Z3 BMC: 4/4 · BMv2: 11/11 PASS</text>
+
+      <rect x="16" y="105" width="7" height="7" fill="#fbbf24"/>
+      <text x="31" y="112" class="mono" font-size="11.5" fill="#fcd34d">nextpnr-ecp5: incomplete (no Fmax)</text>
+    </g>
+
+    <g transform="translate(44,234)">
+      <rect x="0" y="0" width="268" height="62" fill="url(#cardBg)" stroke="#2f2a27" stroke-width="1"/>
+      <rect x="0" y="0" width="3" height="62" fill="#d946ef"/>
+      <text x="16" y="23" class="mono" font-size="10.2" letter-spacing="0.6" fill="#a8a29e">DATAPATH TARGET*</text>
+      <text x="254" y="23" text-anchor="end" class="mono" font-size="10.2" font-weight="600" fill="#e879f9">128 Gbps</text>
+      <text x="16" y="49" class="mono" font-size="19.5" font-weight="700" fill="#fafaf9">512b @ 250 MHz</text>
+    </g>
+
+    <g transform="translate(326,234)">
+      <rect x="0" y="0" width="268" height="62" fill="url(#cardBg)" stroke="#2f2a27" stroke-width="1"/>
+      <rect x="0" y="0" width="3" height="62" fill="#34d399"/>
+      <text x="16" y="23" class="mono" font-size="10.2" letter-spacing="0.6" fill="#a8a29e">100GbE 64B RATE</text>
+      <text x="254" y="23" text-anchor="end" class="mono" font-size="10.2" font-weight="600" fill="#6ee7b7">1.68× hdrm</text>
+      <text x="16" y="49" class="mono" font-size="19.5" font-weight="700" fill="#fafaf9">148.81 Mpps</text>
+    </g>
+
+    <g transform="translate(608,234)">
+      <rect x="0" y="0" width="268" height="62" fill="url(#cardBg)" stroke="#2f2a27" stroke-width="1"/>
+      <rect x="0" y="0" width="3" height="62" fill="#38bdf8"/>
+      <text x="16" y="23" class="mono" font-size="10.2" letter-spacing="0.6" fill="#a8a29e">PHV / DESC WIDTH</text>
+      <text x="254" y="23" text-anchor="end" class="mono" font-size="10.2" font-weight="600" fill="#7dd3fc">−75.8% / −83.1%</text>
+      <text x="16" y="49" class="mono" font-size="19.5" font-weight="700" fill="#fafaf9">194b / 135b</text>
+    </g>
+
+    <g transform="translate(890,234)">
+      <rect x="0" y="0" width="266" height="62" fill="url(#cardBg)" stroke="#2f2a27" stroke-width="1"/>
+      <rect x="0" y="0" width="3" height="62" fill="#fbbf24"/>
+      <text x="16" y="23" class="mono" font-size="10.2" letter-spacing="0.6" fill="#a8a29e">ZERO-COPY BUFFER</text>
+      <text x="252" y="23" text-anchor="end" class="mono" font-size="10.2" font-weight="600" fill="#fcd34d">15 DP16KD</text>
+      <text x="16" y="49" class="mono" font-size="19.5" font-weight="700" fill="#fafaf9">64×512b (4 KB)</text>
+    </g>
+  </g>
+  <rect x="0.5" y="0.5" width="1199" height="319" rx="10" fill="none" stroke="#2f2a27" stroke-width="1"/>
+</svg>

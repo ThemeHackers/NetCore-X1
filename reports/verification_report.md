@@ -52,14 +52,14 @@ The original report (`3c41ec4`, executed on an earlier Windows host `C:\Users\SD
 | `tb_cdc_async_fifo` | **ALL PASS** | `7` checks |
 | `tb_tcam_banked` (`4×16`, 2 shadows) | **ALL PASS** | `11` checks (3-stage tree `lat=2` edges post-sample, cross-bank/group/intra-group, `valid=0` delete, swap) |
 | `tb_stage1_acl` | **ALL PASS** | `7` checks |
-| `tb_stage2_lpm_csum` | **ALL PASS** | `11` checks (incl. `TTL=0` guard, T8 edges, `/24` delete fallback to `/8`) |
+| `tb_stage2_lpm_csum` | **ALL PASS** | `10` checks (incl. `TTL=0` guard, T8 edges, `/24` delete fallback to `/8`) |
 | `tb_netcore_x1_top` | **ALL PASS** | `29` checks (`beats=130`, `drops=5`, T1 latency `13` cycles, MTU `1,514 B / 24 beats`, `BP1/BP2`, `SAT1/SAT2` 16-slot `alloc_empty` + 18-pkt drain, `SAT3/SAT4` 64-beat `beat_full` + 72-beat drain, CDC delete, atomic swap, fragment, bad IPv4 csum) |
 | `scripts/gen_test_vectors.py` (`py -3`, Scapy `2.7.0`) | **PASS** | `7/7` exact byte-for-byte match vs Scapy, `6/6` RFC 1624 == full RFC 791 recompute, `errors=0` |
 | `scripts/run_bmv2_check.py` (Docker `p4lang/p4c:latest`) | **ALL PASS** | `p4c 1.2.5.20` compiled cleanly; `simple_switch_CLI` loaded `p4/rules_bmv2.txt`; `11/11` cases (`7` byte-exact forwards, `4` drops suppressed; `sw.log.txt` confirms `offload_flags` `0x0`/`0x2`/`0x1`/`0x3` and fragment skips crypto) |
 | `yosys synth_ecp5` (`LFE5U-85F`) | **PASS** | See §4 below (`0` problems, `15 DP16KD` inferred) |
 | `nextpnr-ecp5 --85k --package CABGA381 --out-of-context --freq 50` | **INCOMPLETE** | Placed (`HeAP 117.93s`, SA `iter #40 wirelen = 228,353`) and routed `67,958` nets (`278k` iter, `479.06s`) before stopped by host server restart; **Fmax not yet measured** |
 
-Total RTL simulation assertions: **89 `PASS:` checks, 0 failures**.
+Total RTL simulation assertions: **88 `check()` calls (`0` failures in the 2026-12-27 run)** *(corrected on 2026-12-29 from the prior `89` / `tb_stage2=11` off-by-one tally via static scan of `tb/*.v`; not re-simulated on the 2026-12-29 host because `iverilog`/`vvp` are not installed)*.
 
 ## 4. ECP5-85F BRAM Refactor Impact (`yosys synth_ecp5`)
 
