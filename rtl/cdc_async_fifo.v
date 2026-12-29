@@ -18,6 +18,8 @@ module cdc_async_fifo #(
     localparam DEPTH = (1 << ADDR_W);
 
     reg [DATA_W-1:0] mem [0:DEPTH-1];
+    reg [DATA_W-1:0] rd_data_q;
+    reg              rd_valid;
     reg [ADDR_W:0]   wr_bin;
     reg [ADDR_W:0]   wr_gray;
     reg [ADDR_W:0]   rd_bin;
@@ -32,20 +34,30 @@ module cdc_async_fifo #(
     wire [ADDR_W:0] wr_gray_next = wr_bin_next ^ (wr_bin_next >> 1);
     wire [ADDR_W:0] rd_gray_next = rd_bin_next ^ (rd_bin_next >> 1);
     wire            wr_en_gated  = wr_en & ~wr_full;
-    wire            rd_en_gated  = rd_en & ~rd_empty;
+    wire            mem_empty    = (rd_gray == wr_gray_sync2);
+    wire            mem_rd_en    = !mem_empty && (!rd_valid || rd_en);
 
     assign wr_full  = (wr_gray == {~rd_gray_sync2[ADDR_W:ADDR_W-1], rd_gray_sync2[ADDR_W-2:0]});
-    assign rd_empty = (rd_gray == wr_gray_sync2);
-    assign rd_data  = mem[rd_bin[ADDR_W-1:0]];
+    assign rd_empty = ~rd_valid;
+    assign rd_data  = rd_data_q;
+
+    always @(posedge wr_clk) begin
+        if (wr_en_gated)
+            mem[wr_bin[ADDR_W-1:0]] <= wr_data;
+    end
+
+    always @(posedge rd_clk) begin
+        if (mem_rd_en)
+            rd_data_q <= mem[rd_bin[ADDR_W-1:0]];
+    end
 
     always @(posedge wr_clk or negedge wr_rst_n) begin
         if (!wr_rst_n) begin
             wr_bin  <= {(ADDR_W+1){1'b0}};
             wr_gray <= {(ADDR_W+1){1'b0}};
         end else if (wr_en_gated) begin
-            mem[wr_bin[ADDR_W-1:0]] <= wr_data;
-            wr_bin                  <= wr_bin_next;
-            wr_gray                 <= wr_gray_next;
+            wr_bin  <= wr_bin_next;
+            wr_gray <= wr_gray_next;
         end
     end
 
@@ -61,11 +73,17 @@ module cdc_async_fifo #(
 
     always @(posedge rd_clk or negedge rd_rst_n) begin
         if (!rd_rst_n) begin
-            rd_bin  <= {(ADDR_W+1){1'b0}};
-            rd_gray <= {(ADDR_W+1){1'b0}};
-        end else if (rd_en_gated) begin
-            rd_bin  <= rd_bin_next;
-            rd_gray <= rd_gray_next;
+            rd_bin   <= {(ADDR_W+1){1'b0}};
+            rd_gray  <= {(ADDR_W+1){1'b0}};
+            rd_valid <= 1'b0;
+        end else begin
+            if (mem_rd_en) begin
+                rd_bin   <= rd_bin_next;
+                rd_gray  <= rd_gray_next;
+                rd_valid <= 1'b1;
+            end else if (rd_en && rd_valid) begin
+                rd_valid <= 1'b0;
+            end
         end
     end
 
@@ -86,25 +104,23 @@ module cdc_async_fifo #(
     reg [ADDR_W:0] f_prev_wr_bin;
     reg [ADDR_W:0] f_prev_rd_bin;
     reg            f_prev_full;
-    reg            f_prev_empty;
+    reg            f_prev_mem_empty;
     reg            f_prev_wr_en;
-    reg            f_prev_rd_en;
     reg            f_prev_rst_n;
     wire [ADDR_W:0] f_wr_diff = wr_gray ^ f_prev_wr_gray;
     wire [ADDR_W:0] f_rd_diff = rd_gray ^ f_prev_rd_gray;
     wire [ADDR_W:0] f_occ     = wr_bin - rd_bin;
 
     always @(posedge wr_clk) begin
-        f_past_valid   <= 1'b1;
-        f_prev_wr_gray <= wr_gray;
-        f_prev_rd_gray <= rd_gray;
-        f_prev_wr_bin  <= wr_bin;
-        f_prev_rd_bin  <= rd_bin;
-        f_prev_full    <= wr_full;
-        f_prev_empty   <= rd_empty;
-        f_prev_wr_en   <= wr_en;
-        f_prev_rd_en   <= rd_en;
-        f_prev_rst_n   <= wr_rst_n;
+        f_past_valid     <= 1'b1;
+        f_prev_wr_gray   <= wr_gray;
+        f_prev_rd_gray   <= rd_gray;
+        f_prev_wr_bin    <= wr_bin;
+        f_prev_rd_bin    <= rd_bin;
+        f_prev_full      <= wr_full;
+        f_prev_mem_empty <= mem_empty;
+        f_prev_wr_en     <= wr_en;
+        f_prev_rst_n     <= wr_rst_n;
         if (!f_past_valid) begin
             assume(!wr_rst_n);
             assume(!rd_rst_n);
@@ -119,7 +135,7 @@ module cdc_async_fifo #(
                 assert((f_rd_diff & (f_rd_diff - {{ADDR_W{1'b0}}, 1'b1})) == {(ADDR_W+1){1'b0}});
                 if (f_prev_full && f_prev_wr_en)
                     assert(wr_bin == f_prev_wr_bin);
-                if (f_prev_empty && f_prev_rd_en)
+                if (f_prev_mem_empty)
                     assert(rd_bin == f_prev_rd_bin);
             end
         end

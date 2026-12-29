@@ -16,7 +16,7 @@
 </head>
 <body>
   <a href="#verification" class="announce">
-    <span>Hardened v2 + ECP5 P&amp;R complete — 96 sim checks, 5/5 Z3 BMC, 0 DSP, 31.40 MHz clk / 59.69 MHz cfg_clk post-route</span>
+    <span>Hardened v3 + ECP5 P&amp;R — 105 sim checks, 5/5 Z3 BMC, 32 DPR16X4, cfg_clk 151.22 MHz / clk 30.23 MHz, 16 KB (9K jumbo), 802.1Q VLAN</span>
     <span class="announce-arrow" aria-hidden="true">→</span>
   </a>
 
@@ -52,7 +52,7 @@
         <hr class="nav-sep">
         <a href="#verification" class="star-pill" title="Verified RTL checks">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>
-          <span>96 PASS</span>
+          <span>105 PASS</span>
         </a>
         <hr class="nav-sep">
         <button class="btn-ghost btn-icon" id="themeToggle" type="button" aria-label="Toggle theme">
@@ -117,7 +117,7 @@
       </div>
 
       <div class="scroll-mouse" aria-hidden="true"><div class="scroll-dot"></div></div>
-      <div class="hero-count">12 RTL modules · 13-cycle T1 · 96 checks passing · 5/5 Z3 BMC.</div>
+      <div class="hero-count">12 RTL modules · 15-cycle T1 · 105 checks passing · 5/5 Z3 BMC · 16 KB jumbo.</div>
     </section>
 
     <section id="concept" class="band band-ruled">
@@ -154,7 +154,7 @@
         <div class="concept-card">
           <div class="concept-card-head">
             <span class="badge badge-warn">PROBLEM → DECISION</span>
-            <h3 class="concept-title">From Slideware Draft to Verifiable Core</h3>
+            <h3 class="concept-title">From Slideware Draft to Hardened v3 Core</h3>
           </div>
           <p class="concept-lead">Every block in NetCore-X1 must compile in open-source tools, synthesize without blowing memory, and expose exact limits rather than marketing estimates.</p>
           <div class="evo-list">
@@ -168,7 +168,7 @@
               <span class="evo-key">Metadata Bus</span>
               <span class="evo-old">PHV 801b · DESC 801b (copied beat 0)</span>
               <span class="evo-arrow" aria-hidden="true">→</span>
-              <span class="evo-new">PHV 194b (-75.8%) · DESC 135b (-83.1%)</span>
+              <span class="evo-new">PHV 195b (−75.7%) · DESC 136b (−83.0%)</span>
             </div>
             <div class="evo-row">
               <span class="evo-key">ACL TCAM</span>
@@ -177,28 +177,28 @@
               <span class="evo-new">4×16 × 2 shadows, 3-stage priority tree</span>
             </div>
             <div class="evo-row">
-              <span class="evo-key">LPM Masks</span>
-              <span class="evo-old">case ROM (16 $memrd_v2 share blowup)</span>
+              <span class="evo-key">LPM Lookup</span>
+              <span class="evo-old">ROM + 1 DSP + comb critical path</span>
               <span class="evo-arrow" aria-hidden="true">→</span>
-              <span class="evo-new">Parallel CIDR (e_plen &gt; mb), 0 ROM bits</span>
+              <span class="evo-new">3-stage pipelined tree (lat=3, atomic snap, 0 DSP)</span>
             </div>
             <div class="evo-row">
               <span class="evo-key">Packet Buffer</span>
-              <span class="evo-old">Async FF beat_mem (56,383 FFs)</span>
+              <span class="evo-old">Async FF 4 KB (56,383 FFs)</span>
               <span class="evo-arrow" aria-hidden="true">→</span>
-              <span class="evo-new">Sync-read 1W1R BRAM (15 DP16KD, -55.0% FF v2)</span>
+              <span class="evo-new">16 KB (256×512b, 9,216 B jumbo) · still 15 DP16KD</span>
             </div>
             <div class="evo-row">
-              <span class="evo-key">LPM &amp; Crypto</span>
-              <span class="evo-old">Packed slice + 1 DSP + 1,841 CCU2C</span>
+              <span class="evo-key">CDC Async FIFO</span>
+              <span class="evo-old">Async-read FF (2,016 .CE, 59.69 MHz)</span>
               <span class="evo-arrow" aria-hidden="true">→</span>
-              <span class="evo-new">Unpacked arrays + 4-stage tree (0 DSP, -65.2% CCU2C)</span>
+              <span class="evo-new">FWFT SDP RAM (32 DPR16X4, cfg_clk 151.22 MHz)</span>
             </div>
             <div class="evo-row">
-              <span class="evo-key">Hardening</span>
-              <span class="evo-old">External reset, &gt;4 KB stall, no CSR</span>
+              <span class="evo-key">VLAN &amp; Hardening</span>
+              <span class="evo-old">Untagged only, &gt;4 KB stall, no CSR</span>
               <span class="evo-arrow" aria-hidden="true">→</span>
-              <span class="evo-new">Dual rst_sync, s_tuser/&gt;4 KB abort, 8×32b CSR</span>
+              <span class="evo-new">802.1Q +4B mux, QinQ drop, rst_sync, 8×32b CSR</span>
             </div>
             <div class="evo-row">
               <span class="evo-key">Control Plane</span>
@@ -220,7 +220,7 @@
               <span class="inv-num">01</span>
               <div class="inv-body">
                 <strong>True Zero-Copy Beat 0</strong>
-                <span>All beats <code>0..N</code> stay in <code>pkt_buffer_ctrl</code> BRAM. Only a 288b header slice enters the parser; beat 0 is never replicated in pipeline FFs.</span>
+                <span>All beats <code>0..N</code> stay in <code>pkt_buffer_ctrl</code> BRAM (<code>16 KB</code>). Only a <code>320b</code> header slice enters the parser; beat 0 is never replicated in pipeline FFs.</span>
               </div>
             </div>
             <div class="inv-item">
@@ -234,21 +234,21 @@
               <span class="inv-num">03</span>
               <div class="inv-body">
                 <strong>No-Loop Backpressure &amp; Abort Drain</strong>
-                <span><code>s_tready = in_abort_drain ? 1 : (~beat_full &amp; (~first | ~alloc_empty))</code> reads registered occupancy only, never <code>m_tready</code>, and drains <code>&gt;4 KB</code> frames cleanly.</span>
+                <span><code>s_tready = in_abort_drain ? 1 : (~beat_full &amp; (~first | ~alloc_empty))</code> reads registered occupancy only, never <code>m_tready</code>, and drains <code>&gt;16 KB</code> frames cleanly.</span>
               </div>
             </div>
             <div class="inv-item">
               <span class="inv-num">04</span>
               <div class="inv-body">
                 <strong>End-to-End Drop-Lock</strong>
-                <span>Any drop (parse, bad csum, TTL&lt;=1, ACL, LPM miss, <code>s_tuser</code>/oversize) locks <code>drop=1</code>, zeroes <code>egress_port</code>, suppresses tags, and frees all beats.</span>
+                <span>Any drop (parse, QinQ, bad csum, TTL&lt;=1, ACL, LPM miss, <code>s_tuser</code>/oversize) locks <code>drop=1</code>, zeroes <code>egress_port</code>, suppresses tags, and frees all beats.</span>
               </div>
             </div>
             <div class="inv-item">
               <span class="inv-num">05</span>
               <div class="inv-body">
-                <strong>Atomic Shadow-Bank Swap</strong>
-                <span>Updates write to the inactive TCAM shadow bank via CDC; one <code>CMD_KIND_SWAP</code> flips <code>active_shadow</code> cleanly on a single clock edge.</span>
+                <strong>Atomic Shadow-Bank &amp; LPM Snapshot</strong>
+                <span>TCAM swaps flip <code>active_shadow</code> on one clock edge via FWFT DPRAM CDC; <code>lpm_ipv4_lookup</code> snapshots Stage 0 atomically against concurrent <code>cfg_we</code>.</span>
               </div>
             </div>
             <div class="inv-item">
@@ -265,15 +265,15 @@
       <div class="goal-banner">
         <div class="goal-col">
           <span class="goal-k">DESIGN TARGET</span>
-          <p>Educational &amp; reproducible SmartNIC core reference pairing RTL with a byte-accurate P4_16 (<code>v1model</code>) twin — zero comments in code, 100% reproducible open-source verification.</p>
+          <p>Educational &amp; reproducible SmartNIC core reference pairing RTL with a P4_16 (<code>v1model</code>) untagged baseline — zero comments in code, 100% reproducible open-source verification.</p>
         </div>
         <div class="goal-col">
-          <span class="goal-k">DUAL-MODEL PARITY</span>
-          <p>96 PASS across 6 Icarus suites (<code>tb_top=37</code>, <code>5/5 Z3 BMC</code>, <code>Scapy 2.8.0 7/7</code>). P4_16 BMv2 <code>11/11</code> passed 2026-12-27 (<code>SKIPPED</code> on 2026-12-29 host: no <code>p4c</code> image).</p>
+          <span class="goal-k">VERIFIED PARITY</span>
+          <p><strong>105 PASS</strong> across 6 Icarus suites (<code>tb_top=41</code>, <code>5/5 Z3 BMC</code>, <code>Scapy 2.8.0 7/7</code>). P4_16 BMv2 untagged baseline passed <code>11/11</code> on 2026-12-27 (<code>SKIPPED</code> on 2026-12-29 host: no <code>p4c</code>).</p>
         </div>
         <div class="goal-col">
           <span class="goal-k">HONEST BOUNDARY</span>
-          <p>CMAC/RS-FEC, PCIe DMA, ciphers, CMS telemetry, and VOQ sit outside the 512b AXI-Stream boundary. ECP5-85F post-route Fmax is measured honestly at <strong>31.40 MHz clk / 59.69 MHz cfg_clk</strong>.</p>
+          <p>CMAC/RS-FEC, PCIe DMA, ciphers, CMS telemetry, and VOQ sit outside the 512b AXI-S boundary. ECP5-85F post-route Fmax is <strong>151.22 MHz cfg_clk / 30.23 MHz clk</strong> (<code>u_parser</code> crit after 802.1Q mux).</p>
         </div>
       </div>
     </section>
@@ -325,7 +325,7 @@
               <div class="flow-lanes" aria-hidden="true">
                 <div class="lane-tag lane-cfg" style="left:36px;top:20px;">DOMAIN: cfg_clk · CONTROL PLANE (CMD_W = 126b)</div>
                 <div class="lane-tag lane-clk" style="left:36px;top:210px;">DOMAIN: clk (250 MHz target) · SINGLE-PIPE METADATA DATAPATH</div>
-                <div class="lane-tag lane-bram" style="left:36px;top:514px;">DOMAIN: clk · ZERO-COPY PAYLOAD BUFFER (15 DP16KD BRAM · 4 KB)</div>
+                <div class="lane-tag lane-bram" style="left:36px;top:514px;">DOMAIN: clk · ZERO-COPY PAYLOAD BUFFER (15 DP16KD BRAM · 16 KB, 9K JUMBO)</div>
               </div>
               <div class="flow-nodes-layer" id="flowNodesLayer"></div>
               <svg class="flow-pulses" id="flowPulses" width="1680" height="700" viewBox="0 0 1680 700" aria-hidden="true"></svg>
@@ -333,9 +333,9 @@
 
             <div class="flow-legend" aria-hidden="true">
               <span class="legend-item"><i class="lg-line lg-data"></i>512b AXI-S</span>
-              <span class="legend-item"><i class="lg-line lg-meta"></i>PHV 194b / DESC 135b</span>
+              <span class="legend-item"><i class="lg-line lg-meta"></i>PHV 195b / DESC 136b</span>
               <span class="legend-item"><i class="lg-line lg-bram"></i>BRAM / ptr / rd_data_q</span>
-              <span class="legend-item"><i class="lg-line lg-cdc"></i>CDC 126b / cfg_we</span>
+              <span class="legend-item"><i class="lg-line lg-cdc"></i>FWFT DPRAM CDC</span>
               <span class="legend-item"><i class="lg-line lg-bp"></i>Backpressure</span>
             </div>
             <div class="flow-hint">Drag nodes · Drag empty space to pan · Click node to inspect</div>
@@ -352,13 +352,13 @@
       <hgroup class="band-header">
         <span class="eyebrow">03 · ARCHITECTURE DEEP DIVE</span>
         <h2 class="band-h2">Bitfields, timing &amp; boundaries.</h2>
-        <h3 class="band-h3">Exact offsets from <code>rtl/netcore_pkg.vh</code>, cycle-by-cycle valid alignment measured at 13 cycles, CDC Gray-code protocol, and honest external boundaries.</h3>
+        <h3 class="band-h3">Exact offsets from <code>rtl/netcore_pkg.vh</code>, cycle-by-cycle valid alignment measured at 15 cycles (<code>LPM_LATENCY=3</code>), FWFT DPRAM CDC protocol, and honest external boundaries.</h3>
       </hgroup>
 
       <div class="deep-shell">
         <div class="tabs-list deep-tabs" role="tablist" id="deepTabs">
           <button class="tab-btn" role="tab" aria-selected="true" data-deep="bitfields">Bitfield Layouts</button>
-          <button class="tab-btn" role="tab" aria-selected="false" data-deep="timing">13-Cycle Timing</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-deep="timing">15-Cycle Timing</button>
           <button class="tab-btn" role="tab" aria-selected="false" data-deep="cdc">Clock &amp; CDC</button>
           <button class="tab-btn" role="tab" aria-selected="false" data-deep="boundary">External Boundary</button>
         </div>
@@ -370,7 +370,7 @@
       <hgroup class="band-header">
         <span class="eyebrow">04 · MODULE CATALOG</span>
         <h2 class="band-h2">RTL &amp; P4 building blocks.</h2>
-        <h3 class="band-h3">Zero-comment Verilog-2001/2005 modules with zero Verilator lint pragmas and a matching BMv2 P4_16 reference.</h3>
+        <h3 class="band-h3">Zero-comment Verilog-2001/2005 modules with zero Verilator lint pragmas and an untagged BMv2 P4_16 baseline.</h3>
       </hgroup>
       <div class="marquee-shell">
         <div class="marquee-track" id="moduleMarquee"></div>
@@ -381,13 +381,13 @@
       <hgroup class="band-header">
         <span class="eyebrow">05 · INTERACTIVE LAB</span>
         <h2 class="band-h2">Live Demos &amp; Proofs</h2>
-        <h3 class="band-h3">Packet simulator synced to the node canvas above, RFC 1624 arithmetic, ECP5 synthesis comparison, CDC encoder, and complete proof matrix.</h3>
+        <h3 class="band-h3">Packet simulator synced to the node canvas above, RFC 1624 arithmetic, 4-stage ECP5 synthesis comparison, CDC encoder, and complete proof matrix.</h3>
       </hgroup>
 
       <div class="demo-stack">
         <article class="demo-stage" id="simDemo">
           <div class="stage-toolbar">
-            <span class="stage-label">netcore_x1_top · 13-cycle datapath simulator (synced with Node Graph)</span>
+            <span class="stage-label">netcore_x1_top · 15-cycle datapath simulator (synced with Node Graph)</span>
             <div class="toolbar-actions">
               <button class="btn btn-primary" id="copySimBtn" type="button" style="height:32px;font-size:0.75rem;">Copy JSON</button>
               <button class="btn-ghost btn-icon" id="resetSimBtn" type="button" aria-label="Reset packet" title="Reset">
@@ -398,7 +398,7 @@
           <div class="stage-body">
             <div class="stage-head">
               <h3 class="stage-title">Packet Pipeline Simulator</h3>
-              <p class="stage-sub">Exact logic mirroring <code>netcore_parser_512b</code>, <code>tcam_acl_lookup</code> (4×16), <code>lpm_ipv4_lookup</code> (16), and <code>crypto_policy_exact</code> (16). Running a packet updates the node graph live.</p>
+              <p class="stage-sub">Exact logic mirroring <code>netcore_parser_512b</code> (single-tag 802.1Q +4B, QinQ drop), <code>tcam_acl_lookup</code> (4×16), pipelined <code>lpm_ipv4_lookup</code> (<code>lat=3</code>), and <code>crypto_policy_exact</code> (16). Running a packet updates the node graph live.</p>
             </div>
             <div class="tabs-list tabs-5" role="tablist" id="pktPresetTabs">
               <button class="tab-btn" role="tab" aria-selected="true" data-preset="t1">Fast L3 (T1)</button>
@@ -437,8 +437,9 @@
                   <label for="simEtype">ethertype</label>
                   <select id="simEtype">
                     <option value="0x0800" selected>IPv4 (0x0800)</option>
-                    <option value="0x0806">ARP (0x0806)</option>
-                    <option value="0x8100">VLAN (0x8100)</option>
+                    <option value="0x8100">802.1Q VLAN (0x8100→0x0800)</option>
+                    <option value="0x88A8">QinQ S-TAG (0x88A8 drop)</option>
+                    <option value="0x0806">ARP (0x0806 drop)</option>
                   </select>
                 </div>
                 <div class="field">
@@ -450,11 +451,12 @@
                 </div>
               </div>
               <div class="check-row">
+                <label class="check-label"><input type="checkbox" id="simNestedVlan"> nested 0x8100 (QinQ drop)</label>
                 <label class="check-label"><input type="checkbox" id="simFrag"> fragOffset != 0 (0x00B9)</label>
                 <label class="check-label"><input type="checkbox" id="simBadCsum"> corrupt IPv4 checksum</label>
-                <label class="check-label"><input type="checkbox" id="simTrunc"> truncated &lt; 34 B</label>
+                <label class="check-label"><input type="checkbox" id="simTrunc"> truncated &lt; 34 B (38 B VLAN)</label>
                 <label class="check-label"><input type="checkbox" id="simTuser"> s_tuser MAC error</label>
-                <label class="check-label"><input type="checkbox" id="simOversize"> oversize &gt; 4,096 B (70 beats)</label>
+                <label class="check-label"><input type="checkbox" id="simOversize"> oversize &gt; 16,384 B (262 beats)</label>
               </div>
               <div class="pipe-strip" id="pipeStrip"></div>
               <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;" id="simBadges"></div>
@@ -508,16 +510,16 @@
         <article class="demo-stage" id="fpga">
           <div class="stage-toolbar">
             <span class="stage-label">yosys 0.33 + merge_ecp5_lsr.py + nextpnr-ecp5 · LFE5U-85F-6CABGA381</span>
-            <span class="badge badge-ok" id="pnrBadge">P&amp;R COMPLETE · 0 DSP</span>
+            <span class="badge badge-ok" id="pnrBadge">P&amp;R COMPLETE · 151.22 cfg</span>
           </div>
           <div class="stage-body">
             <div class="stage-head">
               <h3 class="stage-title">ECP5-85F Synthesis &amp; P&amp;R Evolution</h3>
-              <p class="stage-sub">3-stage progression: Baseline (async FF) → BRAM v1 (<code>15 DP16KD</code>) → Hardened v2 + LSR dedup (<code>0 DSP</code>, <code>−61.7% LUT4</code>) and completed <code>router2</code> STA.</p>
+              <p class="stage-sub">4-stage progression: Baseline (async FF) → BRAM v1 → Hardened v2 + LSR → <strong>Hardened v3 + DPRAM</strong> (<code>32 DPR16X4</code>, <code>−65.2% LUT4</code>, <code>16 KB</code> in <code>15 DP16KD</code>, <code>cfg_clk 151.22 MHz</code>).</p>
             </div>
             <div class="tabs-list" role="tablist" id="fpgaTabs">
               <button class="tab-btn" role="tab" aria-selected="true" data-fpga="bars">Utilization Diff</button>
-              <button class="tab-btn" role="tab" aria-selected="false" data-fpga="table">3-Stage Table</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-fpga="table">4-Stage Table</button>
               <button class="tab-btn" role="tab" aria-selected="false" data-fpga="pnr">Post-Route STA</button>
               <button class="tab-btn" role="tab" aria-selected="false" data-fpga="storage">RTL Bit Budget</button>
             </div>
@@ -527,7 +529,7 @@
 
         <article class="demo-stage" id="cdcDemo">
           <div class="stage-toolbar">
-            <span class="stage-label">cdc_async_fifo · CMD_W = 126 bits (0 unused bits)</span>
+            <span class="stage-label">cdc_async_fifo · FWFT DPR16X4 · CMD_W = 126 bits</span>
             <button class="btn btn-primary" id="copyCmdBtn" type="button" style="height:32px;font-size:0.75rem;">Copy Hex</button>
           </div>
           <div class="stage-body">
@@ -550,17 +552,17 @@
 
         <article class="demo-stage" id="verification">
           <div class="stage-toolbar">
-            <span class="stage-label">reports/verification_report.md · 2026-12-29</span>
-            <span class="badge badge-ok">96 PASS · 5/5 Z3</span>
+            <span class="stage-label">reports/verification_report.md · 2026-12-29 (v3)</span>
+            <span class="badge badge-ok">105 PASS · 5/5 Z3</span>
           </div>
           <div class="stage-body">
             <div class="stage-head">
               <h3 class="stage-title">Verification &amp; Proof Matrix</h3>
-              <p class="stage-sub">Honest comparison of historical commit <code>3c41ec4</code>, 2026-12-27 BRAM v1, and the 2026-12-29 Hardened v2 run — every number from executed tools.</p>
+              <p class="stage-sub">Honest comparison of commit <code>3c41ec4</code>, BRAM v1, Hardened v2, and the 2026-12-29 Hardened v3 run — every number from executed tools.</p>
             </div>
             <div class="tabs-list" role="tablist" id="verifyTabs">
               <button class="tab-btn" role="tab" aria-selected="true" data-verify="current">Current Proofs</button>
-              <button class="tab-btn" role="tab" aria-selected="false" data-verify="old">Old vs New</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-verify="old">Evolution Table</button>
               <button class="tab-btn" role="tab" aria-selected="false" data-verify="bmv2">BMv2 Trace</button>
               <button class="tab-btn" role="tab" aria-selected="false" data-verify="oos">Not Claimed</button>
             </div>

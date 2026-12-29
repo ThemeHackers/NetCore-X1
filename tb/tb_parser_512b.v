@@ -17,7 +17,7 @@ module tb_parser_512b;
         .clk(clk),
         .rst_n(rst_n),
         .s_tvalid(s_tvalid),
-        .s_hdr_data({s_tdata[511:240], s_tdata[223:208]}),
+        .s_hdr_data({s_tdata[511:208], s_tdata[191:176]}),
         .s_tkeep(s_tkeep),
         .s_tlast(s_tlast),
         .s_pkt_ptr(4'hA),
@@ -84,6 +84,51 @@ module tb_parser_512b;
             cap_data[239 -: 16] = sport;
             cap_data[223 -: 16] = dport;
             for (i = 38; i < 64; i = i + 1)
+                cap_data[511-8*i -: 8] = i[7:0];
+            cap_keep = 64'd0;
+            for (i = 0; i < len_bytes && i < 64; i = i + 1)
+                cap_keep[63-i] = 1'b1;
+        end
+    endtask
+
+    task build_vlan_frame;
+        input [47:0] dmac;
+        input [47:0] smac;
+        input [15:0] outer_etype;
+        input [15:0] tci;
+        input [15:0] inner_etype;
+        input [7:0]  ver_ihl;
+        input [15:0] totlen;
+        input [15:0] flags_frag;
+        input [31:0] ipsrc;
+        input [31:0] ipdst;
+        input [7:0]  ttl;
+        input [7:0]  proto;
+        input [15:0] sport;
+        input [15:0] dport;
+        input integer len_bytes;
+        reg [15:0] cs;
+        integer i;
+        begin
+            cap_data = {512{1'b0}};
+            cs = ip_csum(ipsrc, ipdst, ttl, proto, 16'h1234, totlen, flags_frag, ver_ihl);
+            cap_data[511 -: 48] = dmac;
+            cap_data[463 -: 48] = smac;
+            cap_data[415 -: 16] = outer_etype;
+            cap_data[399 -: 16] = tci;
+            cap_data[383 -: 16] = inner_etype;
+            cap_data[367 -: 8]  = ver_ihl;
+            cap_data[351 -: 16] = totlen;
+            cap_data[335 -: 16] = 16'h1234;
+            cap_data[319 -: 16] = flags_frag;
+            cap_data[303 -: 8]  = ttl;
+            cap_data[295 -: 8]  = proto;
+            cap_data[287 -: 16] = cs;
+            cap_data[271 -: 32] = ipsrc;
+            cap_data[239 -: 32] = ipdst;
+            cap_data[207 -: 16] = sport;
+            cap_data[191 -: 16] = dport;
+            for (i = 42; i < 64; i = i + 1)
                 cap_data[511-8*i -: 8] = i[7:0];
             cap_keep = 64'd0;
             for (i = 0; i < len_bytes && i < 64; i = i + 1)
@@ -209,12 +254,15 @@ module tb_parser_512b;
         check(phv_valid === 1'b1 && phv[`PHV_IPDST +: 32] === 32'h0A000003 && phv[`PHV_DPORT +: 16] === 16'd0 && phv[`PHV_L4VALID] === 1'b0,
               "P7 B2B ICMP no cross-frame leak");
 
-        build_frame(48'h001122334455, 48'h66778899AABB, `ETHERTYPE_VLAN,
-                    8'h45, 16'd40, 16'h4000,
-                    32'h0A000001, 32'h0A000002, 8'd64, `PROTO_TCP,
-                    16'd1234, 16'd80, 54);
+        build_vlan_frame(48'h001122334455, 48'h66778899AABB, `ETHERTYPE_VLAN,
+                         16'h2064, `ETHERTYPE_IPV4, 8'h45, 16'd40, 16'h4000,
+                         32'h0A000001, 32'h0A000002, 8'd64, `PROTO_TCP,
+                         16'd1234, 16'd80, 58);
         send1(1'b1);
-        check(phv[`PHV_DROP] === 1'b1 && phv[`PHV_ISIPV4] === 1'b0, "P8 VLAN 0x8100 safe drop");
+        check(phv[`PHV_DROP] === 1'b0 && phv[`PHV_ISIPV4] === 1'b1 && phv[`PHV_VLAN] === 1'b1,
+              "P8 single-tag 802.1Q VLAN IPv4 pass");
+        check(phv[`PHV_IPDST +: 32] === 32'h0A000002 && phv[`PHV_TTL +: 8] === 8'd64 && phv[`PHV_DPORT +: 16] === 16'd80,
+              "P8 VLAN +4B ip_dst ttl dport extracted");
 
         build_frame(48'h001122334455, 48'h66778899AABB, `ETHERTYPE_IPV4,
                     8'h46, 16'd40, 16'h4000,
@@ -260,6 +308,27 @@ module tb_parser_512b;
         cap_data[319 -: 16] = cap_data[319 -: 16] ^ 16'h0001;
         send1(1'b1);
         check(phv[`PHV_DROP] === 1'b1 && phv[`PHV_ISIPV4] === 1'b0, "P14 bad IPv4 header checksum drop");
+
+        build_vlan_frame(48'h001122334455, 48'h66778899AABB, `ETHERTYPE_VLAN,
+                         16'h2064, `ETHERTYPE_VLAN, 8'h45, 16'd40, 16'h4000,
+                         32'h0A000001, 32'h0A000002, 8'd64, `PROTO_TCP,
+                         16'd1234, 16'd80, 62);
+        send1(1'b1);
+        check(phv[`PHV_DROP] === 1'b1 && phv[`PHV_VLAN] === 1'b0, "P15 nested QinQ 0x8100->0x8100 safe drop");
+
+        build_vlan_frame(48'h001122334455, 48'h66778899AABB, 16'h88A8,
+                         16'h2064, `ETHERTYPE_IPV4, 8'h45, 16'd40, 16'h4000,
+                         32'h0A000001, 32'h0A000002, 8'd64, `PROTO_TCP,
+                         16'd1234, 16'd80, 58);
+        send1(1'b1);
+        check(phv[`PHV_DROP] === 1'b1 && phv[`PHV_VLAN] === 1'b0, "P15b QinQ 0x88A8 S-tag safe drop");
+
+        build_vlan_frame(48'h001122334455, 48'h66778899AABB, `ETHERTYPE_VLAN,
+                         16'h2064, `ETHERTYPE_IPV4, 8'h45, 16'd22, 16'h4000,
+                         32'h0A000001, 32'h0A000002, 8'd64, `PROTO_TCP,
+                         16'd1234, 16'd80, 40);
+        send1(1'b1);
+        check(phv[`PHV_DROP] === 1'b1 && phv[`PHV_VLAN] === 1'b0, "P16 VLAN truncated<42 TCP drop");
 
         if (errors == 0)
             $display("tb_parser_512b: ALL PASS");

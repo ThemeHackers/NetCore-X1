@@ -94,17 +94,17 @@ module tb_cdc_async_fifo;
         repeat (6) @(posedge rd_clk);
         check(rd_empty === 1'b1, "C3 empty after drain");
 
-        for (i = 0; i < 16; i = i + 1)
+        for (i = 0; i < 17; i = i + 1)
             wr1(8'hA0 + i[7:0]);
         @(negedge wr_clk);
-        check(wr_full === 1'b1, "C4 full asserted at depth 16");
+        check(wr_full === 1'b1, "C4 full asserted at FWFT depth 17");
 
         exp_head = 10;
         begin : drain2
             integer guard;
             reg ok;
             ok = 1'b1;
-            for (guard = 0; guard < 400 && exp_head < 26; guard = guard + 1) begin
+            for (guard = 0; guard < 400 && exp_head < 27; guard = guard + 1) begin
                 @(negedge rd_clk);
                 if (!rd_empty) begin
                     got   = rd_data;
@@ -117,17 +117,17 @@ module tb_cdc_async_fifo;
                     exp_head = exp_head + 1;
                 end
             end
-            check(ok && exp_head == 26, "C5 16 words drained in order after full");
+            check(ok && exp_head == 27, "C5 17 FWFT words drained in order after full");
         end
 
         for (i = 0; i < 10; i = i + 1)
             wr1(8'h10 + i[7:0]);
-        exp_head = 26;
+        exp_head = 27;
         begin : drain3
             integer guard;
             reg ok;
             ok = 1'b1;
-            for (guard = 0; guard < 600 && exp_head < 36; guard = guard + 1) begin
+            for (guard = 0; guard < 600 && exp_head < 37; guard = guard + 1) begin
                 @(negedge rd_clk);
                 if (!rd_empty) begin
                     got   = rd_data;
@@ -140,7 +140,7 @@ module tb_cdc_async_fifo;
                     exp_head = exp_head + 1;
                 end
             end
-            check(ok && exp_head == 36, "C6a wrap-around burst1 10 words in order");
+            check(ok && exp_head == 37, "C6a wrap-around burst1 10 words in order");
         end
         for (i = 0; i < 10; i = i + 1)
             wr1(8'h20 + i[7:0]);
@@ -148,7 +148,7 @@ module tb_cdc_async_fifo;
             integer guard;
             reg ok;
             ok = 1'b1;
-            for (guard = 0; guard < 600 && exp_head < 46; guard = guard + 1) begin
+            for (guard = 0; guard < 600 && exp_head < 47; guard = guard + 1) begin
                 @(negedge rd_clk);
                 if (!rd_empty) begin
                     got   = rd_data;
@@ -161,7 +161,7 @@ module tb_cdc_async_fifo;
                     exp_head = exp_head + 1;
                 end
             end
-            check(ok && exp_head == 46, "C6b wrap-around burst2 10 words in order");
+            check(ok && exp_head == 47, "C6b wrap-around burst2 10 words in order");
         end
 
         if (errors == 0)

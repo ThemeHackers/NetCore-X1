@@ -4,7 +4,7 @@ module netcore_parser_512b (
     input  wire                  clk,
     input  wire                  rst_n,
     input  wire                  s_tvalid,
-    input  wire [287:0]          s_hdr_data,
+    input  wire [319:0]          s_hdr_data,
     input  wire [63:0]           s_tkeep,
     input  wire                  s_tlast,
     input  wire [`BUF_PTR_W-1:0] s_pkt_ptr,
@@ -40,23 +40,32 @@ module netcore_parser_512b (
     endgenerate
     wire [6:0] keep_cnt = {1'b0, pc5[5:0]} + {1'b0, pc5[11:6]};
 
-    wire [47:0] dmac_c      = s_hdr_data[287 -: 48];
-    wire [47:0] smac_c      = s_hdr_data[239 -: 48];
-    wire [15:0] ethertype_c = s_hdr_data[191 -: 16];
-    wire [7:0]  ver_ihl_c   = s_hdr_data[175 -: 8];
-    wire [15:0] totlen_c    = s_hdr_data[159 -: 16];
-    wire [12:0] frag_off_c  = s_hdr_data[124 -: 13];
-    wire [7:0]  ttl_c       = s_hdr_data[111 -: 8];
-    wire [7:0]  proto_c     = s_hdr_data[103 -: 8];
-    wire [15:0] csum_c      = s_hdr_data[95 -: 16];
-    wire [31:0] ipdst_c     = s_hdr_data[47 -: 32];
-    wire [15:0] dport_c     = s_hdr_data[15 -: 16];
+    wire [47:0] dmac_c      = s_hdr_data[319 -: 48];
+    wire [47:0] smac_c      = s_hdr_data[271 -: 48];
+    wire [15:0] outer_eth_c = s_hdr_data[223 -: 16];
+    wire [15:0] inner_eth_c = s_hdr_data[191 -: 16];
 
-    wire [16:0] ip_s01   = {1'b0, s_hdr_data[175 -: 16]} + {1'b0, s_hdr_data[159 -: 16]};
-    wire [16:0] ip_s23   = {1'b0, s_hdr_data[143 -: 16]} + {1'b0, s_hdr_data[127 -: 16]};
-    wire [16:0] ip_s45   = {1'b0, s_hdr_data[111 -: 16]} + {1'b0, s_hdr_data[95 -: 16]};
-    wire [16:0] ip_s67   = {1'b0, s_hdr_data[79 -: 16]}  + {1'b0, s_hdr_data[63 -: 16]};
-    wire [16:0] ip_s89   = {1'b0, s_hdr_data[47 -: 16]}  + {1'b0, s_hdr_data[31 -: 16]};
+    wire        is_untag_ipv4_c = (outer_eth_c == `ETHERTYPE_IPV4);
+    wire        is_vlan_outer_c = (outer_eth_c == `ETHERTYPE_VLAN);
+    wire        is_vlan_ipv4_c  = is_vlan_outer_c && (inner_eth_c == `ETHERTYPE_IPV4);
+    wire        is_ipv4_c       = is_untag_ipv4_c || is_vlan_ipv4_c;
+
+    wire [159:0] ipv4_hdr_c = is_vlan_ipv4_c ? s_hdr_data[175:16] : s_hdr_data[207:48];
+    wire [15:0]  dport_c    = is_vlan_ipv4_c ? s_hdr_data[15:0]   : s_hdr_data[31:16];
+
+    wire [7:0]  ver_ihl_c   = ipv4_hdr_c[159 -: 8];
+    wire [15:0] totlen_c    = ipv4_hdr_c[143 -: 16];
+    wire [12:0] frag_off_c  = ipv4_hdr_c[108 -: 13];
+    wire [7:0]  ttl_c       = ipv4_hdr_c[95 -: 8];
+    wire [7:0]  proto_c     = ipv4_hdr_c[87 -: 8];
+    wire [15:0] csum_c      = ipv4_hdr_c[79 -: 16];
+    wire [31:0] ipdst_c     = ipv4_hdr_c[31 -: 32];
+
+    wire [16:0] ip_s01   = {1'b0, ipv4_hdr_c[159 -: 16]} + {1'b0, ipv4_hdr_c[143 -: 16]};
+    wire [16:0] ip_s23   = {1'b0, ipv4_hdr_c[127 -: 16]} + {1'b0, ipv4_hdr_c[111 -: 16]};
+    wire [16:0] ip_s45   = {1'b0, ipv4_hdr_c[95 -: 16]}  + {1'b0, ipv4_hdr_c[79 -: 16]};
+    wire [16:0] ip_s67   = {1'b0, ipv4_hdr_c[63 -: 16]}  + {1'b0, ipv4_hdr_c[47 -: 16]};
+    wire [16:0] ip_s89   = {1'b0, ipv4_hdr_c[31 -: 16]}  + {1'b0, ipv4_hdr_c[15 -: 16]};
     wire [17:0] ip_s03   = {1'b0, ip_s01} + {1'b0, ip_s23};
     wire [17:0] ip_s47   = {1'b0, ip_s45} + {1'b0, ip_s67};
     wire [18:0] ip_s07   = {1'b0, ip_s03} + {1'b0, ip_s47};
@@ -65,16 +74,18 @@ module netcore_parser_512b (
     wire [15:0] ip_fold2 = ip_fold1[15:0] + {15'd0, ip_fold1[16]};
     wire        ip_csum_ok_c = (ip_fold2 == 16'hFFFF);
 
-    wire        is_ipv4_c       = (ethertype_c == `ETHERTYPE_IPV4);
     wire        ver_ihl_ok_c    = (ver_ihl_c[7:4] == 4'd4) && (ver_ihl_c[3:0] == 4'd5);
     wire        totlen_ok_c     = (totlen_c >= 16'd20);
     wire        frag_nonzero_c  = (frag_off_c != 13'd0);
     wire        is_tcp_udp_c    = (proto_c == `PROTO_TCP) || (proto_c == `PROTO_UDP);
-    wire [16:0] frame_min_len_c = 17'd14 + {1'b0, totlen_c};
+    wire [16:0] l2_len_c        = is_vlan_ipv4_c ? 17'd18 : 17'd14;
+    wire [6:0]  min_ipv4_len_c  = is_vlan_ipv4_c ? 7'd38  : 7'd34;
+    wire [6:0]  min_l4_len_c    = is_vlan_ipv4_c ? 7'd42  : 7'd38;
+    wire [16:0] frame_min_len_c = l2_len_c + {1'b0, totlen_c};
     wire        beat0_short_c   = !s_tlast && (keep_cnt != 7'd64);
-    wire        last_len_bad_c  = s_tlast && ((keep_cnt < 7'd34) ||
+    wire        last_len_bad_c  = s_tlast && ((keep_cnt < min_ipv4_len_c) ||
                                               (is_ipv4_c && ({10'd0, keep_cnt} < frame_min_len_c)) ||
-                                              (is_ipv4_c && is_tcp_udp_c && !frag_nonzero_c && (keep_cnt < 7'd38)));
+                                              (is_ipv4_c && is_tcp_udp_c && !frag_nonzero_c && (keep_cnt < min_l4_len_c)));
     wire        ip_hdr_ok_c     = is_ipv4_c && ver_ihl_ok_c && totlen_ok_c && ip_csum_ok_c;
     wire        parse_drop_c    = !tkeep_contig || beat0_short_c || last_len_bad_c || !ip_hdr_ok_c;
     wire        l4_valid_c      = !parse_drop_c && is_tcp_udp_c && !frag_nonzero_c;
@@ -98,6 +109,7 @@ module netcore_parser_512b (
                 phv[`PHV_TTL +: 8]    <= ttl_c;
                 phv[`PHV_PROTO +: 8]  <= proto_c;
                 phv[`PHV_CSUM +: 16]  <= csum_c;
+                phv[`PHV_VLAN]        <= is_vlan_ipv4_c;
                 if (l4_valid_c)
                     phv[`PHV_DPORT +: 16] <= dport_c;
             end

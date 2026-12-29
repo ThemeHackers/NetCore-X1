@@ -144,7 +144,7 @@ module netcore_x1_core (
     wire                  dep_free;
 
     pkt_buffer_ctrl #(
-        .BEAT_ADDR_W(6),
+        .BEAT_ADDR_W(`BUF_BEAT_ADDR_W),
         .PTR_W(`BUF_PTR_W)
     ) u_buf (
         .clk(clk),
@@ -179,7 +179,7 @@ module netcore_x1_core (
         .clk(clk),
         .rst_n(rst_n),
         .s_tvalid(do_buf_alloc),
-        .s_hdr_data({s_tdata[511:240], s_tdata[223:208]}),
+        .s_hdr_data({s_tdata[511:208], s_tdata[191:176]}),
         .s_tkeep(s_tkeep),
         .s_tlast(s_tlast),
         .s_pkt_ptr(buf_alloc_ptr),
@@ -261,7 +261,7 @@ module netcore_x1_core (
     wire [15:0]        s2_dport;
     wire [`DESC_W-1:0] s2_desc;
 
-    netcore_ma_stage2_lpm #(.LPM_LATENCY(1)) u_stage2 (
+    netcore_ma_stage2_lpm #(.LPM_LATENCY(3)) u_stage2 (
         .clk(clk),
         .rst_n(rst_n),
         .in_valid(s1_valid),

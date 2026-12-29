@@ -40,6 +40,7 @@ module netcore_deparser_512b (
     reg [47:0]           work_smac;
     reg [7:0]            work_ttl;
     reg [15:0]           work_csum;
+    reg                  work_vlan;
     reg [511:0]          hdr_beat;
     reg [`BUF_LEN_W-1:0] total_beats;
     reg [6:0]            lastkeep;
@@ -63,6 +64,16 @@ module netcore_deparser_512b (
         buf_rd_data[327:320],
         work_csum,
         buf_rd_data[303:0]
+    };
+
+    wire [511:0] patched_beat0_vlan_c = {
+        work_dmac,
+        work_smac,
+        buf_rd_data[415:304],
+        work_ttl,
+        buf_rd_data[295:288],
+        work_csum,
+        buf_rd_data[271:0]
     };
 
     wire wait_hit = (state == S_WAITBUF) && buf_head_valid && buf_head_committed &&
@@ -92,6 +103,7 @@ module netcore_deparser_512b (
             work_smac    <= 48'd0;
             work_ttl     <= 8'd0;
             work_csum    <= 16'd0;
+            work_vlan    <= 1'b0;
             hdr_beat     <= 512'd0;
             total_beats  <= {`BUF_LEN_W{1'b0}};
             lastkeep     <= 7'd0;
@@ -119,6 +131,7 @@ module netcore_deparser_512b (
                         work_smac    <= in_desc[`DESC_SMAC +: 48];
                         work_ttl     <= in_desc[`DESC_TTL +: 8];
                         work_csum    <= in_desc[`DESC_CSUM +: 16];
+                        work_vlan    <= in_desc[`DESC_VLAN];
                         state        <= S_WAITBUF;
                     end
                 end
@@ -136,7 +149,7 @@ module netcore_deparser_512b (
                             last_egress  <= 8'd0;
                             state        <= (buf_beats > {{(`BUF_LEN_W-1){1'b0}}, 1'b1}) ? S_DISCARD : S_FREE;
                         end else begin
-                            hdr_beat <= patched_beat0_c;
+                            hdr_beat <= work_vlan ? patched_beat0_vlan_c : patched_beat0_c;
                             state    <= S_SEND0;
                         end
                     end

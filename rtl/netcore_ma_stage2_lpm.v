@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 `include "netcore_pkg.vh"
 module netcore_ma_stage2_lpm #(
-    parameter LPM_LATENCY = 1
+    parameter LPM_LATENCY = 3
 ) (
     input  wire                  clk,
     input  wire                  rst_n,
@@ -42,13 +42,17 @@ module netcore_ma_stage2_lpm #(
 
     reg [`PHV_W-1:0] dly0;
     reg [`PHV_W-1:0] dly1;
+    reg [`PHV_W-1:0] dly2;
     reg              v0;
     reg              v1;
+    reg              v2;
 
     wire [`PHV_W-1:0] tap   = (LPM_LATENCY <= 0) ? in_phv :
-                              (LPM_LATENCY == 1) ? dly0 : dly1;
+                              (LPM_LATENCY == 1) ? dly0 :
+                              (LPM_LATENCY == 2) ? dly1 : dly2;
     wire              tap_v = (LPM_LATENCY <= 0) ? in_valid :
-                              (LPM_LATENCY == 1) ? v0 : v1;
+                              (LPM_LATENCY == 1) ? v0 :
+                              (LPM_LATENCY == 2) ? v1 : v2;
 
     wire [7:0]  old_ttl         = tap[`PHV_TTL +: 8];
     wire        already_dropped = tap[`PHV_DROP] | tap[`PHV_PDROP] | !tap[`PHV_ISIPV4] | (old_ttl <= 8'd1);
@@ -63,8 +67,10 @@ module netcore_ma_stage2_lpm #(
         if (!rst_n) begin
             dly0         <= {`PHV_W{1'b0}};
             dly1         <= {`PHV_W{1'b0}};
+            dly2         <= {`PHV_W{1'b0}};
             v0           <= 1'b0;
             v1           <= 1'b0;
+            v2           <= 1'b0;
             out_valid    <= 1'b0;
             out_l4_valid <= 1'b0;
             out_ip_dst   <= 32'd0;
@@ -75,11 +81,14 @@ module netcore_ma_stage2_lpm #(
             v0           <= in_valid;
             dly1         <= dly0;
             v1           <= v0;
+            dly2         <= dly1;
+            v2           <= v1;
             out_valid    <= tap_v;
             out_l4_valid <= tap[`PHV_L4VALID];
             out_ip_dst   <= tap[`PHV_IPDST +: 32];
             out_dport    <= tap[`PHV_DPORT +: 16];
             out_desc     <= {
+                tap[`PHV_VLAN],
                 tap[`PHV_CSUM +: 16],
                 old_ttl,
                 tap[`PHV_SMAC +: 48],

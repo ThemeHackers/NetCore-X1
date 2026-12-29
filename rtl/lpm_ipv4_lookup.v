@@ -51,6 +51,16 @@ module lpm_ipv4_lookup #(
     wire [11:0] l3_p;
     wire [15:0] l3_e;
 
+    reg [7:0]  l1_f_r;
+    reg [47:0] l1_p_r;
+    reg [63:0] l1_e_r;
+    reg        v1_r;
+
+    reg [3:0]  l2_f_r;
+    reg [23:0] l2_p_r;
+    reg [31:0] l2_e_r;
+    reg        v2_r;
+
     genvar gt;
     generate
         for (gt = 0; gt < 8; gt = gt + 1) begin : gen_l1
@@ -66,24 +76,24 @@ module lpm_ipv4_lookup #(
             assign l1_e[gt*8 +: 8] = selb ? eb : ea;
         end
         for (gt = 0; gt < 4; gt = gt + 1) begin : gen_l2
-            wire       fa   = l1_f[gt*2];
-            wire       fb   = l1_f[gt*2+1];
-            wire [5:0] pa   = l1_p[(gt*2)*6 +: 6];
-            wire [5:0] pb   = l1_p[(gt*2+1)*6 +: 6];
-            wire [7:0] ea   = l1_e[(gt*2)*8 +: 8];
-            wire [7:0] eb   = l1_e[(gt*2+1)*8 +: 8];
+            wire       fa   = l1_f_r[gt*2];
+            wire       fb   = l1_f_r[gt*2+1];
+            wire [5:0] pa   = l1_p_r[(gt*2)*6 +: 6];
+            wire [5:0] pb   = l1_p_r[(gt*2+1)*6 +: 6];
+            wire [7:0] ea   = l1_e_r[(gt*2)*8 +: 8];
+            wire [7:0] eb   = l1_e_r[(gt*2+1)*8 +: 8];
             wire       selb = fb && (!fa || (pb > pa));
             assign l2_f[gt]        = fa | fb;
             assign l2_p[gt*6 +: 6] = selb ? pb : pa;
             assign l2_e[gt*8 +: 8] = selb ? eb : ea;
         end
         for (gt = 0; gt < 2; gt = gt + 1) begin : gen_l3
-            wire       fa   = l2_f[gt*2];
-            wire       fb   = l2_f[gt*2+1];
-            wire [5:0] pa   = l2_p[(gt*2)*6 +: 6];
-            wire [5:0] pb   = l2_p[(gt*2+1)*6 +: 6];
-            wire [7:0] ea   = l2_e[(gt*2)*8 +: 8];
-            wire [7:0] eb   = l2_e[(gt*2+1)*8 +: 8];
+            wire       fa   = l2_f_r[gt*2];
+            wire       fb   = l2_f_r[gt*2+1];
+            wire [5:0] pa   = l2_p_r[(gt*2)*6 +: 6];
+            wire [5:0] pb   = l2_p_r[(gt*2+1)*6 +: 6];
+            wire [7:0] ea   = l2_e_r[(gt*2)*8 +: 8];
+            wire [7:0] eb   = l2_e_r[(gt*2+1)*8 +: 8];
             wire       selb = fb && (!fa || (pb > pa));
             assign l3_f[gt]        = fa | fb;
             assign l3_p[gt*6 +: 6] = selb ? pb : pa;
@@ -98,6 +108,14 @@ module lpm_ipv4_lookup #(
     integer ri;
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
+            v1_r     <= 1'b0;
+            l1_f_r   <= 8'd0;
+            l1_p_r   <= 48'd0;
+            l1_e_r   <= 64'd0;
+            v2_r     <= 1'b0;
+            l2_f_r   <= 4'd0;
+            l2_p_r   <= 24'd0;
+            l2_e_r   <= 32'd0;
             hit_o    <= 1'b0;
             egress_o <= 8'd0;
             valid_o  <= 1'b0;
@@ -109,9 +127,17 @@ module lpm_ipv4_lookup #(
                 egr_mem[ri]  <= 8'd0;
             end
         end else begin
-            valid_o  <= lookup_valid;
-            hit_o    <= lookup_valid && found_c;
-            egress_o <= (lookup_valid && found_c) ? best_egr_c : 8'd0;
+            v1_r     <= lookup_valid;
+            l1_f_r   <= lookup_valid ? l1_f : 8'd0;
+            l1_p_r   <= lookup_valid ? l1_p : 48'd0;
+            l1_e_r   <= lookup_valid ? l1_e : 64'd0;
+            v2_r     <= v1_r;
+            l2_f_r   <= v1_r ? l2_f : 4'd0;
+            l2_p_r   <= v1_r ? l2_p : 24'd0;
+            l2_e_r   <= v1_r ? l2_e : 32'd0;
+            valid_o  <= v2_r;
+            hit_o    <= v2_r && found_c;
+            egress_o <= (v2_r && found_c) ? best_egr_c : 8'd0;
             if (cfg_we) begin
                 pref_mem[cfg_index] <= cfg_prefix & cfg_mask_c;
                 mask_mem[cfg_index] <= cfg_mask_c;

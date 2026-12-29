@@ -35,10 +35,11 @@
 `define CRYPTO_DEPTH    16
 `define CRYPTO_IDX_W    4
 
-`define BUF_BEAT_DEPTH  64
+`define BUF_BEAT_DEPTH  256
+`define BUF_BEAT_ADDR_W 8
 `define BUF_PKT_SLOTS   16
 `define BUF_PTR_W       4
-`define BUF_LEN_W       7
+`define BUF_LEN_W       9
 
 `define PHV_ISIPV4      0
 `define PHV_PDROP       1
@@ -54,7 +55,8 @@
 `define PHV_OFFLOAD     180
 `define PHV_EGRESS      182
 `define PHV_PTR         190
-`define PHV_W           194
+`define PHV_VLAN        194
+`define PHV_W           195
 
 `define DESC_DROP       0
 `define DESC_OFFLOAD    1
@@ -64,7 +66,8 @@
 `define DESC_SMAC       63
 `define DESC_TTL        111
 `define DESC_CSUM       119
-`define DESC_W          135
+`define DESC_VLAN       135
+`define DESC_W          136
 
 `define CMD_W           126
 `define CMD_KIND_TCAM   2'd0

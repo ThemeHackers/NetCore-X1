@@ -39,7 +39,7 @@ module tb_stage2_lpm_csum;
         .cfg_valid_i(lcfg_valid)
     );
 
-    netcore_ma_stage2_lpm #(.LPM_LATENCY(1)) u_s2 (
+    netcore_ma_stage2_lpm #(.LPM_LATENCY(3)) u_s2 (
         .clk(clk),
         .rst_n(rst_n),
         .in_valid(in_valid),
@@ -135,6 +135,7 @@ module tb_stage2_lpm_csum;
         input [7:0]  ttl;
         input [15:0] csum;
         input        drop;
+        input        vlan;
         reg [`PHV_W-1:0] p;
         begin
             p = {`PHV_W{1'b0}};
@@ -148,6 +149,7 @@ module tb_stage2_lpm_csum;
             p[`PHV_PROTO +: 8]  = 8'd6;
             p[`PHV_CSUM +: 16]  = csum;
             p[`PHV_DPORT +: 16] = 16'd443;
+            p[`PHV_VLAN]        = vlan;
             mkphv = p;
         end
     endfunction
@@ -166,7 +168,7 @@ module tb_stage2_lpm_csum;
             in_valid = 1'b0;
             lat2   = -1;
             result = {`DESC_W{1'b0}};
-            for (c = 0; c < 8 && lat2 < 0; c = c + 1) begin
+            for (c = 0; c < 12 && lat2 < 0; c = c + 1) begin
                 @(posedge clk);
                 #1;
                 if (out_valid) begin
@@ -191,37 +193,41 @@ module tb_stage2_lpm_csum;
 
         cs0    = full_csum(32'h0A000001, 32'h0A00005A, 8'd64, 8'd6, 16'h1234, 16'd40);
         cs_exp = full_csum(32'h0A000001, 32'h0A00005A, 8'd63, 8'd6, 16'h1234, 16'd40);
-        run_case(mkphv(32'h0A00005A, 8'd64, cs0, 1'b0), r);
+        run_case(mkphv(32'h0A00005A, 8'd64, cs0, 1'b0, 1'b0), r);
         check(r[`DESC_EGRESS +: 8] === 8'd7 && out_l4_valid === 1'b1 && out_ip_dst === 32'h0A00005A && out_dport === 16'd443,
               "L1 longest-prefix /24 egress=7 and metadata out");
         check(r[`DESC_DMAC +: 48] === 48'h66778899AABB && r[`DESC_SMAC +: 48] === 48'h001122334455,
               "L1 MAC swap");
-        check(r[`DESC_TTL +: 8] === 8'd63 && r[`DESC_CSUM +: 16] === cs_exp && r[`DESC_DROP] === 1'b0,
+        check(r[`DESC_TTL +: 8] === 8'd63 && r[`DESC_CSUM +: 16] === cs_exp && r[`DESC_DROP] === 1'b0 && r[`DESC_VLAN] === 1'b0,
               "L1 TTL-1 and RFC1624 match full RFC791 recompute");
 
-        run_case(mkphv(32'hC0A80101, 8'd64, cs0, 1'b0), r);
+        run_case(mkphv(32'hC0A80101, 8'd64, cs0, 1'b0, 1'b0), r);
         check(r[`DESC_DROP] === 1'b1 && r[`DESC_EGRESS +: 8] === 8'd0, "L2 LPM miss drops");
 
-        run_case(mkphv(32'h0A00005A, 8'd64, cs0, 1'b1), r);
+        run_case(mkphv(32'h0A00005A, 8'd64, cs0, 1'b1, 1'b0), r);
         check(r[`DESC_DROP] === 1'b1 && r[`DESC_EGRESS +: 8] === 8'd0 && r[`DESC_SMAC +: 48] === 48'h66778899AABB,
               "L3 drop-lock preserves drop and MACs");
 
-        run_case(mkphv(32'h0A00005A, 8'd0, cs0, 1'b0), r);
+        run_case(mkphv(32'h0A00005A, 8'd0, cs0, 1'b0, 1'b0), r);
         check(r[`DESC_DROP] === 1'b1 && r[`DESC_TTL +: 8] === 8'd0, "L4 standalone TTL=0 guard prevents underflow");
 
-        run_case(mkphv(32'h0A00005A, 8'd64, 16'hFEFF, 1'b0), r);
+        run_case(mkphv(32'h0A00005A, 8'd64, 16'hFEFF, 1'b0, 1'b0), r);
         check(r[`DESC_CSUM +: 16] === rfc1624_ref(16'hFEFF, 16'h4006, 16'h3F06),
               "T8 csum=FEFF end-around carry");
-        run_case(mkphv(32'h0A00005A, 8'd64, 16'hFFFF, 1'b0), r);
+        run_case(mkphv(32'h0A00005A, 8'd64, 16'hFFFF, 1'b0, 1'b0), r);
         check(r[`DESC_CSUM +: 16] === rfc1624_ref(16'hFFFF, 16'h4006, 16'h3F06),
               "T8 csum=FFFF edge");
-        run_case(mkphv(32'h0A00005A, 8'd64, 16'h0000, 1'b0), r);
+        run_case(mkphv(32'h0A00005A, 8'd64, 16'h0000, 1'b0, 1'b0), r);
         check(r[`DESC_CSUM +: 16] === rfc1624_ref(16'h0000, 16'h4006, 16'h3F06),
               "T8 csum=0000 edge");
 
         lpm_write(32'h0A000000, 6'd24, 8'd7, 4'd1, 1'b0);
-        run_case(mkphv(32'h0A00005A, 8'd64, cs0, 1'b0), r);
+        run_case(mkphv(32'h0A00005A, 8'd64, cs0, 1'b0, 1'b0), r);
         check(r[`DESC_EGRESS +: 8] === 8'd9, "L5 deleting /24 falls back to /8");
+
+        run_case(mkphv(32'h0A00005A, 8'd64, cs0, 1'b0, 1'b1), r);
+        check(r[`DESC_VLAN] === 1'b1 && r[`DESC_EGRESS +: 8] === 8'd9 && r[`DESC_DROP] === 1'b0,
+              "L6 PHV_VLAN propagates to DESC_VLAN across 3-stage LPM");
 
         if (errors == 0)
             $display("tb_stage2_lpm_csum: ALL PASS");

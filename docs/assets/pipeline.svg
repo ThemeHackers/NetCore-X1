@@ -52,22 +52,22 @@
     <rect x="0" y="0" width="1200" height="456" fill="#0c0a09"/>
     <rect x="0" y="0" width="1200" height="456" fill="url(#pipeGrid)"/>
 
-    <text x="28" y="31" class="mono" font-size="11.4" font-weight="700" letter-spacing="1" fill="#e7e5e4">NETCORE-X1 · ZERO-COPY PIPELINE, DUAL rst_sync, ABORT &amp; CSR TELEMETRY</text>
-    <text x="1172" y="31" text-anchor="end" class="mono" font-size="10.2" fill="#a8a29e">12 RTL modules · T1 latency = 13 cycles · 96 sim checks</text>
+    <text x="28" y="31" class="mono" font-size="11.4" font-weight="700" letter-spacing="1" fill="#e7e5e4">NETCORE-X1 v3 · ZERO-COPY PIPELINE, 3-STG LPM, FWFT CDC &amp; 802.1Q</text>
+    <text x="1172" y="31" text-anchor="end" class="mono" font-size="10.2" fill="#a8a29e">12 RTL modules · T1 latency = 15 cycles · 105 sim checks</text>
     <line x1="24" y1="42" x2="1176" y2="42" stroke="#292524" stroke-width="1"/>
 
     <rect x="28" y="56" width="214" height="72" fill="#131920" stroke="#1e3a4c" stroke-width="1" stroke-dasharray="5 3"/>
-    <text x="38" y="71" class="mono" font-size="9.5" font-weight="600" letter-spacing="0.8" fill="#7dd3fc">DOMAIN: cfg_clk · rst_sync</text>
+    <text x="38" y="71" class="mono" font-size="9.5" font-weight="600" letter-spacing="0.8" fill="#7dd3fc">DOMAIN: cfg_clk · 151.22 MHz</text>
     <rect x="44" y="80" width="182" height="36" fill="#172029" stroke="#38bdf8" stroke-width="1.2"/>
     <text x="135" y="96" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#e0f2fe">Control Plane</text>
     <text x="135" y="109" text-anchor="middle" class="mono" font-size="9.5" fill="#7dd3fc">CMD_W = 126b · valid[123]</text>
 
     <rect x="262" y="56" width="910" height="346" fill="rgba(28,25,23,0.42)" stroke="#3a3532" stroke-width="1" stroke-dasharray="5 3"/>
-    <text x="276" y="71" class="mono" font-size="9.5" font-weight="600" letter-spacing="0.8" fill="#e7e5e4">DOMAIN: clk · rst_sync (2-FF) · 250 MHz FPGA target (ECP5-85F post-route 31.40 MHz)</text>
+    <text x="276" y="71" class="mono" font-size="9.5" font-weight="600" letter-spacing="0.8" fill="#e7e5e4">DOMAIN: clk · rst_sync (2-FF) · 250 MHz FPGA target (ECP5-85F post-route 30.23 MHz)</text>
 
     <rect x="284" y="80" width="222" height="36" fill="#172029" stroke="#38bdf8" stroke-width="1.2"/>
-    <text x="395" y="96" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#e0f2fe">cdc_async_fifo</text>
-    <text x="395" y="109" text-anchor="middle" class="mono" font-size="9.5" fill="#7dd3fc">16×126b · Gray-code · Z3 d=20</text>
+    <text x="395" y="96" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#e0f2fe">cdc_async_fifo (FWFT)</text>
+    <text x="395" y="109" text-anchor="middle" class="mono" font-size="9.1" fill="#7dd3fc">16×126b+1 · 32 DPR16X4 · Z3 d=20</text>
 
     <rect x="546" y="80" width="286" height="36" fill="#172029" stroke="#38bdf8" stroke-width="1.2"/>
     <text x="689" y="96" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#e0f2fe">Command Decoder (top)</text>
@@ -95,7 +95,7 @@
     <rect x="247" y="272" width="35" height="12" fill="#0c0a09"/>
     <text x="264" y="281" text-anchor="middle" class="mono" font-size="8.8" fill="#f0abfc">beat-0</text>
     <rect x="249" y="295" width="30" height="11" fill="#0c0a09"/>
-    <text x="264" y="303" text-anchor="middle" class="mono" font-size="8.4" fill="#e879f9">288b</text>
+    <text x="264" y="303" text-anchor="middle" class="mono" font-size="8.4" fill="#e879f9">320b</text>
 
     <line x1="814" y1="184" x2="848" y2="184" stroke="#34d399" stroke-width="2" class="wire-em" marker-end="url(#arrEm)"/>
     <path d="M982 184 H1041 V204" fill="none" stroke="#34d399" stroke-width="2" class="wire-em" marker-end="url(#arrEm)"/>
@@ -147,7 +147,7 @@
     <rect x="284" y="158" width="530" height="58" fill="#111d18" stroke="#34d399" stroke-width="1.5"/>
     <rect x="284" y="158" width="4" height="58" fill="#34d399"/>
     <text x="302" y="180" class="mono" font-size="12" font-weight="700" fill="#d1fae5">pkt_buffer_ctrl — Zero-Copy BRAM + Abort Drain</text>
-    <text x="302" y="198" class="mono" font-size="9.8" fill="#6ee7b7">64×512b (4 KB) · 16 slots · 15 DP16KD · commit_err/head_err · &gt;4 KB abort</text>
+    <text x="302" y="198" class="mono" font-size="9.5" fill="#6ee7b7">256×512b (16 KB, 9K jumbo) · 16 slots · 15 DP16KD · err/drain · &gt;16 KB abort</text>
 
     <rect x="850" y="162" width="132" height="44" fill="#1b151e" stroke="#a855f7" stroke-width="1.2"/>
     <text x="916" y="180" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#f3e8ff">All Beats 0..N</text>
@@ -156,8 +156,8 @@
     <rect x="284" y="250" width="102" height="80" fill="#1c1917" stroke="#d946ef" stroke-width="1.3"/>
     <rect x="284" y="250" width="102" height="4" fill="#d946ef"/>
     <text x="335" y="274" text-anchor="middle" class="mono" font-size="10.8" font-weight="700" fill="#fafaf9">Parser</text>
-    <text x="335" y="290" text-anchor="middle" class="mono" font-size="9.2" fill="#e879f9">O(1) tkeep</text>
-    <text x="335" y="305" text-anchor="middle" class="mono" font-size="8.6" fill="#a8a29e">popcount tree</text>
+    <text x="335" y="290" text-anchor="middle" class="mono" font-size="9.0" fill="#e879f9">802.1Q +4B</text>
+    <text x="335" y="305" text-anchor="middle" class="mono" font-size="8.4" fill="#a8a29e">QinQ safe drop</text>
     <text x="335" y="318" text-anchor="middle" class="mono" font-size="8.6" fill="#a8a29e">csum tree · IHL=5</text>
 
     <rect x="404" y="250" width="118" height="80" fill="#1c1917" stroke="#d946ef" stroke-width="1.3"/>
@@ -170,8 +170,8 @@
     <rect x="540" y="250" width="122" height="80" fill="#1c1917" stroke="#d946ef" stroke-width="1.3"/>
     <rect x="540" y="250" width="122" height="4" fill="#d946ef"/>
     <text x="601" y="273" text-anchor="middle" class="mono" font-size="10.8" font-weight="700" fill="#fafaf9">LPM + Stg2</text>
-    <text x="601" y="289" text-anchor="middle" class="mono" font-size="9.2" fill="#e879f9">4-stg bin tree</text>
-    <text x="601" y="304" text-anchor="middle" class="mono" font-size="8.6" fill="#a8a29e">0 ROM · 0 DSP</text>
+    <text x="601" y="289" text-anchor="middle" class="mono" font-size="8.9" fill="#e879f9">3-stg reg (lat=3)</text>
+    <text x="601" y="304" text-anchor="middle" class="mono" font-size="8.2" fill="#a8a29e">atomic snap · 0 DSP</text>
     <text x="601" y="317" text-anchor="middle" class="mono" font-size="8.6" fill="#a8a29e">TTL−1 · RFC1624</text>
 
     <rect x="680" y="250" width="134" height="80" fill="#1c1917" stroke="#d946ef" stroke-width="1.3"/>
@@ -183,13 +183,13 @@
 
     <rect x="832" y="256" width="110" height="68" fill="#1c1917" stroke="#a855f7" stroke-width="1.3"/>
     <text x="887" y="279" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#f3e8ff">Desc FIFO</text>
-    <text x="887" y="295" text-anchor="middle" class="mono" font-size="9.3" fill="#d8b4fe">16 × 135b</text>
+    <text x="887" y="295" text-anchor="middle" class="mono" font-size="9.3" fill="#d8b4fe">16 × 136b</text>
     <text x="887" y="311" text-anchor="middle" class="mono" font-size="8.6" fill="#a8a29e">no-overflow</text>
 
     <rect x="974" y="206" width="134" height="106" fill="#1c1917" stroke="#34d399" stroke-width="1.5"/>
     <rect x="974" y="206" width="134" height="4" fill="#34d399"/>
     <text x="1041" y="233" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#fafaf9">Deparser</text>
-    <text x="1041" y="249" text-anchor="middle" class="mono" font-size="9.4" fill="#6ee7b7">512b wire patch</text>
+    <text x="1041" y="249" text-anchor="middle" class="mono" font-size="9.4" fill="#6ee7b7">802.1Q +4B mux</text>
     <text x="1041" y="266" text-anchor="middle" class="mono" font-size="8.8" fill="#a8a29e">DMAC · SMAC</text>
     <text x="1041" y="280" text-anchor="middle" class="mono" font-size="8.8" fill="#a8a29e">TTL · IPv4 csum</text>
     <text x="1041" y="296" text-anchor="middle" class="mono" font-size="8.8" fill="#7dd3fc">abort_pulse / FREE</text>
@@ -203,10 +203,10 @@
     <text x="1148" y="266" text-anchor="middle" class="mono" font-size="8.8" font-weight="700" fill="#6ee7b7">OUT</text>
     <text x="1148" y="278" text-anchor="middle" class="mono" font-size="7.8" fill="#a8a29e">512b</text>
 
-    <text x="394" y="346" text-anchor="middle" class="mono" font-size="8.6" fill="#f0abfc">PHV 194b</text>
-    <text x="531" y="346" text-anchor="middle" class="mono" font-size="8.6" fill="#f0abfc">194b</text>
-    <text x="671" y="346" text-anchor="middle" class="mono" font-size="8.6" fill="#f0abfc">DESC 135b</text>
-    <text x="887" y="342" text-anchor="middle" class="mono" font-size="8.6" fill="#d8b4fe">135b</text>
+    <text x="394" y="346" text-anchor="middle" class="mono" font-size="8.6" fill="#f0abfc">PHV 195b</text>
+    <text x="531" y="346" text-anchor="middle" class="mono" font-size="8.6" fill="#f0abfc">195b</text>
+    <text x="671" y="346" text-anchor="middle" class="mono" font-size="8.6" fill="#f0abfc">DESC 136b</text>
+    <text x="887" y="342" text-anchor="middle" class="mono" font-size="8.6" fill="#d8b4fe">136b</text>
     <text x="1049" y="332" class="mono" font-size="8.3" fill="#fca5a5">drop/err</text>
 
     <rect x="284" y="363" width="396" height="20" fill="#181510" stroke="#78350f" stroke-width="0.9"/>
@@ -214,19 +214,19 @@
 
     <g transform="translate(28,418)">
       <rect x="0" y="3" width="14" height="6" rx="1" fill="#34d399"/>
-      <text x="20" y="10" class="mono" font-size="10.2" fill="#d6d3d1">Zero-copy beats 0..N (512b)</text>
+      <text x="20" y="10" class="mono" font-size="10.2" fill="#d6d3d1">Zero-copy 16 KB (512b)</text>
 
-      <circle cx="232" cy="6" r="4.2" fill="#e879f9"/>
-      <text x="244" y="10" class="mono" font-size="10.2" fill="#d6d3d1">PHV / DESC metadata (194b → 135b)</text>
+      <circle cx="204" cy="6" r="4.2" fill="#e879f9"/>
+      <text x="216" y="10" class="mono" font-size="10.0" fill="#d6d3d1">PHV / DESC (195b → 136b)</text>
 
-      <circle cx="508" cy="6" r="4.2" fill="#38bdf8"/>
-      <text x="520" y="10" class="mono" font-size="10.2" fill="#d6d3d1">CDC 126b + rst_sync</text>
+      <circle cx="412" cy="6" r="4.2" fill="#38bdf8"/>
+      <text x="424" y="10" class="mono" font-size="10.0" fill="#d6d3d1">FWFT DPRAM CDC + rst_sync</text>
 
-      <line x1="686" y1="6" x2="708" y2="6" stroke="#fbbf24" stroke-width="2" stroke-dasharray="4 3"/>
-      <text x="716" y="10" class="mono" font-size="10.2" fill="#d6d3d1">Backpressure / drain</text>
+      <line x1="636" y1="6" x2="658" y2="6" stroke="#fbbf24" stroke-width="2" stroke-dasharray="4 3"/>
+      <text x="666" y="10" class="mono" font-size="10.0" fill="#d6d3d1">Backpressure / drain</text>
 
-      <rect x="884" y="2" width="10" height="8" fill="#f87171"/>
-      <text x="900" y="10" class="mono" font-size="10.2" fill="#d6d3d1">Drop / tuser / &gt;4 KB abort</text>
+      <rect x="852" y="2" width="10" height="8" fill="#f87171"/>
+      <text x="868" y="10" class="mono" font-size="10.0" fill="#d6d3d1">Drop / tuser / &gt;16 KB abort</text>
     </g>
   </g>
   <rect x="0.5" y="0.5" width="1199" height="455" rx="10" fill="none" stroke="#2f2a27" stroke-width="1"/>

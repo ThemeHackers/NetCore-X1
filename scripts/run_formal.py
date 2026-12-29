@@ -6,7 +6,7 @@ import sys
 TARGETS = [
     ("formal_pkt_buffer", ["rtl/pkt_buffer_ctrl.v", "formal/formal_pkt_buffer.v"], 20),
     ("formal_stage1_acl", ["rtl/netcore_ma_stage1_acl.v", "formal/formal_stage1_acl.v"], 8),
-    ("formal_stage2_lpm", ["rtl/netcore_ma_stage2_lpm.v", "formal/formal_stage2_lpm.v"], 6),
+    ("formal_stage2_lpm", ["rtl/netcore_ma_stage2_lpm.v", "formal/formal_stage2_lpm.v"], 8),
     ("formal_cdc_fifo", ["rtl/cdc_async_fifo.v", "formal/formal_cdc_fifo.v"], 20),
     ("formal_rst_sync", ["rtl/rst_sync.v", "formal/formal_rst_sync.v"], 12),
 ]
