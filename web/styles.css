@@ -1000,6 +1000,9 @@ html.dark .search-trigger {
   .tabs-list {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+  .tabs-list.tabs-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 }
 
 .tab-btn {

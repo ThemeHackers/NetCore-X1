@@ -19,36 +19,39 @@ module crypto_policy_exact #(
 );
     localparam DEPTH = (1 << IDX_W);
 
-    reg [DEPTH*32-1:0] ip_flat;
-    reg [DEPTH*16-1:0] port_flat;
-    reg [DEPTH-1:0]    vld_mem;
+    reg [31:0]      ip_mem   [0:DEPTH-1];
+    reg [15:0]      port_mem [0:DEPTH-1];
+    reg [DEPTH-1:0] vld_mem;
 
-    integer ci;
-    reg     found_c;
-    always @* begin
-        found_c = 1'b0;
-        for (ci = 0; ci < DEPTH; ci = ci + 1) begin
-            if (vld_mem[ci] &&
-                (ip_flat[ci*32 +: 32] == lookup_ip) &&
-                (port_flat[ci*16 +: 16] == lookup_dport))
-                found_c = 1'b1;
+    wire [DEPTH-1:0] match_vec;
+    genvar gi;
+    generate
+        for (gi = 0; gi < DEPTH; gi = gi + 1) begin : gen_cry_entry
+            assign match_vec[gi] = vld_mem[gi] &&
+                                   (ip_mem[gi] == lookup_ip) &&
+                                   (port_mem[gi] == lookup_dport);
         end
-    end
+    endgenerate
 
+    wire found_c = |match_vec;
+
+    integer ri;
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            hit_o     <= 1'b0;
-            valid_o   <= 1'b0;
-            vld_mem   <= {DEPTH{1'b0}};
-            ip_flat   <= {(DEPTH*32){1'b0}};
-            port_flat <= {(DEPTH*16){1'b0}};
+            hit_o   <= 1'b0;
+            valid_o <= 1'b0;
+            vld_mem <= {DEPTH{1'b0}};
+            for (ri = 0; ri < DEPTH; ri = ri + 1) begin
+                ip_mem[ri]   <= 32'd0;
+                port_mem[ri] <= 16'd0;
+            end
         end else begin
             valid_o <= lookup_valid;
             hit_o   <= lookup_valid && lookup_l4_valid && found_c;
             if (cfg_we) begin
-                ip_flat[cfg_index*32 +: 32]   <= cfg_ip;
-                port_flat[cfg_index*16 +: 16] <= cfg_dport;
-                vld_mem[cfg_index]            <= cfg_valid_i;
+                ip_mem[cfg_index]   <= cfg_ip;
+                port_mem[cfg_index] <= cfg_dport;
+                vld_mem[cfg_index]  <= cfg_valid_i;
             end
         end
     end

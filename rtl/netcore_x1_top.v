@@ -13,18 +13,38 @@ module netcore_x1_top (
     input  wire [511:0]           s_tdata,
     input  wire [63:0]            s_tkeep,
     input  wire                   s_tlast,
+    input  wire                   s_tuser,
     output wire                   m_tvalid,
     input  wire                   m_tready,
     output wire [511:0]           m_tdata,
     output wire [63:0]            m_tkeep,
     output wire                   m_tlast,
+    input  wire [2:0]             csr_addr,
+    input  wire                   csr_clr,
+    output wire [31:0]            csr_rdata,
     output wire                   dbg_drop_pulse,
+    output wire                   dbg_abort_pulse,
     output wire                   dbg_done_pulse,
     output wire [1:0]             dbg_offload,
     output wire [7:0]             dbg_egress,
     output wire                   dbg_active_shadow,
     output wire [`TCAM_IDX_W-1:0] dbg_tcam_idx
 );
+    wire core_rst_sync_n;
+    wire cfg_rst_sync_n;
+
+    rst_sync #(.STAGES(2)) u_rst_core (
+        .clk(clk),
+        .rst_n_in(rst_n),
+        .rst_n_out(core_rst_sync_n)
+    );
+
+    rst_sync #(.STAGES(2)) u_rst_cfg (
+        .clk(cfg_clk),
+        .rst_n_in(cfg_rst_n),
+        .rst_n_out(cfg_rst_sync_n)
+    );
+
     wire [`CMD_W-1:0] fifo_rd_data;
     wire              fifo_rd_empty;
     reg               cmd_pending;
@@ -36,19 +56,19 @@ module netcore_x1_top (
         .ADDR_W(4)
     ) u_cdc (
         .wr_clk(cfg_clk),
-        .wr_rst_n(cfg_rst_n),
+        .wr_rst_n(cfg_rst_sync_n),
         .wr_en(cdc_wr_en),
         .wr_data(cdc_wr_data),
         .wr_full(cdc_wr_full),
         .rd_clk(clk),
-        .rd_rst_n(rst_n),
+        .rd_rst_n(core_rst_sync_n),
         .rd_en(fifo_rd_en),
         .rd_data(fifo_rd_data),
         .rd_empty(fifo_rd_empty)
     );
 
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
+    always @(posedge clk or negedge core_rst_sync_n) begin
+        if (!core_rst_sync_n) begin
             cmd_pending <= 1'b0;
             cmd_reg     <= {`CMD_W{1'b0}};
         end else if (fifo_rd_en) begin
@@ -84,12 +104,13 @@ module netcore_x1_top (
 
     netcore_x1_core u_core (
         .clk(clk),
-        .rst_n(rst_n),
+        .rst_n(core_rst_sync_n),
         .s_tvalid(s_tvalid),
         .s_tready(s_tready),
         .s_tdata(s_tdata),
         .s_tkeep(s_tkeep),
         .s_tlast(s_tlast),
+        .s_tuser(s_tuser),
         .m_tvalid(m_tvalid),
         .m_tready(m_tready),
         .m_tdata(m_tdata),
@@ -116,7 +137,13 @@ module netcore_x1_top (
         .cfg_crypto_dport(d_dport),
         .cfg_crypto_index(d_cryidx),
         .cfg_crypto_valid(cmd_valid),
+        .cfg_cmd_pulse(cmd_pending),
+        .cdc_rd_empty_i(fifo_rd_empty),
+        .csr_addr(csr_addr),
+        .csr_clr(csr_clr),
+        .csr_rdata(csr_rdata),
         .dbg_drop_pulse(dbg_drop_pulse),
+        .dbg_abort_pulse(dbg_abort_pulse),
         .dbg_done_pulse(dbg_done_pulse),
         .dbg_offload(dbg_offload),
         .dbg_egress(dbg_egress),

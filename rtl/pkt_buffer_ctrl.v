@@ -13,6 +13,7 @@ module pkt_buffer_ctrl #(
     input  wire [511:0]         wr_data,
     output wire                 beat_full,
     input  wire                 commit_en,
+    input  wire                 commit_err,
     input  wire [PTR_W-1:0]     commit_ptr,
     input  wire [BEAT_ADDR_W:0] commit_beats,
     input  wire [6:0]           commit_lastkeep,
@@ -21,6 +22,7 @@ module pkt_buffer_ctrl #(
     output wire [6:0]           head_lastkeep,
     output wire                 head_valid,
     output wire                 head_committed,
+    output wire                 head_err,
     input  wire                 pop_beat_en,
     output wire [511:0]         rd_data,
     output wire                 rd_valid,
@@ -32,14 +34,6 @@ module pkt_buffer_ctrl #(
     localparam [LEN_W-1:0] BEAT_DEPTH_C = {{BEAT_ADDR_W{1'b0}}, 1'b1} << BEAT_ADDR_W;
     localparam [PTR_W:0]   PKT_SLOTS_C  = {{PTR_W{1'b0}}, 1'b1} << PTR_W;
 
-    wire [PKT_SLOTS*PTR_W-1:0] init_free_stack;
-    genvar gi;
-    generate
-        for (gi = 0; gi < PKT_SLOTS; gi = gi + 1) begin : gen_init_free
-            assign init_free_stack[gi*PTR_W +: PTR_W] = gi[PTR_W-1:0];
-        end
-    endgenerate
-
     reg [511:0]                beat_mem        [0:BEAT_DEPTH-1];
     reg [511:0]                rd_data_q;
     reg                        rd_prefetched;
@@ -50,8 +44,9 @@ module pkt_buffer_ctrl #(
     reg [LEN_W-1:0]            len_beats_mem   [0:PKT_SLOTS-1];
     reg [6:0]                  len_keep_mem    [0:PKT_SLOTS-1];
     reg [PKT_SLOTS-1:0]        slot_committed;
+    reg [PKT_SLOTS-1:0]        slot_err;
 
-    reg [PKT_SLOTS*PTR_W-1:0]  free_stack_flat;
+    reg [PTR_W-1:0]            free_stack      [0:PKT_SLOTS-1];
     reg [PTR_W-1:0]            order_q         [0:PKT_SLOTS-1];
     reg [PTR_W:0]              free_cnt;
     reg [PTR_W-1:0]            ord_head;
@@ -59,7 +54,7 @@ module pkt_buffer_ctrl #(
     reg [PTR_W:0]              ord_cnt;
 
     wire [PTR_W-1:0]       alloc_slot_idx = free_cnt[PTR_W-1:0] - {{(PTR_W-1){1'b0}}, 1'b1};
-    wire [PTR_W-1:0]       free_top_ptr   = free_stack_flat[alloc_slot_idx*PTR_W +: PTR_W];
+    wire [PTR_W-1:0]       free_top_ptr   = free_stack[alloc_slot_idx];
     wire [PTR_W-1:0]       ord_head_slot  = order_q[ord_head];
     wire                   do_wr          = wr_en && !beat_full;
     wire                   do_pop         = pop_beat_en && rd_valid;
@@ -77,6 +72,7 @@ module pkt_buffer_ctrl #(
     assign head_ptr       = ord_head_slot;
     assign head_valid     = (ord_cnt != {(PTR_W+1){1'b0}});
     assign head_committed = slot_committed[ord_head_slot];
+    assign head_err       = slot_err[ord_head_slot];
     assign head_beats     = len_beats_mem[ord_head_slot];
     assign head_lastkeep  = len_keep_mem[ord_head_slot];
 
@@ -86,18 +82,21 @@ module pkt_buffer_ctrl #(
         rd_data_q <= beat_mem[rd_addr_next];
     end
 
+    integer ri;
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            wr_ptr          <= {BEAT_ADDR_W{1'b0}};
-            rd_ptr          <= {BEAT_ADDR_W{1'b0}};
-            beat_cnt_used   <= {LEN_W{1'b0}};
-            rd_prefetched   <= 1'b0;
-            free_cnt        <= PKT_SLOTS_C;
-            free_stack_flat <= init_free_stack;
-            slot_committed  <= {PKT_SLOTS{1'b0}};
-            ord_head        <= {PTR_W{1'b0}};
-            ord_tail        <= {PTR_W{1'b0}};
-            ord_cnt         <= {(PTR_W+1){1'b0}};
+            wr_ptr        <= {BEAT_ADDR_W{1'b0}};
+            rd_ptr        <= {BEAT_ADDR_W{1'b0}};
+            beat_cnt_used <= {LEN_W{1'b0}};
+            rd_prefetched <= 1'b0;
+            free_cnt      <= PKT_SLOTS_C;
+            for (ri = 0; ri < PKT_SLOTS; ri = ri + 1)
+                free_stack[ri] <= ri[PTR_W-1:0];
+            slot_committed <= {PKT_SLOTS{1'b0}};
+            slot_err       <= {PKT_SLOTS{1'b0}};
+            ord_head       <= {PTR_W{1'b0}};
+            ord_tail       <= {PTR_W{1'b0}};
+            ord_cnt        <= {(PTR_W+1){1'b0}};
         end else begin
             if (do_wr)
                 wr_ptr <= wr_ptr + {{(BEAT_ADDR_W-1){1'b0}}, 1'b1};
@@ -121,6 +120,7 @@ module pkt_buffer_ctrl #(
                 len_beats_mem[commit_ptr]  <= commit_beats;
                 len_keep_mem[commit_ptr]   <= commit_lastkeep;
                 slot_committed[commit_ptr] <= 1'b1;
+                slot_err[commit_ptr]       <= commit_err;
             end
 
             if (do_alloc) begin
@@ -129,11 +129,12 @@ module pkt_buffer_ctrl #(
             end
             if (do_free) begin
                 if (do_alloc)
-                    free_stack_flat[alloc_slot_idx*PTR_W +: PTR_W] <= ord_head_slot;
+                    free_stack[alloc_slot_idx] <= ord_head_slot;
                 else
-                    free_stack_flat[free_cnt[PTR_W-1:0]*PTR_W +: PTR_W] <= ord_head_slot;
+                    free_stack[free_cnt[PTR_W-1:0]] <= ord_head_slot;
                 ord_head                      <= ord_head + {{(PTR_W-1){1'b0}}, 1'b1};
                 slot_committed[ord_head_slot] <= 1'b0;
+                slot_err[ord_head_slot]       <= 1'b0;
             end
             case ({do_alloc, do_free})
                 2'b10: begin
@@ -168,6 +169,7 @@ module pkt_buffer_ctrl #(
             assert(beat_full == (beat_cnt_used == BEAT_DEPTH_C));
             assert(!rd_valid || (beat_cnt_used != {LEN_W{1'b0}}));
             assert(head_valid == (ord_cnt != {(PTR_W+1){1'b0}}));
+            assert((slot_err & ~slot_committed) == {PKT_SLOTS{1'b0}});
         end
     end
 `endif

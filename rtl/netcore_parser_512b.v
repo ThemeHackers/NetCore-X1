@@ -12,25 +12,33 @@ module netcore_parser_512b (
     output reg                   phv_valid,
     output reg  [`PHV_W-1:0]     phv
 );
-    integer k;
-    reg [6:0] keep_cnt;
-    reg       seen_zero;
-    reg       tkeep_contig;
+    wire [62:0] tkeep_01     = (~s_tkeep[63:1]) & s_tkeep[62:0];
+    wire        tkeep_contig = (tkeep_01 == 63'd0);
 
-    always @* begin
-        keep_cnt     = 7'd0;
-        seen_zero    = 1'b0;
-        tkeep_contig = 1'b1;
-        for (k = 0; k < 64; k = k + 1) begin
-            if (s_tkeep[63-k]) begin
-                keep_cnt = keep_cnt + 7'd1;
-                if (seen_zero)
-                    tkeep_contig = 1'b0;
-            end else begin
-                seen_zero = 1'b1;
-            end
+    wire [63:0] pc1;
+    wire [47:0] pc2;
+    wire [31:0] pc3;
+    wire [19:0] pc4;
+    wire [11:0] pc5;
+    genvar gp;
+    generate
+        for (gp = 0; gp < 32; gp = gp + 1) begin : gen_pc1
+            assign pc1[gp*2 +: 2] = {1'b0, s_tkeep[gp*2]} + {1'b0, s_tkeep[gp*2+1]};
         end
-    end
+        for (gp = 0; gp < 16; gp = gp + 1) begin : gen_pc2
+            assign pc2[gp*3 +: 3] = {1'b0, pc1[(gp*2)*2 +: 2]} + {1'b0, pc1[(gp*2+1)*2 +: 2]};
+        end
+        for (gp = 0; gp < 8; gp = gp + 1) begin : gen_pc3
+            assign pc3[gp*4 +: 4] = {1'b0, pc2[(gp*2)*3 +: 3]} + {1'b0, pc2[(gp*2+1)*3 +: 3]};
+        end
+        for (gp = 0; gp < 4; gp = gp + 1) begin : gen_pc4
+            assign pc4[gp*5 +: 5] = {1'b0, pc3[(gp*2)*4 +: 4]} + {1'b0, pc3[(gp*2+1)*4 +: 4]};
+        end
+        for (gp = 0; gp < 2; gp = gp + 1) begin : gen_pc5
+            assign pc5[gp*6 +: 6] = {1'b0, pc4[(gp*2)*5 +: 5]} + {1'b0, pc4[(gp*2+1)*5 +: 5]};
+        end
+    endgenerate
+    wire [6:0] keep_cnt = {1'b0, pc5[5:0]} + {1'b0, pc5[11:6]};
 
     wire [47:0] dmac_c      = s_hdr_data[287 -: 48];
     wire [47:0] smac_c      = s_hdr_data[239 -: 48];
@@ -44,16 +52,15 @@ module netcore_parser_512b (
     wire [31:0] ipdst_c     = s_hdr_data[47 -: 32];
     wire [15:0] dport_c     = s_hdr_data[15 -: 16];
 
-    wire [19:0] ip_sum20 = {4'd0, s_hdr_data[175 -: 16]} +
-                           {4'd0, s_hdr_data[159 -: 16]} +
-                           {4'd0, s_hdr_data[143 -: 16]} +
-                           {4'd0, s_hdr_data[127 -: 16]} +
-                           {4'd0, s_hdr_data[111 -: 16]} +
-                           {4'd0, s_hdr_data[95 -: 16]}  +
-                           {4'd0, s_hdr_data[79 -: 16]}  +
-                           {4'd0, s_hdr_data[63 -: 16]}  +
-                           {4'd0, s_hdr_data[47 -: 16]}  +
-                           {4'd0, s_hdr_data[31 -: 16]};
+    wire [16:0] ip_s01   = {1'b0, s_hdr_data[175 -: 16]} + {1'b0, s_hdr_data[159 -: 16]};
+    wire [16:0] ip_s23   = {1'b0, s_hdr_data[143 -: 16]} + {1'b0, s_hdr_data[127 -: 16]};
+    wire [16:0] ip_s45   = {1'b0, s_hdr_data[111 -: 16]} + {1'b0, s_hdr_data[95 -: 16]};
+    wire [16:0] ip_s67   = {1'b0, s_hdr_data[79 -: 16]}  + {1'b0, s_hdr_data[63 -: 16]};
+    wire [16:0] ip_s89   = {1'b0, s_hdr_data[47 -: 16]}  + {1'b0, s_hdr_data[31 -: 16]};
+    wire [17:0] ip_s03   = {1'b0, ip_s01} + {1'b0, ip_s23};
+    wire [17:0] ip_s47   = {1'b0, ip_s45} + {1'b0, ip_s67};
+    wire [18:0] ip_s07   = {1'b0, ip_s03} + {1'b0, ip_s47};
+    wire [19:0] ip_sum20 = {1'b0, ip_s07} + {3'd0, ip_s89};
     wire [16:0] ip_fold1 = {1'b0, ip_sum20[15:0]} + {13'd0, ip_sum20[19:16]};
     wire [15:0] ip_fold2 = ip_fold1[15:0] + {15'd0, ip_fold1[16]};
     wire        ip_csum_ok_c = (ip_fold2 == 16'hFFFF);

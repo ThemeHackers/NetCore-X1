@@ -10,6 +10,7 @@ module tb_netcore_x1_top;
 
     reg                 s_valid = 0;
     reg                 s_last = 0;
+    reg                 s_user = 0;
     reg [511:0]         s_data = 0;
     reg [63:0]          s_keep = 0;
     wire                s_ready;
@@ -22,7 +23,11 @@ module tb_netcore_x1_top;
     reg                 cdc_wr_en = 0;
     reg [`CMD_W-1:0]    cdc_wr_data = 0;
     wire                cdc_wr_full;
+    reg  [2:0]          csr_addr = 0;
+    reg                 csr_clr = 0;
+    wire [31:0]         csr_rdata;
     wire                dbg_drop;
+    wire                dbg_abort;
     wire                dbg_done;
     wire [1:0]          dbg_off;
     wire [7:0]          dbg_egr;
@@ -42,12 +47,17 @@ module tb_netcore_x1_top;
         .s_tdata(s_data),
         .s_tkeep(s_keep),
         .s_tlast(s_last),
+        .s_tuser(s_user),
         .m_tvalid(m_valid),
         .m_tready(m_ready),
         .m_tdata(m_data),
         .m_tkeep(m_keep),
         .m_tlast(m_last),
+        .csr_addr(csr_addr),
+        .csr_clr(csr_clr),
+        .csr_rdata(csr_rdata),
         .dbg_drop_pulse(dbg_drop),
+        .dbg_abort_pulse(dbg_abort),
         .dbg_done_pulse(dbg_done),
         .dbg_offload(dbg_off),
         .dbg_egress(dbg_egr),
@@ -56,11 +66,13 @@ module tb_netcore_x1_top;
     );
 
     integer errors = 0;
-    reg [511:0] cap [0:127];
-    reg [63:0]  cap_keep [0:127];
-    reg         cap_last [0:127];
+    reg [511:0] cap [0:255];
+    reg [63:0]  cap_keep [0:255];
+    reg         cap_last [0:255];
     integer n_cap = 0;
     integer drop_cnt = 0;
+    integer abort_cnt = 0;
+    integer tx_pkt_cnt = 0;
     integer cyc = 0;
     integer in_cyc = -1;
     integer lat_obs = -1;
@@ -72,15 +84,19 @@ module tb_netcore_x1_top;
         if (dut.u_core.tcam_valid && dut.u_core.tcam_hit)
             last_tcam_idx = dbg_tcam_idx;
         if (m_valid && m_ready) begin
-            cap[n_cap & 127]      = m_data;
-            cap_keep[n_cap & 127] = m_keep;
-            cap_last[n_cap & 127] = m_last;
+            cap[n_cap & 255]      = m_data;
+            cap_keep[n_cap & 255] = m_keep;
+            cap_last[n_cap & 255] = m_last;
             n_cap                 = n_cap + 1;
             if (in_cyc >= 0 && lat_obs < 0)
                 lat_obs = cyc - in_cyc;
         end
         if (dbg_drop)
             drop_cnt = drop_cnt + 1;
+        if (dbg_abort)
+            abort_cnt = abort_cnt + 1;
+        if (dbg_done && !dbg_drop)
+            tx_pkt_cnt = tx_pkt_cnt + 1;
     end
 
     task check;
@@ -157,10 +173,11 @@ module tb_netcore_x1_top;
         end
     endtask
 
-    task send_beat;
+    task send_beat_u;
         input [511:0] data_i;
         input [63:0]  keep_i;
         input         last_i;
+        input         user_i;
         input         mark_lat;
         begin
             @(negedge clk);
@@ -169,6 +186,7 @@ module tb_netcore_x1_top;
             s_keep  = keep_i;
             s_valid = 1'b1;
             s_last  = last_i;
+            s_user  = user_i;
             if (mark_lat) begin
                 in_cyc  = cyc;
                 lat_obs = -1;
@@ -177,6 +195,28 @@ module tb_netcore_x1_top;
             @(negedge clk);
             s_valid = 1'b0;
             s_last  = 1'b0;
+            s_user  = 1'b0;
+        end
+    endtask
+
+    task send_beat;
+        input [511:0] data_i;
+        input [63:0]  keep_i;
+        input         last_i;
+        input         mark_lat;
+        begin
+            send_beat_u(data_i, keep_i, last_i, 1'b0, mark_lat);
+        end
+    endtask
+
+    task read_csr;
+        input  [2:0]  addr;
+        output [31:0] val;
+        begin
+            @(negedge clk);
+            csr_addr = addr;
+            #1;
+            val = csr_rdata;
         end
     endtask
 
@@ -198,6 +238,8 @@ module tb_netcore_x1_top;
         end
     endtask
 
+    integer cdc_sent_cnt = 0;
+
     task cdc_cmd;
         input [`CMD_W-1:0] v;
         begin
@@ -208,6 +250,7 @@ module tb_netcore_x1_top;
             @(posedge cfg_clk);
             @(negedge cfg_clk);
             cdc_wr_en   = 1'b0;
+            cdc_sent_cnt = cdc_sent_cnt + 1;
         end
     endtask
 
@@ -292,6 +335,7 @@ module tb_netcore_x1_top;
 
     integer base_c;
     integer base_d;
+    integer base_a;
     integer bi;
     integer byte_i;
     integer mtu_ok;
@@ -299,11 +343,20 @@ module tb_netcore_x1_top;
     reg [511:0] b_tmp;
     reg [63:0]  k_tmp;
     integer expected_tcam_idx;
+    reg [31:0] csr_v0;
+    reg [31:0] csr_v1;
+    reg [31:0] csr_v2;
+    reg [31:0] csr_v3;
+    reg [31:0] csr_v4;
+    reg [31:0] csr_v5;
+    reg [31:0] csr_v6;
+    reg [31:0] csr_v7;
 
     initial begin
-        repeat (4) @(posedge clk);
+        repeat (4) @(posedge cfg_clk);
         rst_n     = 1'b1;
         cfg_rst_n = 1'b1;
+        repeat (4) @(posedge cfg_clk);
         repeat (4) @(posedge clk);
 
         cfg_tcam(1'b0, 2'd0, 4'd0, 32'h0A000001, 16'd80,   8'd6, 1'b1, `OP_OFFLOAD, 2'b10);
@@ -320,10 +373,10 @@ module tb_netcore_x1_top;
         wait_cap(base_c + 1);
         $display("T1 latency(cycles)=%0d offload=%b egress=%0d", lat_obs, dbg_off, dbg_egr);
         exp_cs = ip_csum_f(32'h0A000001, 32'h0A000005, 8'd63, 8'd6, 16'h1234, 16'd40, 16'h4000);
-        check(n_cap == base_c + 1 && cap_last[base_c & 127] === 1'b1, "T1 output beat + tlast");
-        check(cap[base_c & 127][511 -: 48] === 48'h66778899AABB && cap[base_c & 127][463 -: 48] === 48'h001122334455,
+        check(n_cap == base_c + 1 && cap_last[base_c & 255] === 1'b1, "T1 output beat + tlast");
+        check(cap[base_c & 255][511 -: 48] === 48'h66778899AABB && cap[base_c & 255][463 -: 48] === 48'h001122334455,
               "T1 zero-copy MAC swap on beat0");
-        check(cap[base_c & 127][335 -: 8] === 8'd63 && cap[base_c & 127][319 -: 16] === exp_cs,
+        check(cap[base_c & 255][335 -: 8] === 8'd63 && cap[base_c & 255][319 -: 16] === exp_cs,
               "T1 TTL-1 and RFC1624 match full recompute");
         check(dbg_off === 2'b00 && dbg_egr === 8'd7, "T1 fast L3 flags=00 egress=7");
 
@@ -413,7 +466,7 @@ module tb_netcore_x1_top;
         s_valid = 1'b0;
         s_last  = 1'b0;
         wait_cap(base_c + 2);
-        check(n_cap == base_c + 2 && cap[(base_c+1) & 127][271 -: 32] === 32'h0A000006 && cap[(base_c+1) & 127][335 -: 8] === 8'd63,
+        check(n_cap == base_c + 2 && cap[(base_c+1) & 255][271 -: 32] === 32'h0A000006 && cap[(base_c+1) & 255][335 -: 8] === 8'd63,
               "T6/T7 B2B UDP->ICMP forwarded cleanly");
 
         base_c = n_cap;
@@ -434,14 +487,14 @@ module tb_netcore_x1_top;
         mtu_ok = (n_cap == base_c + 24);
         if (mtu_ok) begin
             for (bi = 0; bi < 24; bi = bi + 1) begin
-                if (cap_last[(base_c + bi) & 127] !== (bi == 23))
+                if (cap_last[(base_c + bi) & 255] !== (bi == 23))
                     mtu_ok = 0;
                 if (bi >= 1) begin
-                    if (cap[(base_c + bi) & 127][511 -: 8] !== bi[7:0])
+                    if (cap[(base_c + bi) & 255][511 -: 8] !== bi[7:0])
                         mtu_ok = 0;
                 end
             end
-            if (cap_keep[(base_c + 23) & 127] !== {{42{1'b1}}, {22{1'b0}}})
+            if (cap_keep[(base_c + 23) & 255] !== {{42{1'b1}}, {22{1'b0}}})
                 mtu_ok = 0;
         end
         check(mtu_ok, "MTU 1514B 24-beat store-and-forward preserves payload and tkeep");
@@ -460,7 +513,7 @@ module tb_netcore_x1_top;
         @(negedge clk);
         m_ready = 1'b1;
         wait_cap(base_c + 2);
-        check(n_cap == base_c + 2 && cap[base_c & 127][223 -: 16] === 16'd1001 && cap[(base_c+1) & 127][223 -: 16] === 16'd1002,
+        check(n_cap == base_c + 2 && cap[base_c & 255][223 -: 16] === 16'd1001 && cap[(base_c+1) & 255][223 -: 16] === 16'd1002,
               "BP2 stalled packets drain in order when m_tready=1");
 
         cfg_crypto(32'h0A000001, 16'd443, 4'd0, 1'b0);
@@ -579,7 +632,7 @@ module tb_netcore_x1_top;
             drain_ok = (n_cap == base_s + 18) && (drop_cnt == base_sd);
             if (drain_ok) begin
                 for (si = 0; si < 18; si = si + 1) begin
-                    if (cap[(base_s + si) & 127][223 -: 16] !== (16'd2000 + si[15:0]))
+                    if (cap[(base_s + si) & 255][223 -: 16] !== (16'd2000 + si[15:0]))
                         drain_ok = 0;
                 end
             end
@@ -639,8 +692,113 @@ module tb_netcore_x1_top;
             check(b_ok == 1, "SAT4 all 3x1514B packets (72 beats) drain intact");
         end
 
-        check(n_cap == 130 && drop_cnt == 5, "SUMMARY exact total beats=130 drops=5");
-        $display("SUMMARY beats=%0d drops=%0d", n_cap, drop_cnt);
+        base_c = n_cap;
+        base_d = drop_cnt;
+        base_a = abort_cnt;
+        build_frame(48'h001122334455, 48'h66778899AABB, `ETHERTYPE_IPV4, 16'd40, 16'h4000,
+                    32'h0A000001, 32'h0A000005, 8'd64, `PROTO_TCP, 16'd1111, 16'd1234, 54);
+        send_beat_u(fr, fr_keep, 1'b1, 1'b1, 1'b0);
+        wait_drop(base_d + 1);
+        repeat (10) @(posedge clk);
+        check(drop_cnt == base_d + 1 && abort_cnt == base_a + 1 && n_cap == base_c,
+              "TUSER1 single-beat MAC s_tuser error aborted cleanly");
+
+        base_c = n_cap;
+        base_d = drop_cnt;
+        base_a = abort_cnt;
+        build_frame(48'h001122334455, 48'h66778899AABB, `ETHERTYPE_IPV4, 16'd240, 16'h4000,
+                    32'h0A000001, 32'h0A000005, 8'd64, `PROTO_TCP, 16'd1111, 16'd1234, 64);
+        send_beat_u(fr, {64{1'b1}}, 1'b0, 1'b0, 1'b0);
+        send_beat_u(512'hAAAA, {64{1'b1}}, 1'b0, 1'b0, 1'b0);
+        send_beat_u(512'hBBBB, {64{1'b1}}, 1'b0, 1'b1, 1'b0);
+        send_beat_u(512'hCCCC, {{62{1'b1}}, {2{1'b0}}}, 1'b1, 1'b0, 1'b0);
+        wait_drop(base_d + 1);
+        build_frame(48'h001122334455, 48'h66778899AABB, `ETHERTYPE_IPV4, 16'd40, 16'h4000,
+                    32'h0A000001, 32'h0A000005, 8'd64, `PROTO_TCP, 16'd1111, 16'd4001, 54);
+        send_beat(fr, fr_keep, 1'b1, 1'b0);
+        wait_cap(base_c + 1);
+        check(drop_cnt == base_d + 1 && abort_cnt == base_a + 1 &&
+              n_cap == base_c + 1 && cap[base_c & 255][223 -: 16] === 16'd4001,
+              "TUSER2 multi-beat late s_tuser drops cleanly and recovers");
+
+        base_c = n_cap;
+        base_d = drop_cnt;
+        base_a = abort_cnt;
+        build_frame(48'h001122334455, 48'h66778899AABB, `ETHERTYPE_IPV4, 16'd4466, 16'h4000,
+                    32'h0A000001, 32'h0A000005, 8'd64, `PROTO_TCP, 16'd1111, 16'd9000, 64);
+        send_beat(fr, {64{1'b1}}, 1'b0, 1'b0);
+        for (bi = 1; bi < 70; bi = bi + 1) begin
+            b_tmp = {64{bi[7:0]}};
+            send_beat(b_tmp, {64{1'b1}}, (bi == 69), 1'b0);
+        end
+        wait_drop(base_d + 1);
+        repeat (10) @(posedge clk);
+        check(drop_cnt == base_d + 1 && abort_cnt == base_a + 1 && n_cap == base_c,
+              "JUMBO1 oversize 70-beat 4480B frame aborts with zero deadlock");
+
+        base_c = n_cap;
+        build_frame(48'h001122334455, 48'h66778899AABB, `ETHERTYPE_IPV4, 16'd4082, 16'h4000,
+                    32'h0A000001, 32'h0A000005, 8'd64, `PROTO_TCP, 16'd1111, 16'd4002, 64);
+        send_beat(fr, {64{1'b1}}, 1'b0, 1'b0);
+        for (bi = 1; bi < 64; bi = bi + 1) begin
+            b_tmp = 512'd0;
+            for (byte_i = 0; byte_i < 64; byte_i = byte_i + 1)
+                b_tmp[511-8*byte_i -: 8] = (bi[7:0] ^ byte_i[7:0]);
+            send_beat(b_tmp, {64{1'b1}}, (bi == 63), 1'b0);
+        end
+        wait_cap(base_c + 64);
+        mtu_ok = (n_cap == base_c + 64) && (cap[base_c & 255][223 -: 16] === 16'd4002);
+        if (mtu_ok) begin
+            for (bi = 0; bi < 64; bi = bi + 1) begin
+                if (cap_last[(base_c + bi) & 255] !== (bi == 63))
+                    mtu_ok = 0;
+                if (cap_keep[(base_c + bi) & 255] !== {64{1'b1}})
+                    mtu_ok = 0;
+                if (bi > 0) begin
+                    b_tmp = 512'd0;
+                    for (byte_i = 0; byte_i < 64; byte_i = byte_i + 1)
+                        b_tmp[511-8*byte_i -: 8] = (bi[7:0] ^ byte_i[7:0]);
+                    if (cap[(base_c + bi) & 255] !== b_tmp)
+                        mtu_ok = 0;
+                end
+            end
+        end
+        check(mtu_ok == 1, "JUMBO2 exact 64-beat 4096B boundary forwards intact after abort");
+
+        repeat (10) @(posedge clk);
+        read_csr(`CSR_RX_PKTS,    csr_v0);
+        read_csr(`CSR_TX_PKTS,    csr_v1);
+        read_csr(`CSR_DROP_PKTS,  csr_v2);
+        read_csr(`CSR_ABORT_PKTS, csr_v3);
+        read_csr(`CSR_BP_CYCLES,  csr_v4);
+        read_csr(`CSR_TCAM_HITS,  csr_v5);
+        read_csr(`CSR_CDC_CMDS,   csr_v6);
+        read_csr(`CSR_STATUS,     csr_v7);
+        check(csr_v0 == (tx_pkt_cnt + drop_cnt) && csr_v1 == tx_pkt_cnt &&
+              csr_v2 == drop_cnt && csr_v3 == abort_cnt,
+              "CSR1 RX/TX/DROP/ABORT counters match packet totals");
+        check(csr_v4 > 0 && csr_v5 > 0 && csr_v6 == cdc_sent_cnt,
+              "CSR2 BP_CYCLES, TCAM_HITS, and CDC_CMDS counters track events");
+        check(csr_v7[11] === 1'b0 && csr_v7[8:4] === 5'd0 &&
+              csr_v7[3] === 1'b1 && csr_v7[2] === 1'b1 &&
+              csr_v7[1] === 1'b0 && csr_v7[0] === 1'b0,
+              "CSR3 STATUS register reflects clean idle core and active shadow1");
+
+        @(negedge clk);
+        csr_clr = 1'b1;
+        @(posedge clk);
+        @(negedge clk);
+        csr_clr = 1'b0;
+        read_csr(`CSR_RX_PKTS,    csr_v0);
+        read_csr(`CSR_DROP_PKTS,  csr_v2);
+        read_csr(`CSR_ABORT_PKTS, csr_v3);
+        read_csr(`CSR_CDC_CMDS,   csr_v6);
+        check(csr_v0 == 0 && csr_v2 == 0 && csr_v3 == 0 && csr_v6 == 0,
+              "CSR4 synchronous csr_clr zeros all telemetry counters");
+
+        check(n_cap == 195 && drop_cnt == 8 && abort_cnt == 3,
+              "SUMMARY exact total beats=195 drops=8 aborts=3");
+        $display("SUMMARY beats=%0d drops=%0d aborts=%0d tx_pkts=%0d", n_cap, drop_cnt, abort_cnt, tx_pkt_cnt);
         if (errors == 0)
             $display("tb_netcore_x1_top: ALL PASS");
         else begin

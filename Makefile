@@ -5,7 +5,7 @@ YOSYS     ?= yosys
 PYTHON    ?= python3
 RTL       := $(sort $(wildcard rtl/*.v))
 
-.PHONY: env check-comments lint yosys synth-ecp5 formal sim p4 verify-hdl verify clean
+.PHONY: env check-comments lint yosys synth-ecp5 pnr-ecp5 formal sim p4 verify-hdl verify clean
 
 env:
 	@echo "== environment check =="
@@ -36,6 +36,10 @@ yosys: env
 synth-ecp5: env
 	@mkdir -p build
 	@if command -v $(YOSYS) >/dev/null 2>&1; then printf "read_verilog -Irtl $(RTL)\nsynth_ecp5 -top netcore_x1_top -json build/netcore_x1_ecp5.json\nstat\n" > build/ys_ecp5.ys && $(YOSYS) -s build/ys_ecp5.ys -l build/yosys_ecp5.log && tail -n 25 build/yosys_ecp5.log; else echo "synth-ecp5: SKIPPED (tool not installed)"; fi
+
+pnr-ecp5: env
+	@mkdir -p build
+	@if command -v $(YOSYS) >/dev/null 2>&1 && command -v nextpnr-ecp5 >/dev/null 2>&1; then printf "read_verilog -Irtl $(RTL) fpga/ecp5_timing_wrap.v\nsynth_ecp5 -top ecp5_timing_wrap -json build/ecp5_timing_wrap.json\nstat\n" > build/ys_ecp5_wrap.ys && $(YOSYS) -s build/ys_ecp5_wrap.ys -l build/yosys_ecp5_wrap.log && $(PYTHON) scripts/merge_ecp5_lsr.py build/ecp5_timing_wrap.json build/ecp5_timing_wrap_lsr.json ecp5_timing_wrap && nextpnr-ecp5 --85k --package CABGA381 --threads 4 --parallel-refine --router router2 --freq 50 --timing-allow-fail --json build/ecp5_timing_wrap_lsr.json --textcfg build/ecp5_timing_wrap.config --report build/pnr_ecp5_report.json --log build/nextpnr_ecp5.log; else echo "pnr-ecp5: SKIPPED (tool not installed)"; fi
 
 formal: env
 	$(PYTHON) scripts/run_formal.py

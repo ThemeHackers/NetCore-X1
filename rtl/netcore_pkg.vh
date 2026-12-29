@@ -72,4 +72,13 @@
 `define CMD_KIND_LPM    2'd2
 `define CMD_KIND_CRYPTO 2'd3
 
+`define CSR_RX_PKTS     3'd0
+`define CSR_TX_PKTS     3'd1
+`define CSR_DROP_PKTS   3'd2
+`define CSR_ABORT_PKTS  3'd3
+`define CSR_BP_CYCLES   3'd4
+`define CSR_TCAM_HITS   3'd5
+`define CSR_CDC_CMDS    3'd6
+`define CSR_STATUS      3'd7
+
 `endif

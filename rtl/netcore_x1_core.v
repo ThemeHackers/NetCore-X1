@@ -8,6 +8,7 @@ module netcore_x1_core (
     input  wire [511:0]             s_tdata,
     input  wire [63:0]              s_tkeep,
     input  wire                     s_tlast,
+    input  wire                     s_tuser,
     output wire                     m_tvalid,
     input  wire                     m_tready,
     output wire [511:0]             m_tdata,
@@ -34,54 +35,106 @@ module netcore_x1_core (
     input  wire [15:0]              cfg_crypto_dport,
     input  wire [`CRYPTO_IDX_W-1:0] cfg_crypto_index,
     input  wire                     cfg_crypto_valid,
+    input  wire                     cfg_cmd_pulse,
+    input  wire                     cdc_rd_empty_i,
+    input  wire [2:0]               csr_addr,
+    input  wire                     csr_clr,
+    output reg  [31:0]              csr_rdata,
     output wire                     dbg_drop_pulse,
+    output wire                     dbg_abort_pulse,
     output wire                     dbg_done_pulse,
     output wire [1:0]               dbg_offload,
     output wire [7:0]               dbg_egress,
     output wire                     dbg_active_shadow,
     output wire [`TCAM_IDX_W-1:0]   dbg_tcam_idx
 );
+    localparam [`BUF_LEN_W-1:0] MAX_BEAT_IDX = `BUF_BEAT_DEPTH - 1;
+
     reg                  in_active;
+    reg                  in_abort_drain;
+    reg                  in_err_seen;
     reg [`BUF_LEN_W-1:0] beat_cnt;
     reg [`BUF_PTR_W-1:0] cur_ptr;
 
     wire [`BUF_PTR_W-1:0] buf_alloc_ptr;
     wire                  buf_alloc_empty;
     wire                  buf_beat_full;
-    wire                  beat_is_first = !in_active;
-    wire                  accept_beat   = s_tvalid && s_tready;
+    wire                  beat_is_first   = !in_active && !in_abort_drain;
+    wire                  accept_beat     = s_tvalid && s_tready;
+    wire                  do_buf_wr       = accept_beat && !in_abort_drain;
+    wire                  do_buf_alloc    = do_buf_wr && beat_is_first;
+    wire                  oversize_hit    = do_buf_wr && !s_tlast && (beat_cnt == MAX_BEAT_IDX);
+    wire                  do_buf_commit   = do_buf_wr && (s_tlast || (beat_cnt == MAX_BEAT_IDX));
+    wire                  do_commit_err   = oversize_hit || s_tuser || (!beat_is_first && in_err_seen);
+    wire [`BUF_PTR_W-1:0] do_commit_ptr   = beat_is_first ? buf_alloc_ptr : cur_ptr;
+    wire [`BUF_LEN_W-1:0] do_commit_beats = beat_cnt + {{(`BUF_LEN_W-1){1'b0}}, 1'b1};
 
-    assign s_tready = ~buf_beat_full & (~beat_is_first | ~buf_alloc_empty);
+    assign s_tready = in_abort_drain ? 1'b1 : (~buf_beat_full & (~beat_is_first | ~buf_alloc_empty));
 
-    integer kk;
-    reg [6:0] in_keep_cnt;
-    always @* begin
-        in_keep_cnt = 7'd0;
-        for (kk = 0; kk < 64; kk = kk + 1)
-            if (s_tkeep[63-kk])
-                in_keep_cnt = in_keep_cnt + 7'd1;
-    end
+    wire [63:0] kp1;
+    wire [47:0] kp2;
+    wire [31:0] kp3;
+    wire [19:0] kp4;
+    wire [11:0] kp5;
+    genvar gp;
+    generate
+        for (gp = 0; gp < 32; gp = gp + 1) begin : gen_kp1
+            assign kp1[gp*2 +: 2] = {1'b0, s_tkeep[gp*2]} + {1'b0, s_tkeep[gp*2+1]};
+        end
+        for (gp = 0; gp < 16; gp = gp + 1) begin : gen_kp2
+            assign kp2[gp*3 +: 3] = {1'b0, kp1[(gp*2)*2 +: 2]} + {1'b0, kp1[(gp*2+1)*2 +: 2]};
+        end
+        for (gp = 0; gp < 8; gp = gp + 1) begin : gen_kp3
+            assign kp3[gp*4 +: 4] = {1'b0, kp2[(gp*2)*3 +: 3]} + {1'b0, kp2[(gp*2+1)*3 +: 3]};
+        end
+        for (gp = 0; gp < 4; gp = gp + 1) begin : gen_kp4
+            assign kp4[gp*5 +: 5] = {1'b0, kp3[(gp*2)*4 +: 4]} + {1'b0, kp3[(gp*2+1)*4 +: 4]};
+        end
+        for (gp = 0; gp < 2; gp = gp + 1) begin : gen_kp5
+            assign kp5[gp*6 +: 6] = {1'b0, kp4[(gp*2)*5 +: 5]} + {1'b0, kp4[(gp*2+1)*5 +: 5]};
+        end
+    endgenerate
+    wire [6:0] in_keep_cnt = {1'b0, kp5[5:0]} + {1'b0, kp5[11:6]};
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            in_active <= 1'b0;
-            beat_cnt  <= {`BUF_LEN_W{1'b0}};
-            cur_ptr   <= {`BUF_PTR_W{1'b0}};
+            in_active      <= 1'b0;
+            in_abort_drain <= 1'b0;
+            in_err_seen    <= 1'b0;
+            beat_cnt       <= {`BUF_LEN_W{1'b0}};
+            cur_ptr        <= {`BUF_PTR_W{1'b0}};
         end else if (accept_beat) begin
-            if (beat_is_first)
-                cur_ptr <= buf_alloc_ptr;
-            if (s_tlast) begin
-                in_active <= 1'b0;
-                beat_cnt  <= {`BUF_LEN_W{1'b0}};
+            if (in_abort_drain) begin
+                if (s_tlast) begin
+                    in_abort_drain <= 1'b0;
+                    in_active      <= 1'b0;
+                    in_err_seen    <= 1'b0;
+                    beat_cnt       <= {`BUF_LEN_W{1'b0}};
+                end
             end else begin
-                in_active <= 1'b1;
-                beat_cnt  <= beat_cnt + {{(`BUF_LEN_W-1){1'b0}}, 1'b1};
+                if (beat_is_first)
+                    cur_ptr <= buf_alloc_ptr;
+                if (s_tlast) begin
+                    in_active   <= 1'b0;
+                    in_err_seen <= 1'b0;
+                    beat_cnt    <= {`BUF_LEN_W{1'b0}};
+                end else if (beat_cnt == MAX_BEAT_IDX) begin
+                    in_active      <= 1'b0;
+                    in_abort_drain <= 1'b1;
+                    in_err_seen    <= 1'b0;
+                    beat_cnt       <= {`BUF_LEN_W{1'b0}};
+                end else begin
+                    in_active   <= 1'b1;
+                    in_err_seen <= beat_is_first ? s_tuser : (in_err_seen | s_tuser);
+                    beat_cnt    <= beat_cnt + {{(`BUF_LEN_W-1){1'b0}}, 1'b1};
+                end
             end
         end
     end
 
     wire                  buf_head_valid;
     wire                  buf_head_committed;
+    wire                  buf_head_err;
     wire                  buf_rd_valid;
     wire [`BUF_PTR_W-1:0] buf_head_ptr;
     wire [`BUF_LEN_W-1:0] buf_beats;
@@ -96,21 +149,23 @@ module netcore_x1_core (
     ) u_buf (
         .clk(clk),
         .rst_n(rst_n),
-        .alloc_en(accept_beat && beat_is_first),
+        .alloc_en(do_buf_alloc),
         .alloc_ptr(buf_alloc_ptr),
         .alloc_empty(buf_alloc_empty),
-        .wr_en(accept_beat),
+        .wr_en(do_buf_wr),
         .wr_data(s_tdata),
         .beat_full(buf_beat_full),
-        .commit_en(accept_beat && s_tlast),
-        .commit_ptr(beat_is_first ? buf_alloc_ptr : cur_ptr),
-        .commit_beats(beat_cnt + {{(`BUF_LEN_W-1){1'b0}}, 1'b1}),
+        .commit_en(do_buf_commit),
+        .commit_err(do_commit_err),
+        .commit_ptr(do_commit_ptr),
+        .commit_beats(do_commit_beats),
         .commit_lastkeep(in_keep_cnt),
         .head_ptr(buf_head_ptr),
         .head_beats(buf_beats),
         .head_lastkeep(buf_lastkeep),
         .head_valid(buf_head_valid),
         .head_committed(buf_head_committed),
+        .head_err(buf_head_err),
         .pop_beat_en(dep_pop),
         .rd_data(buf_rd_data),
         .rd_valid(buf_rd_valid),
@@ -123,7 +178,7 @@ module netcore_x1_core (
     netcore_parser_512b u_parser (
         .clk(clk),
         .rst_n(rst_n),
-        .s_tvalid(accept_beat && beat_is_first),
+        .s_tvalid(do_buf_alloc),
         .s_hdr_data({s_tdata[511:240], s_tdata[223:208]}),
         .s_tkeep(s_tkeep),
         .s_tlast(s_tlast),
@@ -311,6 +366,7 @@ module netcore_x1_core (
         .buf_lastkeep(buf_lastkeep),
         .buf_head_valid(buf_head_valid),
         .buf_head_committed(buf_head_committed),
+        .buf_head_err(buf_head_err),
         .buf_rd_data(buf_rd_data),
         .buf_rd_valid(buf_rd_valid),
         .buf_pop(dep_pop),
@@ -321,8 +377,76 @@ module netcore_x1_core (
         .m_tkeep(m_tkeep),
         .m_tlast(m_tlast),
         .drop_pulse(dbg_drop_pulse),
+        .abort_pulse(dbg_abort_pulse),
         .done_pulse(dbg_done_pulse),
         .last_offload(dbg_offload),
         .last_egress(dbg_egress)
     );
+
+    reg [31:0] cnt_rx_pkts;
+    reg [31:0] cnt_tx_pkts;
+    reg [31:0] cnt_drop_pkts;
+    reg [31:0] cnt_abort_pkts;
+    reg [31:0] cnt_bp_cycles;
+    reg [31:0] cnt_tcam_hits;
+    reg [31:0] cnt_cdc_cmds;
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            cnt_rx_pkts    <= 32'd0;
+            cnt_tx_pkts    <= 32'd0;
+            cnt_drop_pkts  <= 32'd0;
+            cnt_abort_pkts <= 32'd0;
+            cnt_bp_cycles  <= 32'd0;
+            cnt_tcam_hits  <= 32'd0;
+            cnt_cdc_cmds   <= 32'd0;
+        end else if (csr_clr) begin
+            cnt_rx_pkts    <= 32'd0;
+            cnt_tx_pkts    <= 32'd0;
+            cnt_drop_pkts  <= 32'd0;
+            cnt_abort_pkts <= 32'd0;
+            cnt_bp_cycles  <= 32'd0;
+            cnt_tcam_hits  <= 32'd0;
+            cnt_cdc_cmds   <= 32'd0;
+        end else begin
+            if (do_buf_alloc)
+                cnt_rx_pkts <= cnt_rx_pkts + 32'd1;
+            if (dbg_done_pulse && !dbg_drop_pulse)
+                cnt_tx_pkts <= cnt_tx_pkts + 32'd1;
+            if (dbg_drop_pulse)
+                cnt_drop_pkts <= cnt_drop_pkts + 32'd1;
+            if (dbg_abort_pulse)
+                cnt_abort_pkts <= cnt_abort_pkts + 32'd1;
+            if (s_tvalid && !s_tready)
+                cnt_bp_cycles <= cnt_bp_cycles + 32'd1;
+            if (tcam_valid && tcam_hit)
+                cnt_tcam_hits <= cnt_tcam_hits + 32'd1;
+            if (cfg_cmd_pulse)
+                cnt_cdc_cmds <= cnt_cdc_cmds + 32'd1;
+        end
+    end
+
+    wire [31:0] status_word = {
+        20'd0,
+        in_abort_drain,
+        dbg_offload,
+        desc_cnt,
+        dbg_active_shadow,
+        cdc_rd_empty_i,
+        buf_beat_full,
+        buf_alloc_empty
+    };
+
+    always @* begin
+        case (csr_addr)
+            `CSR_RX_PKTS:    csr_rdata = cnt_rx_pkts;
+            `CSR_TX_PKTS:    csr_rdata = cnt_tx_pkts;
+            `CSR_DROP_PKTS:  csr_rdata = cnt_drop_pkts;
+            `CSR_ABORT_PKTS: csr_rdata = cnt_abort_pkts;
+            `CSR_BP_CYCLES:  csr_rdata = cnt_bp_cycles;
+            `CSR_TCAM_HITS:  csr_rdata = cnt_tcam_hits;
+            `CSR_CDC_CMDS:   csr_rdata = cnt_cdc_cmds;
+            default:         csr_rdata = status_word;
+        endcase
+    end
 endmodule

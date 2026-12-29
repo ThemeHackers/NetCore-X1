@@ -1,99 +1,104 @@
 # NetCore-X1 — Verification Report
 
-All current results below were produced by commands actually executed on the current host on **2026-12-27** (`C:\Users\1com310568\Downloads\NetCore-X1`). Historical baseline results come from git commit `3c41ec4:reports/verification_report.md`.
+All latest results below were produced by commands actually executed on the current Linux host on **2026-12-29** (`/home/antigravity/ThemeHackers/NetCore-X1`). Prior baseline results come from the **2026-12-27** Windows/WSL/Docker run and git commit `3c41ec4:reports/verification_report.md`.
 
-## 1. What the Old Verification (`3c41ec4`) Proved vs Did Not Prove
+## 1. Current Environment Check (2026-12-29, Linux VM)
 
-The original report (`3c41ec4`, executed on an earlier Windows host `C:\Users\SDU-MSI\Downloads\NetCore-X1`) tested a conceptual **dual-pipe 2×512-bit @ 1.0 GHz** behavioral model with **104 `PASS:` checks, 0 failures**:
-
-- **Proved in `3c41ec4`:**
-  - `tb_parser_512b`: P1 normal TCP (fields, hdrChecksum, ptr), P2/P3 truncated `<34B`/`<38B` + recovery, P4 ARP clear, P5 ICMP clear, P6/P7 back-to-back UDP → ICMP.
-  - `tb_cdc_async_fifo`: C1 empty, C2 order across clocks, C3 drain, C4 full @16, C5 post-full drain, C6a/C6b wrap-around bursts.
-  - `tb_tcam_banked` (`8×512` behavioral array): T3a cross-bank priority, T3b cross-group priority, T3c miss, T12 shadow-bank atomic swap.
-  - `tb_stage1_acl`: delay-match alignment, offload OR bitmask (`01|10=11`), `TTL=1` early drop, drop-lock, ACL DROP, `parse_drop`.
-  - `tb_stage2_lpm_csum`: L1 `/24` > `/8`, MAC swap, `TTL-1`, RFC 1624 vs full recompute, L2 miss drop, L3 drop-lock, T8 carry edges (`FEFF→0000`, `FFFF→0100`, `0000→0100`).
-  - `tb_netcore_x1_top` (dual-pipe): T1–T13, 100 B (2-beat) packet, dual-pipe isolation (`pipe0` 13 beats / 4 drops, `pipe1` 1 beat / 0 drops), CDC live shadow swap.
-  - `iverilog -g2005 -Wall`: 0 warnings; `verilator_bin --lint-only -Wall` (5.055): 0 warnings **with `lint_off` pragmas** (`DECLFILENAME`, `MULTITOP`, `PINCONNECTEMPTY`, `UNUSEDSIGNAL`, `BLKSEQ`).
-  - `yosys` (0.72+34): per-module `hierarchy/proc/opt/check` passed on **8 modules only** (excluding TCAM and full top).
-- **NOT proved (or hidden bugs) in `3c41ec4`:**
-  - `p4c` / BMv2 `simple_switch`: **SKIPPED** — actually hid multiple real P4_16 compile/semantic bugs (`NetCoreVerifyChecksum` missing, `if` in parser state, Verilog `{a,b}` tuple syntax instead of `++`, missing `in` directions on `rfc1624_update`, `mark_to_drop` overwritten by `egress_spec = 0`, `acl_filter` default drop, and BMv2 CLI `/` instead of `&&&`).
-  - `yosys` on `tcam_acl_lookup` / full top: **FAILED (`std::bad_alloc`)** even at `2×64`.
-  - `gen_test_vectors.py`: only checked `import scapy` (never compared frame bytes).
-  - No formal verification (`yosys-smtbmc` / `z3`).
-  - No FPGA technology mapping (`synth_ecp5`) or P&R (`nextpnr-ecp5`).
-  - No tests for VLAN `0x8100`, `IHL=6`, non-initial IPv4 fragment, non-contiguous `tkeep`, `totalLen<20`, short non-last beat0, RFC 1812 IPv4 checksum check, rule deletion (`valid=0`), full `1,514 B` MTU (24 beats), `m_tready=0` backpressure, or buffer/slot saturation (`alloc_empty`, `beat_full`).
-  - Retained unused broken legacy `rtl/netcore_parser_128b.v` (deleted in this session).
-
-## 2. Current Environment Check (2026-12-27)
-
-| Environment | Tool | Status |
+| Tool | Status | Version / Path |
 |---|---|---|
-| Windows native | `py -3` | **FOUND** — Python `3.14.10` (`python`/`python3` in PATH are Windows Store stubs) |
-| Windows native | `scapy` / `PIL` | **FOUND** — Scapy `2.7.0`, Pillow `12.2.0` |
-| Windows native | `docker` / `wsl` | **FOUND** — Docker `29.10.2` (`p4lang/p4c:latest`), WSL (`Ubuntu`, `docker-desktop`, `kali-linux`, `Fedora`) |
-| WSL Ubuntu 24.04 | `iverilog` / `vvp` | **FOUND** — Icarus Verilog `12.0` (stable) |
-| WSL Ubuntu 24.04 | `verilator` | **FOUND** — Verilator `5.020` |
-| WSL Ubuntu 24.04 | `yosys` / `yosys-smtbmc` | **FOUND** — Yosys `0.33` |
-| WSL Ubuntu 24.04 | `z3` | **FOUND** — Z3 `4.8.12` (64-bit) |
-| WSL Ubuntu 24.04 | `nextpnr-ecp5` / `fpga-trellis` | **FOUND** — `nextpnr-ecp5 0.6`, `fpga-trellis 1.4` |
-| WSL Ubuntu 24.04 | `make` | **FOUND** — GNU Make `4.3` |
-| Docker `p4lang/p4c:latest` | `p4c` / `simple_switch` / `simple_switch_CLI` | **FOUND** — `p4c 1.2.5.20`, BMv2 `simple_switch`, Scapy `2.5.0` |
+| `iverilog` / `vvp` | **FOUND** | Icarus Verilog `12.0` (stable), `/usr/bin/vvp` |
+| `verilator` | **FOUND** | Verilator `5.020` (`2024-01-01 rev Debian 5.020-1`) |
+| `yosys` / `yosys-smtbmc` | **FOUND** | Yosys `0.33` (`git sha1 2584903a060`), `/usr/bin/yosys-smtbmc` |
+| `z3` | **FOUND** | Z3 `4.8.12` (64-bit) |
+| `nextpnr-ecp5` / `ecppack` | **FOUND** | `nextpnr-ecp5 0.6-3build5`, `/usr/bin/ecppack`, `fpga-trellis 1.4-2build4` |
+| `python3` / `scapy` | **FOUND** | Python `3.12.16`, Scapy `2.8.0` |
+| `make` | **FOUND** | GNU Make |
+| `docker` | **FOUND** | `/usr/bin/docker` (no `p4lang/p4c:latest` image cached) |
+| `p4c` / `simple_switch` / `simple_switch_CLI` | **MISSING** | BMv2 P4 check **SKIPPED (tool not installed)** on 2026-12-29 host |
 
-## 3. Current Verification Results
+## 2. Current Verification Results (2026-12-29, Hardened v2)
 
 | Check | Result | Measured Details |
 |---|---|---|
-| `scripts/check_no_comments.py .` | **PASS** | `32` code files scanned, `0` violations (incl. `rtl/`, `tb/`, `p4/`, `formal/`, `scripts/`, `Makefile`) |
-| `iverilog -g2005 -Wall` | **PASS** | `0` warnings, `0` errors across all RTL & 6 testbenches |
+| `scripts/check_no_comments.py .` | **PASS** | `36` code files scanned, `0` violations |
+| `iverilog -g2005 -Wall` | **PASS** | `0` warnings, `0` errors across all `12` RTL `.v` files, `fpga/ecp5_timing_wrap.v`, and `6` testbenches |
 | `verilator --lint-only -Wall --top-module netcore_x1_top` | **PASS** | `0` warnings, `0` errors, **0 `lint_off` pragmas** |
-| `yosys` (`hierarchy -check -top netcore_x1_top; proc; opt; check -assert; stat`) | **PASS** | Full design incl. `tcam_acl_lookup` (`3,687` RTL cells, `0` processes, `0` ROM bits, `$memrd=1`, `$memwr_v2=1`, `22.80s` CPU, `247.91 MB` peak RAM, log hash `c5ef1b94f6`) |
-| `scripts/run_formal.py` (`yosys-smtbmc -s z3 --unroll`) | **PASS (4/4)** | `formal_pkt_buffer` `d=20` (`<1s`), `formal_stage1_acl` `d=8` (`<1s`), `formal_stage2_lpm` `d=6` (`<1s`), `formal_cdc_fifo` `d=20` (`11s`) |
-| `tb_parser_512b` | **ALL PASS** | `24` checks (incl. VLAN, `IHL=6`, fragment, non-contiguous `tkeep`, `totalLen<20`, short beat0, bad IPv4 csum) |
+| `yosys` RTL check (`build/yosys_top.log`) | **PASS** | `3,168` RTL cells (down `−14.1%` from `3,687`), `0` processes, `1` memory (`32,768` bits), `0` problems, `41.82s` user / `2.19s` sys, `243.13 MB` peak, hash `2f206efff4` |
+| `scripts/run_formal.py` (`yosys-smtbmc -s z3 --unroll`) | **PASS (5/5)** | `formal_pkt_buffer d=20`, `formal_stage1_acl d=8`, `formal_stage2_lpm d=6`, `formal_cdc_fifo d=20`, `formal_rst_sync d=12` |
+| `tb_parser_512b` | **ALL PASS** | `24` checks (`O(1)` contiguous `tkeep`, popcount tree, csum tree, VLAN, `IHL=6`, frag, trunc, bad csum) |
 | `tb_cdc_async_fifo` | **ALL PASS** | `7` checks |
-| `tb_tcam_banked` (`4×16`, 2 shadows) | **ALL PASS** | `11` checks (3-stage tree `lat=2` edges post-sample, cross-bank/group/intra-group, `valid=0` delete, swap) |
+| `tb_tcam_banked` (`4×16`, 2 shadows) | **ALL PASS** | `11` checks |
 | `tb_stage1_acl` | **ALL PASS** | `7` checks |
-| `tb_stage2_lpm_csum` | **ALL PASS** | `10` checks (incl. `TTL=0` guard, T8 edges, `/24` delete fallback to `/8`) |
-| `tb_netcore_x1_top` | **ALL PASS** | `29` checks (`beats=130`, `drops=5`, T1 latency `13` cycles, MTU `1,514 B / 24 beats`, `BP1/BP2`, `SAT1/SAT2` 16-slot `alloc_empty` + 18-pkt drain, `SAT3/SAT4` 64-beat `beat_full` + 72-beat drain, CDC delete, atomic swap, fragment, bad IPv4 csum) |
-| `scripts/gen_test_vectors.py` (`py -3`, Scapy `2.7.0`) | **PASS** | `7/7` exact byte-for-byte match vs Scapy, `6/6` RFC 1624 == full RFC 791 recompute, `errors=0` |
-| `scripts/run_bmv2_check.py` (Docker `p4lang/p4c:latest`) | **ALL PASS** | `p4c 1.2.5.20` compiled cleanly; `simple_switch_CLI` loaded `p4/rules_bmv2.txt`; `11/11` cases (`7` byte-exact forwards, `4` drops suppressed; `sw.log.txt` confirms `offload_flags` `0x0`/`0x2`/`0x1`/`0x3` and fragment skips crypto) |
-| `yosys synth_ecp5` (`LFE5U-85F`) | **PASS** | See §4 below (`0` problems, `15 DP16KD` inferred) |
-| `nextpnr-ecp5 --85k --package CABGA381 --out-of-context --freq 50` | **INCOMPLETE** | Placed (`HeAP 117.93s`, SA `iter #40 wirelen = 228,353`) and routed `67,958` nets (`278k` iter, `479.06s`) before stopped by host server restart; **Fmax not yet measured** |
+| `tb_stage2_lpm_csum` | **ALL PASS** | `10` checks (unpacked LPM, 4-stage binary reduction tree, `TTL=0` guard, T8 edges, `/24` delete) |
+| `tb_netcore_x1_top` | **ALL PASS** | `37` checks (`beats=195`, `drops=8`, `aborts=3`, `tx_pkts=39`, T1 latency `13` cyc, `TUSER1/TUSER2`, `JUMBO1` 70-beat/4,480 B abort, `JUMBO2` exact 64-beat/4,096 B pass, `CSR1–CSR4`) |
+| `scripts/gen_test_vectors.py` (`Scapy 2.8.0`) | **PASS** | `7/7` exact byte match, `errors=0` |
+| `scripts/run_bmv2_check.py` (`p4c` / BMv2) | **SKIPPED** | `p4c` / `simple_switch` / `p4lang/p4c:latest` not installed on 2026-12-29 host (`p4/netcore_x1.p4` unchanged since 2026-12-27 `11/11` PASS) |
+| `yosys synth_ecp5` (`netcore_x1_top`) | **PASS** | Raw `52,856` cells (`25,080 LUT4`, `25,392 FF`, `640 CCU2C`, `15 DP16KD`, `0 MULT18X18D`, `1,031.49 MB` peak, `177.03s` user, hash `f9bef15d27`) |
+| `scripts/merge_ecp5_lsr.py` (core) | **PASS** | Merged `5,042` duplicate `LSR_LUT4` inverters (`5,044 → 2`); `47,814` cells (`20,038 LUT4`), unique `(CLK,CE,LSR)` control sets **`5,241 → 276`** (`−94.7%`) |
+| `nextpnr-ecp5` P&R (`ecp5_timing_wrap`, `router2`) | **PASS (clk < 50 MHz)** | `LFE5U-85F-6CABGA381`, `25/365 TRELLIS_IO`, `2/56 DCCA`, `0` overuse (`iter=38`, `483.67s`); **post-route `clk = 31.40 MHz` (FAIL @ 50 MHz), `cfg_clk = 59.69 MHz` (PASS @ 50 MHz)** |
 
-Total RTL simulation assertions: **88 `check()` calls (`0` failures in the 2026-12-27 run)** *(corrected on 2026-12-29 from the prior `89` / `tb_stage2=11` off-by-one tally via static scan of `tb/*.v`; not re-simulated on the 2026-12-29 host because `iverilog`/`vvp` are not installed)*.
+Total RTL simulation assertions: **`96` `check()` calls (`0` failures on 2026-12-29)**.
 
-## 4. ECP5-85F BRAM Refactor Impact (`yosys synth_ecp5`)
+## 3. ECP5-85F 3-Stage Synthesis Evolution (`yosys 0.33 synth_ecp5` + `merge_ecp5_lsr.py`)
 
-| Metric | Before (`beat_mem` async-read FF) | After (`beat_mem` sync-read BRAM) | Change |
-|---|---|---|---|
-| Runtime / CPU | `10m55s` (`547.18s` user) | `3m00s` (`153.28s` user) | `3.6×` faster |
-| Peak RAM | `4,045.76 MB` | `2,012.45 MB` | `-50.3%` |
-| Total cells | `113,628` | `58,660` | `-48.4%` |
-| `TRELLIS_FF` | `56,383` (`67.4%` of `83,640`) | `24,648` (`29.5%` of `83,640`) | **`-56.3%`** |
-| `LUT4` | `52,274` (`62.5%` of `83,640`) | `29,973` (`35.8%` of `83,640`) | **`-42.7%`** |
-| `DP16KD` (BRAM) | `0` (`0%`) | **`15`** (`7.2%` of `208`) | BRAM inferred |
-| `PFUMX` / `L6MUX21` | `2,465` / `667` | `1,755` / `427` | `-28.8%` / `-36.0%` |
-| `CCU2C` / `MULT18X18D` | `1,838` / `1` | `1,841` / `1` | `~0%` |
-| Logfile hash | `3c70224340` | `e77d1cdabd` | `0` check problems |
+| Metric | Baseline (Async FF) | BRAM v1 (2026-12-27) | Hardened v2 + LSR Dedup (2026-12-29) | Δ vs Baseline |
+|---|---:|---:|---:|---:|
+| Runtime (Yosys CPU user) | `547.18s` (`10m55s` wall) | `153.28s` (`3m00s` wall) | `177.03s` (`+merge <2s`) | `3.1×` faster |
+| Peak RAM | `4,045.76 MB` | `2,012.45 MB` | **`1,031.49 MB`** | **`−74.5%`** |
+| Total cells | `113,628` | `58,660` | **`47,814`** | **`−57.9%`** |
+| `LUT4` (`/ 83,640`) | `52,274` (`62.5%`) | `29,973` (`35.8%`) | **`20,038` (`24.0%`)** | **`−61.7%`** |
+| `TRELLIS_FF` (`/ 83,640`) | `56,383` (`67.4%`) | `24,648` (`29.5%`) | **`25,392` (`30.4%`)** | **`−55.0%`** |
+| `CCU2C` (carry chains) | `1,838` | `1,841` | **`640`** | **`−65.2%`** |
+| `PFUMX` / `L6MUX21` | `2,465` / `667` | `1,755` / `427` | **`1,421` / `308`** | **`−42.4%` / `−53.8%`** |
+| `MULT18X18D` (DSP) | `1` | `1` | **`0`** | **−100%** |
+| `DP16KD` (BRAM `/ 208`) | `0` (`0%`) | `15` (`7.2%`) | **`15` (`7.2%`)** | BRAM inferred |
+| `LSR_LUT4` inverters | — | — | `5,044 → 2` | `−5,042` cells |
+| Control sets `(CLK,CE,LSR)` | — | — | `5,241 → 276` | **`−94.7%`** |
+| Logfile hash | `3c70224340` | `e77d1cdabd` | `f9bef15d27` | `0` check problems |
 
-## 5. Issues Discovered & Fixed Across All Runs
+*Note on `TRELLIS_FF` delta (`24,648 → 25,392`, `+3.0%` vs BRAM v1):* Added dual `rst_sync` FFs, `in_abort_drain`/`in_err_seen`/`commit_err` tracking, precomputed 512-bit LPM mask registers, and `7×32 = 224`-bit CSR telemetry counters.
 
-- **RTL / synthesis bottlenecks:**
-  - `tcam_acl_lookup` crashed Yosys (`std::bad_alloc`) → rescoped to `4×16` banked, 2 shadows, packed `valid_mem` reset, balanced 3-stage tree.
-  - `lpm_ipv4_lookup` `case` `plen_to_mask` generated 16 `$memrd_v2` ROM cells causing exponential `~3^i` activation-pattern blowup in Yosys `share` pass → replaced with parallel `e_mask[31-mb] = (e_plen > mb[5:0])` (`0` memories).
-  - `pkt_buffer_ctrl` async-read `beat_mem` consumed `32,768` FFs and `0` BRAM → converted to synchronous-read 1W1R simple-dual-port BRAM (`15 DP16KD`) with `rd_wr_hazard` protection and `rd_prefetched` flag.
-  - `PHV_W = 801b` duplicated beat 0 → true zero-copy buffer, `PHV_W = 194b`, `DESC_W = 135b`.
-  - Missing `beat_full` backpressure, hardcoded `[3:0]`/`[5:0]` slices, missing `vld_mem` resets, hardcoded `cfg_*_valid = 1'b1` (cannot delete rules) → all fixed and `CMD_W = 126b` includes explicit `valid` bit `[123]`.
-  - Parser lacked RFC 1812 IPv4 checksum check, fragment offset guard, `totalLen >= 20`, contiguous `tkeep`, and short non-last beat0 check → all added.
-- **P4 / BMv2 bugs uncovered by `p4c 1.2.5.20` and `simple_switch_CLI`:**
-  - Missing `NetCoreVerifyChecksum` control, illegal `if` inside parser state, Verilog `{a, b}` tuple syntax instead of `++`, missing `in` directions on `rfc1624_update`, `mark_to_drop` cancelled by `egress_spec = 0`, `acl_filter` `default_action = drop_packet` dropping valid unmatched traffic, and `rules_bmv2.txt` using `/` instead of `&&&` and missing `=>` on empty action params.
-- **Formal / TB fixes:**
-  - Added `dffunmap` after `opt -fast`, moved internal invariants into `` `ifdef FORMAL `` inside `pkt_buffer_ctrl.v` and `cdc_async_fifo.v`, enabled `yosys-smtbmc -s z3 --unroll` (dropping Z3 runtime from timeout to `<1s`–`11s`).
-  - Fixed `gen_test_vectors.py` Scapy TCP default `flags='S'` mismatch (`flags=0`).
-  - Fixed TB timing (`P11` bit index, `dbg_tcam_idx` pulse latch, `BP2` `m_ready` on `negedge clk`, `tb_tcam` `lat=2` edges post-sample).
+## 4. `nextpnr-ecp5` Full Place & Route Breakdown (`fpga/ecp5_timing_wrap.v`)
 
-## 6. Remaining Unverified Items
+To ensure real global clock buffer (`DCCA`) promotion rather than out-of-context local clock routing, `fpga/ecp5_timing_wrap.v` wraps `netcore_x1_top` into `25` package pins (`TRELLIS_IO: 25/365`, `DCCA: 2/56`).
 
-- **`nextpnr-ecp5` full routing & Fmax:** Router was stopped by a host server restart at `278k` iterations; no Fmax is claimed yet.
-- **ASIC PDK / STA / power / hard IP:** Out of scope (no PDK, commercial SerDes/PCIe/crypto IP).
-- **Analog CDC metastability MTBF:** Formal BMC verifies logical Gray-code single-bit transitions and full/empty bounds under synchronous tick only.
-- **Frames > 4,096 B:** Exceed default `64×512b` store-and-forward buffer depth.
+- **Netlist (`build/ecp5_timing_wrap_lsr.json`):** `48,410` total cells (`LUT4: 19,885`, `TRELLIS_FF: 26,204`, `CCU2C: 640`, `DP16KD: 15`, `PFUMX: 1,426`, `L6MUX21: 240`, `MULT18X18D: 0`, `276` control sets). Wrapper synthesis log `build/yosys_ecp5_wrap.log` hash `3626ef46a3` (`244.47s` user, `1,096.46 MB` peak).
+- **Packing & Placement (`LFE5U-85F-6CABGA381`, `--freq 50`, `build/nextpnr_lsr_final.log`):**
+  - `TRELLIS_COMB`: `21,735 / 83,640` (`25%`), `TRELLIS_FF`: `26,204 / 83,640` (`31%`), `DP16KD`: `15 / 208` (`7%`), `MULT18X18D`: `0 / 156` (`0%`), `DCCA`: `2 / 56` (`3%`), `TRELLIS_IO`: `25 / 365` (`6%`).
+  - HeAP placer: `194.94s` (`solving: 117.77s`, `spreading: 44.25s`, `strict legalisation: 25.54s` — down from `>10m` timeout prior to LSR dedup).
+  - SA refinement: `227.73s` (`wirelen = 110,801`).
+  - Pre-route estimated Fmax: `clk = 26.11 MHz`, `cfg_clk = 93.02 MHz`.
+- **Routing (`router2` + `router1` check):**
+  - Globals routed: `cfg_clk` on global 0, `clk` on global 1.
+  - `router2`: **`iter=38`, `wires=614,489`, `overused=0`, `overuse=0`, `archfail=0`, `483.67s`**.
+  - `router1` legality verification: `0` remaining arcs, `18.30s`.
+  - Earlier single-threaded `router1`-only attempt hit a 10-minute command timeout on `119,356` arcs before switching to `router2`.
+  - Output bitstream config: `build/ecp5_timing_wrap.config` (`18 MB`, `Program finished normally.`, `1 warning, 0 errors`; `ecppack` present).
+- **Post-Route Timing (`build/pnr_ecp5_report.json`):**
+  - **`$glbnet$clk$TRELLIS_IO_IN`: `31.40 MHz` (`FAIL` at `50.00 MHz`)** — worst slack bucket `[-11.845, -10.299) ns`. Critical path: `31.8 ns` (`7.6 ns` logic, `24.2 ns` routing) from `u_stage1.out_phv[107]` through `u_lpm` combinational comparison/reduction tree to `u_lpm.egress_o[7]`.
+  - **`$glbnet$cfg_clk$TRELLIS_IO_IN`: `59.69 MHz` (`PASS` at `50.00 MHz`)** — critical path: `16.8 ns` from `u_cdc.wr_gray` through `wr_en_gated` to `u_cdc.mem[8].CE`.
+  - Cross-domain path delays (for reference): `cfg_clk → clk: 5.54 ns`, `clk → cfg_clk: 1.45 ns` (protected by 2-FF Gray synchronizers).
+
+## 5. Historical Baseline Comparison (`3c41ec4` → `2026-12-27` → `2026-12-29`)
+
+- **`3c41ec4` (Conceptual dual-pipe 1.0 GHz):** `104` assertions (no VLAN/IHL/frag/csum/SAT/delete/abort/CSR), `yosys` failed with `std::bad_alloc` even at `2×64` TCAM, `verilator` required `lint_off` pragmas, `p4c`/BMv2 skipped (hiding 5+ bugs), no formal BMC, no FPGA tech map.
+- **`2026-12-27` (BRAM v1, Windows/WSL/Docker):** `88` assertions (`tb_top=29`), `3,687` Yosys RTL cells, `4/4` Z3 BMC, `p4c 1.2.5.20` + BMv2 `11/11` PASS, `Scapy 2.7.0` `7/7`, ECP5 `24,648 FF` / `29,973 LUT4` / `1,841 CCU2C` / `1 DSP` / `15 DP16KD`, `nextpnr-ecp5` incomplete (stopped at `278k` iter).
+- **`2026-12-29` (Hardened v2, Linux VM):** `96` assertions (`tb_top=37`), `3,168` Yosys RTL cells, `5/5` Z3 BMC, `Scapy 2.8.0` `7/7`, BMv2 `SKIPPED` (no `p4c` image), ECP5 **`20,038 LUT4` / `25,392 FF` / `640 CCU2C` / `0 DSP` / `15 DP16KD`**, **`nextpnr-ecp5 router2` complete (`clk 31.40 MHz`, `cfg_clk 59.69 MHz`)**.
+
+## 6. Issues Discovered & Fixed Across Runs
+
+- **RTL / synthesis bottlenecks (2026-12-27 + 2026-12-29):**
+  - `tcam_acl_lookup` crashed Yosys → rescoped to `4×16` banked, 2 shadows, balanced 3-stage tree.
+  - `lpm_ipv4_lookup` ROM blowup → parallel CIDR → **unpacked arrays, precomputed `cfg_mask_c`, 4-stage binary tree** (`0 DSP`, `−65.2% CCU2C`).
+  - `pkt_buffer_ctrl` async-read FF `beat_mem` → sync-read 1W1R BRAM (`15 DP16KD`), unpacked `free_stack`, `commit_err`/`head_err`/`slot_err`.
+  - `netcore_parser_512b` & `netcore_x1_core` → `O(1)` contiguous `tkeep`, balanced popcount trees, balanced 10-word IPv4 checksum adder tree.
+  - Yosys 0.33 emitted `5,042` duplicate `LSR_LUT4` inverters causing `5,241` control sets and HeAP legalisation timeouts → `scripts/merge_ecp5_lsr.py` collapses them to `2` inverters / `276` control sets (`−94.7%`) without breaking `PFUMX`/`CCU2C` packing.
+  - Missing `rst_sync`, `s_tuser` error path, oversize `>4,096 B` deadlock, and telemetry counters → all added and formally/simulation verified.
+- **P4 / BMv2 fixes (2026-12-27):** Fixed `NetCoreVerifyChecksum`, parser state `if`, tuple `++`, `in` directions, `mark_to_drop`, `acl_filter` default action, and `rules_bmv2.txt` syntax (`&&&` / `=>`).
+
+## 7. Remaining Unverified / Out-of-Scope Items
+
+- **BMv2 P4 check on 2026-12-29 host:** `SKIPPED` (`p4c` / `p4lang/p4c:latest` not installed). `p4/netcore_x1.p4` was not modified since the 2026-12-27 `11/11` PASS.
+- **`250 MHz` timing closure:** Not achieved on low-cost ECP5-85F `-6` (`31.40 MHz` post-route). Closing `250 MHz` requires pipelining the register-based TCAM/LPM path and targeting a SmartNIC-class FPGA (UltraScale+/Versal/Agilex).
+- **Forwarding jumbo frames `> 4,096 B`:** Oversize frames abort cleanly with zero deadlock rather than being forwarded.
+- **ASIC PDK / STA / power / hard IP & analog CDC MTBF:** Out of scope.
