@@ -35,26 +35,45 @@ module ulx3s_85f_top (
     wire        dbg_shadow;
     wire [`TCAM_IDX_W-1:0] dbg_tcam_idx;
 
+    reg [15:0] prng_dp;
+    always @(posedge clk_50 or negedge core_rst_n) begin
+        if (!core_rst_n)
+            prng_dp <= 16'hACE1;
+        else
+            prng_dp <= {prng_dp[14:0], prng_dp[15] ^ prng_dp[13] ^ prng_dp[12] ^ prng_dp[10]};
+    end
+
+    reg [15:0] prng_cp;
+    always @(posedge clk_100 or negedge core_rst_n) begin
+        if (!core_rst_n)
+            prng_cp <= 16'h1D2B;
+        else
+            prng_cp <= {prng_cp[14:0], prng_cp[15] ^ prng_cp[14] ^ prng_cp[12] ^ prng_cp[3]};
+    end
+
+    wire [126:0] cdc_word = {prng_cp, prng_cp, prng_cp, prng_cp, prng_cp, prng_cp, prng_cp, prng_cp};
+    wire [63:0]  tkeep_gen = {prng_dp[3:0], 60'hFFFF_FFFF_FFFF_FFC};
+
     netcore_x1_top u_top (
         .clk(clk_50),
         .rst_n(core_rst_n),
         .cfg_clk(clk_100),
         .cfg_rst_n(core_rst_n),
-        .cdc_wr_en(1'b0),
-        .cdc_wr_data({`CMD_W{1'b0}}),
+        .cdc_wr_en(prng_cp[0]),
+        .cdc_wr_data(cdc_word[`CMD_W-1:0]),
         .cdc_wr_full(cdc_wr_full),
-        .s_tvalid(1'b0),
+        .s_tvalid(prng_dp[0]),
         .s_tready(s_tready),
-        .s_tdata(512'd0),
-        .s_tkeep(64'd0),
-        .s_tlast(1'b0),
-        .s_tuser(1'b0),
+        .s_tdata({32{prng_dp}}),
+        .s_tkeep(tkeep_gen),
+        .s_tlast(prng_dp[1]),
+        .s_tuser(prng_dp[2]),
         .m_tvalid(m_tvalid),
         .m_tready(1'b1),
         .m_tdata(m_tdata),
         .m_tkeep(m_tkeep),
         .m_tlast(m_tlast),
-        .csr_addr(3'd7),
+        .csr_addr(prng_cp[4:2]),
         .csr_clr(1'b0),
         .csr_rdata(csr_rdata),
         .dbg_drop_pulse(dbg_drop),
