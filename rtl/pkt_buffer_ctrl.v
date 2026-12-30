@@ -52,10 +52,12 @@ module pkt_buffer_ctrl #(
     reg [PTR_W-1:0]            ord_head;
     reg [PTR_W-1:0]            ord_tail;
     reg [PTR_W:0]              ord_cnt;
+    reg [PTR_W-1:0]            ord_head_slot_q;
 
     wire [PTR_W-1:0]       alloc_slot_idx = free_cnt[PTR_W-1:0] - {{(PTR_W-1){1'b0}}, 1'b1};
     wire [PTR_W-1:0]       free_top_ptr   = free_stack[alloc_slot_idx];
-    wire [PTR_W-1:0]       ord_head_slot  = order_q[ord_head];
+    wire [PTR_W-1:0]       ord_head_p1    = ord_head + {{(PTR_W-1){1'b0}}, 1'b1};
+    wire [PTR_W-1:0]       ord_head_slot  = ord_head_slot_q;
     wire                   do_wr          = wr_en && !beat_full;
     wire                   do_pop         = pop_beat_en && rd_valid;
     wire                   do_alloc       = alloc_en && !alloc_empty;
@@ -97,6 +99,7 @@ module pkt_buffer_ctrl #(
             ord_head       <= {PTR_W{1'b0}};
             ord_tail       <= {PTR_W{1'b0}};
             ord_cnt        <= {(PTR_W+1){1'b0}};
+            ord_head_slot_q <= {PTR_W{1'b0}};
         end else begin
             if (do_wr)
                 wr_ptr <= wr_ptr + {{(BEAT_ADDR_W-1){1'b0}}, 1'b1};
@@ -136,7 +139,11 @@ module pkt_buffer_ctrl #(
                     free_stack[alloc_slot_idx] <= ord_head_slot;
                 else
                     free_stack[free_cnt[PTR_W-1:0]] <= ord_head_slot;
-                ord_head <= ord_head + {{(PTR_W-1){1'b0}}, 1'b1};
+                ord_head <= ord_head_p1;
+                if (do_alloc && (ord_cnt == {{PTR_W{1'b0}}, 1'b1}))
+                    ord_head_slot_q <= free_top_ptr;
+                else
+                    ord_head_slot_q <= order_q[ord_head_p1];
                 for (ri = 0; ri < PKT_SLOTS; ri = ri + 1) begin
                     if (ord_head_slot == ri[PTR_W-1:0]) begin
                         slot_committed[ri] <= 1'b0;
@@ -144,6 +151,8 @@ module pkt_buffer_ctrl #(
                     end
                 end
             end
+            if (do_alloc && (ord_cnt == {(PTR_W+1){1'b0}}))
+                ord_head_slot_q <= free_top_ptr;
             case ({do_alloc, do_free})
                 2'b10: begin
                     free_cnt <= free_cnt - {{PTR_W{1'b0}}, 1'b1};
