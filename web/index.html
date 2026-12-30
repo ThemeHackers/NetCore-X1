@@ -16,7 +16,7 @@
 </head>
 <body>
   <a href="#verification" class="announce">
-    <span>Hardened v5 — 106 sim, 7/7 Z3 BMC, cfg_clk 133.49 MHz (+24%), 524 CCU2C, ECP5 .bit (762 KB), SKY130A Parser 0 ANT</span>
+    <span>Hardened v8 — 106 sim, 7/7 Z3 BMC, clk 55.73 / cfg 150.69 MHz, 487 CCU2C, ECP5 .bit (755 KB), P4 16/16, SKY130A Parser 0 ANT</span>
     <span class="announce-arrow" aria-hidden="true">→</span>
   </a>
 
@@ -119,7 +119,7 @@
       </div>
 
       <div class="scroll-mouse" aria-hidden="true"><div class="scroll-dot"></div></div>
-      <div class="hero-count">12 RTL modules · 16-cycle T1 · 106 checks · 7/7 Z3 BMC · ECP5 .bit · SKY130A .gds.</div>
+      <div class="hero-count">12 RTL modules · 17-cycle T1 · 106 checks · 7/7 Z3 BMC · ECP5 .bit · SKY130A .gds.</div>
     </section>
 
     <section id="chip-xray" class="xray-section" aria-label="Scroll-driven internal chip architecture cutaway">
@@ -167,7 +167,7 @@
                     <div class="xray-lid-etch">
                       <span class="xray-lid-kicker">VERILOG-2001/2005 · OPEN-SOURCE VERIFIED CORE</span>
                       <div class="xray-lid-title">NETCORE<span>-X1</span></div>
-                      <div class="xray-lid-sub">SINGLE-PIPE 512b AXI-STREAM · 16 KB ZERO-COPY BRAM · 16-CYCLE T1</div>
+                      <div class="xray-lid-sub">SINGLE-PIPE 512b AXI-STREAM · 16 KB ZERO-COPY BRAM · 17-CYCLE T1</div>
                       <div class="xray-lid-meta">
                         <span>LFE5U-85F-6CABGA381 (.bit)</span>
                         <span>SKY130A 130nm BLOCKS (.gds)</span>
@@ -229,7 +229,7 @@
         <div class="concept-card">
           <div class="concept-card-head">
             <span class="badge badge-warn">PROBLEM → DECISION</span>
-            <h3 class="concept-title">From Slideware Draft to Hardened v5 Core</h3>
+            <h3 class="concept-title">From Slideware Draft to Hardened v8 Core</h3>
           </div>
           <p class="concept-lead">Every block in NetCore-X1 must compile in open-source tools, synthesize cleanly, pass Z3 BMC, and expose exact limits rather than marketing estimates.</p>
           <div class="evo-list">
@@ -249,7 +249,7 @@
               <span class="evo-key">Parser &amp; Carry</span>
               <span class="evo-old">1-cyc mux + fold2 + 668 CCU2C</span>
               <span class="evo-arrow" aria-hidden="true">→</span>
-              <span class="evo-new">2-stg CSA + barrel LPM + explicit loops (524 CCU2C)</span>
+              <span class="evo-new">2-stg CSA + barrel LPM + explicit loops (487 CCU2C)</span>
             </div>
             <div class="evo-row">
               <span class="evo-key">ACL TCAM</span>
@@ -270,16 +270,16 @@
               <span class="evo-new">16 KB (256×512b, 9,216 B jumbo) · still 15 DP16KD</span>
             </div>
             <div class="evo-row">
-              <span class="evo-key">CDC &amp; CMD (v5)</span>
+              <span class="evo-key">CDC &amp; CMD (v8)</span>
               <span class="evo-old">Shared cmd_reg (51 high-fanout nets)</span>
               <span class="evo-arrow" aria-hidden="true">→</span>
-              <span class="evo-new">32 DPR16X4 + split per-table cmd (cfg_clk 133.49 MHz)</span>
+              <span class="evo-new">32 DPR16X4 + FWFT desc DPRAM (cfg_clk 150.69 MHz)</span>
             </div>
             <div class="evo-row">
               <span class="evo-key">.bit &amp; .gds</span>
               <span class="evo-old">No bitstream or ASIC layout</span>
               <span class="evo-arrow" aria-hidden="true">→</span>
-              <span class="evo-new">ECP5 .bit (762 KB) + SKY130A .gds (Parser 0 ANT)</span>
+              <span class="evo-new">ECP5 .bit (755 KB) + SKY130A .gds (Parser 0 ANT)</span>
             </div>
           </div>
         </div>
@@ -348,7 +348,7 @@
         </div>
         <div class="goal-col">
           <span class="goal-k">HONEST BOUNDARY</span>
-          <p>CMAC/RS-FEC, PCIe DMA, ciphers, CMS telemetry, and VOQ sit outside the 512b AXI-S boundary. ECP5-85F post-route Fmax is <strong>133.49 MHz cfg_clk (PASS) / 42.05 MHz clk</strong> (<code>1.35 ns</code> logic, <code>phv→u_tcam</code> net); full-chip SKY130 .gds needs 16× 1 KB SRAM macros.</p>
+          <p>CMAC/RS-FEC, PCIe DMA, ciphers, CMS telemetry, and VOQ sit outside the 512b AXI-S boundary. ECP5-85F post-route Fmax is <strong>150.69 MHz cfg_clk (PASS) / 55.73 MHz clk</strong> (<code>1.35 ns</code> logic, <code>phv→u_tcam</code> net); full-chip SKY130 .gds needs 16× 1 KB SRAM macros.</p>
         </div>
       </div>
     </section>
@@ -427,7 +427,7 @@
       <hgroup class="band-header">
         <span class="eyebrow">03 · ARCHITECTURE DEEP DIVE</span>
         <h2 class="band-h2">Bitfields, timing &amp; boundaries.</h2>
-        <h3 class="band-h3">Exact offsets from <code>rtl/netcore_pkg.vh</code>, cycle-by-cycle valid alignment measured at 16 cycles (2-stg parser, 3-stg LPM), FWFT DPRAM CDC protocol, and honest boundaries.</h3>
+        <h3 class="band-h3">Exact offsets from <code>rtl/netcore_pkg.vh</code>, cycle-by-cycle valid alignment measured at 17 cycles (2-stg parser, 3-stg LPM), FWFT DPRAM CDC protocol, and honest boundaries.</h3>
       </hgroup>
 
       <div class="deep-shell">
@@ -462,7 +462,7 @@
       <div class="demo-stack">
         <article class="demo-stage" id="simDemo">
           <div class="stage-toolbar">
-            <span class="stage-label">netcore_x1_top · 16-cycle datapath simulator (synced with Node Graph)</span>
+            <span class="stage-label">netcore_x1_top · 17-cycle datapath simulator (synced with Node Graph)</span>
             <div class="toolbar-actions">
               <button class="btn btn-primary" id="copySimBtn" type="button" style="height:32px;font-size:0.75rem;">Copy JSON</button>
               <button class="btn-ghost btn-icon" id="resetSimBtn" type="button" aria-label="Reset packet" title="Reset">
@@ -585,12 +585,12 @@
         <article class="demo-stage" id="fpga">
           <div class="stage-toolbar">
             <span class="stage-label">yosys 0.33 + nextpnr-ecp5 + ecppack + LibreLane SKY130A</span>
-            <span class="badge badge-ok" id="pnrBadge">v5 · 133.5 cfg · .bit + .gds</span>
+            <span class="badge badge-ok" id="pnrBadge">v8 · 150.7 cfg · .bit + .gds</span>
           </div>
           <div class="stage-body">
             <div class="stage-head">
               <h3 class="stage-title">ECP5-85F (.bit) &amp; SKY130A (.gds) Evolution</h3>
-              <p class="stage-sub">6-stage progression: Baseline → BRAM v1 → v2 → v3 → v4 → <strong>Hardened v5</strong> (<code>17,346 LUT4</code>, <code>524 CCU2C</code>, <code>771.5 MB</code> RAM, <code>cfg 133.49 MHz</code>, <code>762 KB .bit</code>, SKY130A Parser <code>0 ANT</code>).</p>
+              <p class="stage-sub">8-stage progression: Baseline → BRAM v1 → v2 → v3 → v4 → v6c → v7b → <strong>Hardened v8</strong> (<code>17,941 LUT4</code>, <code>487 CCU2C</code>, <code>794.21 MB</code> RAM, <code>cfg 150.69 MHz</code>, <code>755 KB .bit</code>, SKY130A Parser <code>0 ANT</code>).</p>
             </div>
             <div class="tabs-list" role="tablist" id="fpgaTabs">
               <button class="tab-btn" role="tab" aria-selected="true" data-fpga="bars">Utilization Diff</button>
@@ -627,13 +627,13 @@
 
         <article class="demo-stage" id="verification">
           <div class="stage-toolbar">
-            <span class="stage-label">reports/verification_report.md · 2026-12-30 (v5)</span>
+            <span class="stage-label">reports/verification_report.md · 2026-12-30 (v8)</span>
             <span class="badge badge-ok">106 PASS · 7/7 Z3</span>
           </div>
           <div class="stage-body">
             <div class="stage-head">
               <h3 class="stage-title">Verification &amp; Proof Matrix</h3>
-              <p class="stage-sub">Honest comparison across <code>3c41ec4</code>, BRAM v1, v2, v3, v4, and 2026-12-30 Hardened v5 — tracked in <code>design_state.json</code> (v1.5) with every number from executed tools.</p>
+              <p class="stage-sub">Honest comparison across <code>3c41ec4</code>, BRAM v1, v2, v3, v4, and 2026-12-30 Hardened v8 — tracked in <code>design_state.json</code> (v1.5) with every number from executed tools.</p>
             </div>
             <div class="tabs-list" role="tablist" id="verifyTabs">
               <button class="tab-btn" role="tab" aria-selected="true" data-verify="current">Current Proofs</button>
