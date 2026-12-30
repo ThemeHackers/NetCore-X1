@@ -28,7 +28,7 @@
 `define TCAM_ENTRY_W    4
 `define TCAM_IDX_W      6
 `define TCAM_KEY_W      56
-`define TCAM_LATENCY    4
+`define TCAM_LATENCY    5
 
 `define LPM_DEPTH       16
 `define LPM_IDX_W       4

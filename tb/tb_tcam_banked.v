@@ -128,7 +128,7 @@ module tb_tcam_banked;
 
         lookup(32'h0A000001, 16'd80, 8'd6, lat);
         $display("lookup1 lat=%0d hit=%b op=%0d idx=%0d", lat, hit_o, op_o, index_o);
-        check(lat == 2, "T3a TCAM 3-stage result ready 2 edges after sample");
+        check(lat == 3, "T3a TCAM 4-stage result ready 3 edges after sample");
         check(hit_o === 1'b1 && index_o === {2'd0, 4'd5} && op_o === `OP_DROP,
               "T3a cross-bank lowest index wins");
 
@@ -141,7 +141,7 @@ module tb_tcam_banked;
               "T3c intra-group lowest offset wins");
 
         lookup(32'h0A000099, 16'd1, 8'd17, lat);
-        check(hit_o === 1'b0 && lat == 2, "T3d miss returns valid with hit=0");
+        check(hit_o === 1'b0 && lat == 3, "T3d miss returns valid with hit=0");
 
         write_entry(1'b0, 2'd1, 4'd1, 32'h0A000003, 16'd53, 8'd17, 1'b0, `OP_DROP, 2'b00);
         lookup(32'h0A000003, 16'd53, 8'd17, lat);

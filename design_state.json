@@ -2,10 +2,10 @@
   "format_version": "1.5",
   "design_name": "NetCore-X1",
   "created_at": "2026-12-27T00:00:00Z",
-  "updated_at": "2026-12-30T02:20:00Z",
-  "cross_domain_iteration_count": 5,
+  "updated_at": "2026-12-30T07:35:00Z",
+  "cross_domain_iteration_count": 6,
   "arch_refinement_iteration_count": 4,
-  "pipeline_session_id": "v5-split-cmd-barrel-lpm-antenna-xray",
+  "pipeline_session_id": "v6c-tcam-bank-key-dup",
   "pipeline_config": {
     "max_cross_domain_iterations": 10,
     "max_arch_refinement_iterations": 5,
@@ -22,15 +22,15 @@
   "approved_checkpoints": [
     {
       "stage": "rtl-design",
-      "scope": "hardened_v5_split_cmd_barrel_lpm"
+      "scope": "hardened_v6c_tcam_bank_key_dup"
     },
     {
       "stage": "formal",
-      "scope": "hardened_v5_split_cmd_barrel_lpm"
+      "scope": "hardened_v6c_tcam_bank_key_dup"
     },
     {
       "stage": "verification",
-      "scope": "hardened_v5_split_cmd_barrel_lpm"
+      "scope": "hardened_v6c_tcam_bank_key_dup"
     }
   ],
   "constraints": {
@@ -48,7 +48,7 @@
   },
   "refinement_replay": null,
   "architecture": {
-    "selected_candidate": "hardened_v5_split_cmd_barrel_lpm",
+    "selected_candidate": "hardened_v6c_tcam_bank_key_dup",
     "microarch_doc": "docs/architecture.md",
     "signoff": true,
     "refinement_needed": false,
@@ -149,9 +149,28 @@
           "ECP5-85F router2 (seed=1, alpha=0.25, 71 iters, 277.48s): cfg_clk 133.49 MHz (+23.6% PASS), clk 42.05 MHz (logic cut 4.79 -> 1.35 ns, hops 81 -> 13; new cp0 is u_parser.phv -> u_tcam 13.91 ns net), 762 KB .bit",
           "SKY130A v5_sky130: parser 0/0 antenna (closed), lpm 2/2 antenna (-90%), 0 DRC, 0 LVS, 0 setup/hold vio @50 MHz"
         ],
+        "status": "rejected",
+        "rejection_reason": "Single 13.909 ns high-fanout net from u_parser.phv to 64 TCAM entries held clk at 42.05 MHz",
+        "evaluated_in_run": "2026-12-30-v5",
+        "fidelity": "cts_proxy"
+      },
+      {
+        "name": "hardened_v6c_tcam_bank_key_dup",
+        "profile": "balanced",
+        "freq_mhz": 49.63,
+        "area_um2": null,
+        "power_mw": null,
+        "risk": "low",
+        "assumptions": [
+          "Built on top of v6b (ord_head_slot_q in pkt_buffer_ctrl.v); added per-bank (* keep = 1 *) always s0_key_r (4x56=224 FF), s0_valid_r (4 FF), s0_shadow_r (4 FF) in tcam_acl_lookup.v",
+          "u_parser.phv max fanout cut to 4; s0_key_r avg load 45.4 (max 85); s0_shadow_r 112-113 loads/bank; TCAM_LATENCY 4 -> 5, T1 latency 16 -> 17 cycles",
+          "Core Yosys 0.33 + merge_ecp5_lsr.py: 47,903 cells (19,396 LUT4, 24,842 FF, 524 CCU2C, 746 L6MUX21, 2,348 PFUMX, 15 DP16KD, 32 DPR16X4, 0 DSP, 810.86 MB RAM)",
+          "ECP5-85F wrap router2 (seed=1, alpha=0.25, 171 iters, 265.67s, 0 overuse): clk 49.63 MHz (+18.0% vs v5; -0.151 ns slack at 50 MHz), cfg_clk 128.70 MHz (PASS), 837 KB .bit; u_parser.phv -> u_tcam removed from cp0",
+          "SKY130A not re-run in v6c; v5_sky130 block GDS results retained below as reference"
+        ],
         "status": "selected",
         "rejection_reason": null,
-        "evaluated_in_run": "2026-12-30-v5",
+        "evaluated_in_run": "2026-12-30-v6c",
         "pareto_optimal": true,
         "fidelity": "cts_proxy"
       }
@@ -163,7 +182,7 @@
     "stale_reason": null,
     "filelist": "rtl/filelist.f",
     "modules": 12,
-    "no_comment_files_checked": 38,
+    "no_comment_files_checked": 40,
     "no_comment_violations": 0,
     "verilator_warnings": 0,
     "iverilog_warnings": 0,
@@ -180,31 +199,31 @@
     "formal_proofs_total": 7,
     "scapy_vectors_passed": 7,
     "scapy_vectors_total": 7,
-    "t1_latency_cycles": 16,
+    "t1_latency_cycles": 17,
     "bmv2_p4_status": "SKIPPED (p4c and simple_switch not installed on host)"
   },
   "synthesis": {
     "signoff": true,
     "stale_reason": null,
     "tool": "Yosys 0.33 synth_ecp5 + merge_ecp5_lsr.py",
-    "core_total_cells": 43638,
-    "core_lut4": 17346,
-    "core_trellis_ff": 24475,
-    "core_l6mux21": 165,
-    "core_pfumx": 1081,
+    "core_total_cells": 47903,
+    "core_lut4": 19396,
+    "core_trellis_ff": 24842,
+    "core_l6mux21": 746,
+    "core_pfumx": 2348,
     "core_ccu2c": 524,
     "core_dp16kd": 15,
     "core_dpr16x4": 32,
     "core_dsp": 0,
-    "core_ctrl_sets": 391,
-    "core_lsr_merged": 5965,
-    "core_peak_ram_mb": 771.45,
-    "core_logfile_hash": "c118e4824b",
-    "wrap_total_cells": 44586,
-    "wrap_logfile_hash": "a923b541e2",
-    "bitstream_path": "build/netcore_x1_v5_ecp5_85f.bit",
-    "bitstream_bytes": 780578,
-    "bitstream_note": "25-pin DCCA timing wrapper bitstream; no board-specific .lpf pinout"
+    "core_ctrl_sets": 392,
+    "core_lsr_merged": 6332,
+    "core_peak_ram_mb": 810.86,
+    "core_logfile_hash": "94edf5faad",
+    "wrap_total_cells": 58945,
+    "wrap_logfile_hash": "585ecd7c6c",
+    "bitstream_path": "build/netcore_x1_v6c_ecp5_85f.bit",
+    "bitstream_bytes": 857039,
+    "bitstream_note": "25-pin DCCA timing wrapper bitstream; no board-specific .lpf pinout (ULX3S-85F last built in v6b with OSS CAD Suite 0.72)"
   },
   "dft": {
     "signoff": false,
@@ -215,20 +234,20 @@
     "signoff": false,
     "stale_reason": null,
     "tool": "nextpnr-ecp5 0.6 router2 (seed=1, placer-heap-alpha=0.25)",
-    "ecp5_clk_mhz": 42.05,
-    "ecp5_cfg_clk_mhz": 133.49,
+    "ecp5_clk_mhz": 49.63,
+    "ecp5_cfg_clk_mhz": 128.7,
     "ecp5_constraint_mhz": 50.0,
-    "ecp5_router2_iters": 71,
-    "ecp5_router2_time_s": 277.48,
-    "ecp5_wires": 565327,
+    "ecp5_router2_iters": 171,
+    "ecp5_router2_time_s": 265.67,
+    "ecp5_wires": 628990,
     "ecp5_overused": 0,
-    "ecp5_cp0_ns": 23.783,
-    "ecp5_cp0_logic_ns": 1.345,
-    "ecp5_cp0_routing_ns": 21.913,
-    "ecp5_cp0_hops": 13,
-    "ecp5_cp0_path": "u_dut.u_core.u_parser.phv_TRELLIS_FF_Q_5 -> 13.909 ns route -> u_dut.u_core.u_tcam.gen_l2_bank[0].g3",
-    "ecp5_cross_cfg_to_clk_ns": 1.34,
-    "ecp5_cross_clk_to_cfg_ns": 1.52,
+    "ecp5_cp0_ns": 20.151,
+    "ecp5_cp0_logic_ns": 7.748,
+    "ecp5_cp0_routing_ns": 12.403,
+    "ecp5_cp0_hops": 121,
+    "ecp5_cp0_path": "u_dut.u_core.u_stage2.dly2_TRELLIS_FF_Q_50 -> new_ttl_CCU2C chain -> u_dut.u_core.u_stage2.out_desc_TRELLIS_FF_Q_1.DI",
+    "ecp5_cross_cfg_to_clk_ns": 1.24,
+    "ecp5_cross_clk_to_cfg_ns": 1.5,
     "sky130_blocks_closed_at_50mhz": 2
   },
   "pd": {
@@ -290,35 +309,35 @@
   },
   "fix_requests": [
     {
-      "id": "FR-V6-001",
-      "created_at": "2026-12-30T02:20:00Z",
-      "updated_at": "2026-12-30T02:20:00Z",
+      "id": "FR-V7-001",
+      "created_at": "2026-12-30T07:35:00Z",
+      "updated_at": "2026-12-30T07:35:00Z",
       "created_by": "sta-orchestrator",
       "failure_class": "timing",
       "retry_strategy": "refine",
       "route_to": "rtl-design",
-      "test_name": "nextpnr-ecp5 v5 post-route clk Fmax",
-      "property_or_assertion": "clk >= 50.00 MHz on LFE5U-85F-6CABGA381",
+      "test_name": "nextpnr-ecp5 v6c post-route clk Fmax",
+      "property_or_assertion": "clk >= 50.00 MHz on LFE5U-85F-6CABGA381 (Yosys 0.33 / nextpnr 0.6)",
       "seed": 1,
       "waveform_path": null,
-      "log_path": "build/pnr_ecp5_report_v5_s1_a25.json",
+      "log_path": "build/pnr_ecp5_report_v6c_s1_a25.json",
       "suspected_rtl": {
-        "module": "netcore_parser_512b / tcam_acl_lookup",
-        "signal": "u_parser.phv -> 64x u_tcam bank comparators",
-        "file": "rtl/tcam_acl_lookup.v",
-        "line_range": "1-165"
+        "module": "netcore_ma_stage2_lpm",
+        "signal": "dly2 -> new_ttl_CCU2C chain -> out_desc",
+        "file": "rtl/netcore_ma_stage2_lpm.v",
+        "line_range": "1-116"
       },
-      "summary": "After v5 eliminated cmd_reg -> u_crypto.vld_mem and cut cp0 logic to 1.345 ns, a single 13.909 ns high-fanout net from u_parser.phv to 64 TCAM entries limits clk to 42.05 MHz",
-      "expected_behavior": "Duplicate 56-bit TCAM lookup key registers per bank (4 copies x 16 entries) to clear 50.00 MHz on ECP5-85F",
-      "observed_behavior": "clk = 42.05 MHz (23.783 ns: 1.345 ns logic, 21.913 ns routing, 13 hops)",
-      "session_id": "v5-split-cmd-barrel-lpm-antenna-xray",
+      "summary": "After v6c eliminated u_parser.phv -> u_tcam completely from cp0 (+18.0% clk: 42.05 -> 49.63 MHz), u_stage2 RFC 1624 checksum/TTL-1 CCU2C chain sits 0.151 ns short of 50.00 MHz",
+      "expected_behavior": "Clear 50.00 MHz on ECP5-85F under Yosys 0.33 / nextpnr-ecp5 0.6",
+      "observed_behavior": "clk = 49.63 MHz (20.151 ns: 7.748 ns logic, 12.403 ns routing, 121 hops)",
+      "session_id": "v6c-tcam-bank-key-dup",
       "status": "open",
       "rtl_response": null,
       "history": [
         {
           "from_status": null,
           "to_status": "open",
-          "note": "Opened after v5 cleared FR-V5-001 (cmd_reg -> u_crypto) completely from cp0"
+          "note": "Opened after v6c resolved FR-V6-001 (u_parser.phv -> u_tcam) completely"
         }
       ]
     },
@@ -501,6 +520,41 @@
         { "from_status": null, "to_status": "open" },
         { "from_status": "open", "to_status": "fixed" }
       ]
+    },
+    {
+      "id": "FR-V6-001",
+      "created_at": "2026-12-30T02:20:00Z",
+      "updated_at": "2026-12-30T07:35:00Z",
+      "created_by": "sta-orchestrator",
+      "failure_class": "timing",
+      "retry_strategy": "refine",
+      "route_to": "rtl-design",
+      "test_name": "nextpnr-ecp5 v5 post-route clk Fmax",
+      "property_or_assertion": "Eliminate high-fanout u_parser.phv -> 64x u_tcam net from cp0",
+      "seed": 1,
+      "waveform_path": null,
+      "log_path": "build/pnr_ecp5_report_v6c_s1_a25.json",
+      "suspected_rtl": {
+        "module": "netcore_parser_512b / tcam_acl_lookup",
+        "signal": "u_parser.phv -> 64x u_tcam bank comparators",
+        "file": "rtl/tcam_acl_lookup.v",
+        "line_range": "1-188"
+      },
+      "summary": "Single 13.909 ns high-fanout net from u_parser.phv to 64 TCAM entries held v5 clk to 42.05 MHz",
+      "expected_behavior": "Duplicate 56-bit TCAM lookup key registers per bank (4 copies x 16 entries) to eliminate u_parser.phv -> u_tcam from cp0",
+      "observed_behavior": "Resolved in v6c: (* keep = 1 *) always preserved 4x56 s0_key_r (avg 45.4 loads, max 85), 4x s0_valid_r, and 4x s0_shadow_r; u_parser.phv max fanout cut to 4 and removed from cp0; clk jumped 42.05 -> 49.63 MHz (+18.0%), 0.151 ns short of 50 MHz (new bottleneck tracked as FR-V7-001)",
+      "session_id": "v6c-tcam-bank-key-dup",
+      "status": "fixed",
+      "rtl_response": {
+        "fixed_at": "2026-12-30T07:35:00Z",
+        "diff_summary": "Added per-bank (* keep = 1 *) always s0_key_r, s0_valid_r, and s0_shadow_r registers in gen_l1_bank; bumped TCAM_LATENCY 4 -> 5 (T1 16 -> 17 cyc) and updated tb/formal/run_formal",
+        "files_changed": ["rtl/tcam_acl_lookup.v", "rtl/netcore_pkg.vh", "tb/tb_tcam_banked.v", "tb/tb_stage1_acl.v", "tb/tb_netcore_x1_top.v", "formal/formal_stage1_acl.v", "scripts/run_formal.py"],
+        "commit_ref": "working-tree-v6c"
+      },
+      "history": [
+        { "from_status": null, "to_status": "open" },
+        { "from_status": "open", "to_status": "fixed" }
+      ]
     }
   ],
   "history": [
@@ -575,6 +629,15 @@
       "retry_strategy": "refine",
       "suggested_next_step": "loop_back_to:rtl-design",
       "summary": "Split cmd_reg + barrel-shift LPM + explicit loops cut CCU2C 668 -> 524, core cells 44,138 -> 43,638, Yosys RAM 814.5 -> 771.45 MB, router2 92 -> 71 iters (277.48s), cfg_clk 108.03 -> 133.49 MHz; clk=42.05 MHz (logic 1.35 ns, 13 hops; new cp0 is u_parser.phv -> u_tcam 13.91 ns net)"
+    },
+    {
+      "stage": "sta",
+      "run": "hardened_v6c_tcam_bank_key_dup",
+      "confidence": "high",
+      "failure_class": "timing",
+      "retry_strategy": "refine",
+      "suggested_next_step": "loop_back_to:rtl-design",
+      "summary": "Per-bank (* keep = 1 *) always s0_key_r/s0_valid_r/s0_shadow_r (4x58=232 FFs, TCAM_LATENCY=5, T1=17 cyc) eliminated u_parser.phv -> u_tcam from cp0 (max fanout 4), lifted clk 42.05 -> 49.63 MHz (+18.0%, -0.151 ns slack at 50 MHz), cfg_clk 128.70 MHz PASS, 837 KB .bit (Yosys 0.33 / nextpnr 0.6); new cp0 is u_stage2.dly2 -> new_ttl_CCU2C -> out_desc (20.151 ns, 121 hops)"
     }
   ]
 }

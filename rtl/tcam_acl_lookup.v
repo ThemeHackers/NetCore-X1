@@ -38,22 +38,45 @@ module tcam_acl_lookup #(
 
     assign active_shadow_o = active_shadow;
 
+    wire                      s0_valid_0;
+    wire                      s0_shadow_0;
     wire [BANKS*GROUPS-1:0]   l1_hit_c;
     wire [BANKS*GROUPS*2-1:0] l1_idx_c;
 
     genvar gb, gg;
     generate
         for (gb = 0; gb < BANKS; gb = gb + 1) begin : gen_l1_bank
-            for (gg = 0; gg < GROUPS; gg = gg + 1) begin : gen_l1_grp
-                wire [6:0] a0 = {active_shadow, gb[1:0], gg[1:0], 2'd0};
-                wire [6:0] a1 = {active_shadow, gb[1:0], gg[1:0], 2'd1};
-                wire [6:0] a2 = {active_shadow, gb[1:0], gg[1:0], 2'd2};
-                wire [6:0] a3 = {active_shadow, gb[1:0], gg[1:0], 2'd3};
+            reg [KEY_W-1:0] s0_key_r;
+            reg             s0_valid_r;
+            reg             s0_shadow_r;
 
-                wire m0 = lookup_valid && valid_mem[a0] && (((key_mem[a0] ^ lookup_key) & mask_mem[a0]) == {KEY_W{1'b0}});
-                wire m1 = lookup_valid && valid_mem[a1] && (((key_mem[a1] ^ lookup_key) & mask_mem[a1]) == {KEY_W{1'b0}});
-                wire m2 = lookup_valid && valid_mem[a2] && (((key_mem[a2] ^ lookup_key) & mask_mem[a2]) == {KEY_W{1'b0}});
-                wire m3 = lookup_valid && valid_mem[a3] && (((key_mem[a3] ^ lookup_key) & mask_mem[a3]) == {KEY_W{1'b0}});
+            (* keep = 1 *) always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    s0_key_r    <= {KEY_W{1'b0}};
+                    s0_valid_r  <= 1'b0;
+                    s0_shadow_r <= 1'b0;
+                end else begin
+                    s0_key_r    <= lookup_key;
+                    s0_valid_r  <= lookup_valid;
+                    s0_shadow_r <= active_shadow;
+                end
+            end
+
+            if (gb == 0) begin : gen_s0_meta
+                assign s0_valid_0  = s0_valid_r;
+                assign s0_shadow_0 = s0_shadow_r;
+            end
+
+            for (gg = 0; gg < GROUPS; gg = gg + 1) begin : gen_l1_grp
+                wire [6:0] a0 = {s0_shadow_r, gb[1:0], gg[1:0], 2'd0};
+                wire [6:0] a1 = {s0_shadow_r, gb[1:0], gg[1:0], 2'd1};
+                wire [6:0] a2 = {s0_shadow_r, gb[1:0], gg[1:0], 2'd2};
+                wire [6:0] a3 = {s0_shadow_r, gb[1:0], gg[1:0], 2'd3};
+
+                wire m0 = s0_valid_r && valid_mem[a0] && (((key_mem[a0] ^ s0_key_r) & mask_mem[a0]) == {KEY_W{1'b0}});
+                wire m1 = s0_valid_r && valid_mem[a1] && (((key_mem[a1] ^ s0_key_r) & mask_mem[a1]) == {KEY_W{1'b0}});
+                wire m2 = s0_valid_r && valid_mem[a2] && (((key_mem[a2] ^ s0_key_r) & mask_mem[a2]) == {KEY_W{1'b0}});
+                wire m3 = s0_valid_r && valid_mem[a3] && (((key_mem[a3] ^ s0_key_r) & mask_mem[a3]) == {KEY_W{1'b0}});
 
                 assign l1_hit_c[gb*GROUPS+gg] = m0 | m1 | m2 | m3;
                 assign l1_idx_c[(gb*GROUPS+gg)*2 +: 2] = m0 ? 2'd0 :
@@ -124,8 +147,8 @@ module tcam_acl_lookup #(
             index_o       <= {`TCAM_IDX_W{1'b0}};
             valid_o       <= 1'b0;
         end else begin
-            l1_valid   <= lookup_valid;
-            l1_shadow  <= active_shadow;
+            l1_valid   <= s0_valid_0;
+            l1_shadow  <= s0_shadow_0;
             l1_grp_hit <= l1_hit_c;
             l1_grp_idx <= l1_idx_c;
 

@@ -417,7 +417,7 @@ module tb_netcore_x1_top;
         wait_cap(base_c + 1);
         $display("T1 latency(cycles)=%0d offload=%b egress=%0d", lat_obs, dbg_off, dbg_egr);
         exp_cs = ip_csum_f(32'h0A000001, 32'h0A000005, 8'd63, 8'd6, 16'h1234, 16'd40, 16'h4000);
-        check(lat_obs == 16, "T1 latency is 16 cycles (2-stg parser, 3-stg LPM)");
+        check(lat_obs == 17, "T1 latency is 17 cycles (2-stg parser, 4-stg TCAM, 3-stg LPM)");
         check(n_cap == base_c + 1 && cap_last[base_c & 511] === 1'b1, "T1 output beat + tlast");
         check(cap[base_c & 511][511 -: 48] === 48'h66778899AABB && cap[base_c & 511][463 -: 48] === 48'h001122334455,
               "T1 zero-copy MAC swap on beat0");

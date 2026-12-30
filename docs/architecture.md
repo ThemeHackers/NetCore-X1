@@ -11,7 +11,7 @@ This repository implements a synthesizable, open-source-verifiable **Verilog-200
 | 100GbE 64B worst-case line rate | 148.81 Mpps | `100e9 / ((64 + 20) * 8)` (64B frame + 7B preamble + 1B SFD + 12B IFG) |
 | Core peak header rate @ 250 MHz | 250 Mpps (1 pkt/cycle beat-0) | `1.68x` headroom over 100GbE 64B line rate |
 | Open-source ASIC note | ~50–150 MHz typical (not 250 MHz) | Typical SKY130 (130 nm) / IHP SG13G2 (130 nm BiCMOS) digital speeds; KB-scale SRAM macros |
-| ACL TCAM (register-based) | 4 banks × 16 entries = 64 active rules (×2 shadow sets = 128 total) | Synthesizable in Yosys; balanced 3-stage 4-to-1 priority tree (`TCAM_LATENCY = 4`) |
+| ACL TCAM (register-based) | 4 banks × 16 entries = 64 active rules (×2 shadow sets = 128 total) | Synthesizable in Yosys; per-bank `s0` key/valid/shadow regs + balanced 3-stage priority tree (`TCAM_LATENCY = 5`) |
 | LPM table (3-stage pipelined) | 16 IPv4 prefixes (plen 0–32) | Unpacked registers, precomputed masks, **3 registered stages (`LPM_LATENCY = 3`)** with atomic Stage-0 snapshot |
 | Policy-tag exact table | 16 `{dst_ip, dport}` entries | Sets tag bit 0 only; no cipher engine |
 | Packet buffer (zero-copy) | `256` beats × `512b` = **`16,384 B` (`16 KB`)**, `16` slots | Store-and-forward (`15 DP16KD`); fits IEEE **`9,000 B / 9,216 B` jumbo (`144` beats)** & exact `16,384 B`; `>16,384 B` aborts cleanly |
@@ -80,8 +80,8 @@ Measured Yosys 0.33 & `nextpnr-ecp5` results are recorded in [verification_repor
 | `rtl/rst_sync.v` | `rst_sync` | per-domain | Async-assert / sync-deassert 2-FF reset synchronizer |
 | `rtl/cdc_async_fifo.v` | `cdc_async_fifo` | `cfg_clk` → `clk` | Sync-read SDP RAM (`32 DPR16X4`) + 1-word FWFT output reg (`17` total), Gray-code 2-FF sync |
 | `rtl/netcore_parser_512b.v` | `netcore_parser_512b` | `clk` | **2-stage (`lat=2`)**, `p0_*_r` (`238` FFs), `3:2` CSA, single-fold `==17'h0FFFF`, shared `s_keep_cnt`, 802.1Q +4B, QinQ drop |
-| `rtl/tcam_acl_lookup.v` | `tcam_acl_lookup` | `clk` | `4×16` banked TCAM, 2 shadows, balanced 3-stage priority tree (`TCAM_LATENCY = 4`) |
-| `rtl/netcore_ma_stage1_acl.v` | `netcore_ma_stage1_acl` | `clk` | Delay-match (`4`), TTL <= 1 early drop, drop-lock, ACL OR-mask |
+| `rtl/tcam_acl_lookup.v` | `tcam_acl_lookup` | `clk` | `4×16` banked TCAM, 2 shadows, per-bank `s0` key/valid/shadow regs (`(* keep = 1 *) always`) + 3-stage priority tree (`TCAM_LATENCY = 5`) |
+| `rtl/netcore_ma_stage1_acl.v` | `netcore_ma_stage1_acl` | `clk` | Delay-match (`5`), TTL <= 1 early drop, drop-lock, ACL OR-mask |
 | `rtl/lpm_ipv4_lookup.v` | `lpm_ipv4_lookup` | `clk` | `16` unpacked prefixes, precomputed masks, **3 registered stages (`LPM_LATENCY = 3`)**, atomic Stage-0 snapshot |
 | `rtl/netcore_ma_stage2_lpm.v` | `netcore_ma_stage2_lpm` | `clk` | Delay-match (`dly0..dly2`, `LPM_LATENCY = 3`), MAC swap, TTL-1, RFC 1624 csum, `DESC_VLAN` passthrough |
 | `rtl/crypto_policy_exact.v` | `crypto_policy_exact` | `clk` | `16` unpacked exact `{dst_ip, dport}` entries, parallel `|match_vec`, gated by `lookup_l4_valid` |

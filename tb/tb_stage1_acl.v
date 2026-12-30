@@ -80,7 +80,7 @@ module tb_stage1_acl;
             in_cyc = cyc;
             @(negedge clk);
             in_valid = 1'b0;
-            repeat (2) @(posedge clk);
+            repeat (3) @(posedge clk);
             @(negedge clk);
             tcam_valid   = 1'b1;
             tcam_hit     = thit;
@@ -116,7 +116,7 @@ module tb_stage1_acl;
 
         run_case(mkphv(8'd64, 1'b0, 1'b0, 2'b00), 1'b1, `OP_OFFLOAD, 2'b10, r, lat);
         $display("S1 lat=%0d flags=%b drop=%b", lat, r[`PHV_OFFLOAD +: 2], r[`PHV_DROP]);
-        check(lat == 3, "S1 stage1 latency 3 edges after sample");
+        check(lat == 4, "S1 stage1 latency 4 edges after sample");
         check(r[`PHV_OFFLOAD +: 2] === 2'b10 && r[`PHV_DROP] === 1'b0, "S1 anomaly offload OR applied");
 
         run_case(mkphv(8'd64, 1'b0, 1'b0, 2'b01), 1'b1, `OP_OFFLOAD, 2'b10, r, lat);

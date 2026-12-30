@@ -108,3 +108,35 @@ Macro-free core blocks signed off via `ghcr.io/librelane/librelane:2.4.2` (`sky1
 - **`ecp5_timing_wrap` (`build/netcore_x1_v6b_ecp5_85f.bit`, `726 KB`):** `LUT4 17,732`, `TRELLIS_FF 25,294`, `CCU2C 363`, `DP16KD 15`. Post-route `clk = 58.46 MHz` (`PASS` at `50 MHz`, `cp0 = 17.107 ns`, `1.908 ns` logic, `14.674 ns` routing, `19` hops) and `cfg_clk = 126.23 MHz` (`PASS`). `0` errors.
 - **`ULX3S-85F` (`build/netcore_x1_v6b_ulx3s_85f.bit`, `720 KB`):** `LUT4 17,753`, `TRELLIS_FF 25,041`, `CCU2C 341`, `DP16KD 15`, `EHXPLLL 1`, `TRELLIS_IO 11`. Post-route `clk_100 = 114.98 MHz` (`PASS` at `100 MHz`, `cp0 = 8.697 ns`) and `clk_50 = 60.26 MHz` (`PASS` at `50 MHz`, `cp1 = 16.595 ns` from `u_buf.len_beats_mem` to `u_buf.beat_mem`, `0.236 ns` logic, `15.410 ns` routing, `5` hops). `0` errors.
 - **Note:** these Fmax numbers come from the newer OSS CAD Suite above, not from the Yosys `0.33` runs in Sections 3-4; `FR-V6-001` (TCAM key duplication) was not changed in this rebuild.
+
+## 8. v6c / FR-V6-001 Rebuild (2026-12-30, Ubuntu 24.04 Apt Toolchain)
+
+Implemented `FR-V6-001` on top of `v6b` (`617137a`) using the exact same toolchain generation as Sections 1–6: `iverilog 12.0`, `verilator 5.020`, `yosys 0.33-5build2`, `z3 4.8.12`, `nextpnr-ecp5 0.6-3build5`, `ecppack 1.4-2build4`, and `/usr/bin/python3` `Scapy 2.5.0` (`p4c` / `simple_switch` still `MISSING`, BMv2 `SKIPPED`).
+
+- **RTL & testbench changes:**
+  - `rtl/tcam_acl_lookup.v`: Added per-bank `s0_key_r` (`56b`), `s0_valid_r` (`1b`), and `s0_shadow_r` (`1b`) inside `gen_l1_bank` (`4 × 58 = 232` FFs) driven by `(* keep = 1 *) always @(posedge clk or negedge rst_n)`. Aligned `l1_valid` / `l1_shadow` to `s0_valid_0` / `s0_shadow_0` via `if (gb == 0)`.
+  - `rtl/netcore_pkg.vh`: Bumped `TCAM_LATENCY` `4 → 5` (`netcore_ma_stage1_acl.v` already supports `5` via `dly3`/`w3`).
+  - Updated expected latency in `tb/tb_tcam_banked.v` (`lat = 3`), `tb/tb_stage1_acl.v` (`lat = 4`), `tb/tb_netcore_x1_top.v` (`T1 = 17` cycles), `formal/formal_stage1_acl.v` (`TCAM_LATENCY(5)`), and `scripts/run_formal.py` (`formal_stage1_acl` depth `8 → 10`).
+- **Yosys `0.33` anti-merge discovery:** Placing `(* keep = 1 *)` on the `reg` declarations did not stop `opt_merge`, which collapsed 3 of 4 banks into `gen_l1_bank[3]` (`55` FFs in wrap, `0` in core after merging with `u_stage1.dly0`). Moving `(* keep = 1 *)` onto the `always` block preserved all 4 banks cleanly in both core and wrapper netlists:
+  - `s0_key_r`: `{0: 56, 1: 56, 2: 56, 3: 56}` (`224` FFs; wrapper `avg = 45.4` loads, `max = 85` vs `183.7` / `334` collapsed)
+  - `s0_valid_r`: `{0: 1, 1: 1, 2: 1, 3: 1}` (`4` FFs)
+  - `s0_shadow_r`: `{0: 1, 1: 1, 2: 1, 3: 1}` (`4` FFs; `112–113` loads each vs `449` collapsed)
+  - `u_parser.phv` max fanout: **`4`** (high-fanout nets `>= 140` loads in wrapper dropped `55 → 17` vs the collapsed build).
+- **Functional & formal verification:**
+  - `check_no_comments.py .`: **PASS** (`40` files scanned, `0` violations).
+  - `iverilog -g2005 -Wall` & `verilator --lint-only -Wall --top-module netcore_x1_top`: **PASS** (`0` warnings, `0` errors, `0` `lint_off` pragmas).
+  - `yosys` RTL check (`build/yosys_top.log`): **PASS** (`3,502` RTL cells, `0` processes, `247.10 MB` peak, `36.15s` user, hash `be8693799a`).
+  - `scripts/run_formal.py` (`yosys-smtbmc -s z3 --unroll`): **PASS (7/7)** including `formal_stage1_acl` (`depth=10`).
+  - `make sim` (6 testbenches): **ALL PASS** (`106/106` checks; `T1 = 17` cycles, `beats=748 drops=9 aborts=3 tx_pkts=50`).
+  - `/usr/bin/python3 scripts/gen_test_vectors.py` (`Scapy 2.5.0`): **PASS** (`7/7` exact byte match, `errors=0`).
+- **ECP5-85F synthesis (`yosys 0.33` + `merge_ecp5_lsr.py`):**
+  - Core (`netcore_x1_top`, `build/yosys_ecp5.log`, hash `94edf5faad`, `141.04s` user, `810.86 MB` peak): raw `54,235` cells → merged **`47,903` cells** (`6,332` dup `LSR_LUT4` → `2` unique; `19,396 LUT4`, `24,842 TRELLIS_FF`, `524 CCU2C`, `746 L6MUX21`, `2,348 PFUMX`, `15 DP16KD`, `32 DPR16X4`, `0 DSP`, `CTRL_SETS=392`).
+  - Wrapper (`ecp5_timing_wrap`, `build/yosys_v6c_wrap.log`, hash `585ecd7c6c`, `142.88s` user, `867.38 MB` peak): raw `66,091` cells → merged **`58,945` cells** (`7,146` dup `LSR_LUT4` → `4` unique; `23,933 LUT4`, `25,654 TRELLIS_FF`, `524 CCU2C`, `2,835 L6MUX21`, `5,952 PFUMX`, `15 DP16KD`, `32 DPR16X4`, `0 DSP`, `CTRL_SETS=392`). *Note:* Yosys `0.33` ABC mapped `HEAD` standalone `tcam_acl_lookup` identically (`15,554 LUT4`, `4,318 PFUMX`, `2,288 L6MUX21`).
+- **Post-route STA & bitstream (`nextpnr-ecp5 0.6`, `router2`, `seed=1`, `alpha=0.25`, `--threads 4`, `--freq 50`):**
+  - `TRELLIS_COMB: 25,635 / 83,640 (30%)`, `TRELLIS_FF: 25,654 / 83,640 (30%)`, `DP16KD: 15 / 208 (7%)`; HeAP `97.01s`; `router2` `171` iters (`265.67s`), `628,990` wires, `overused=0`, `archfail=0`, checksum `0xfacdccc8`, `1 warning, 0 errors`.
+  - **`clk = 49.63 MHz` (`FAIL` at `50.00 MHz` by `0.151 ns` slack; `+18.0%` vs v5 `42.05 MHz`)** — **`u_parser.phv → u_tcam` is completely eliminated from `cp0`.** New `cp0` (`FR-V7-001`): `20.151 ns` (`7.748 ns` logic, `12.403 ns` routing, `121` hops) from `u_stage2.dly2_TRELLIS_FF_Q_50` through `new_ttl_CCU2C` carry chains into `u_stage2.out_desc_TRELLIS_FF_Q_1.DI`.
+  - **`cfg_clk = 128.70 MHz` (`PASS` at `50.00 MHz`)** — `cp1 = 7.8 ns` (`1.6 ns` logic, `6.1 ns` routing, `0.4 ns` setup at `u_cdc.mem.0.25$DPRAM_COMB0.WRE`).
+  - Cross-domain delays: `<async> -> cfg_clk: 7.06 ns`, `<async> -> clk: 13.78 ns`, `cfg_clk -> <async>: 2.87 ns`, `cfg_clk -> clk: 1.24 ns`, `clk -> <async>: 6.44 ns`, `clk -> cfg_clk: 1.50 ns`.
+  - Bitstream: `build/netcore_x1_v6c_ecp5_85f.bit` (**`857,039` bytes / `837 KB`** compressed). `ULX3S-85F` and SKY130A blocks were not rebuilt in this Yosys `0.33` pass (see Sections 5 and 7).
+- **Subtle semantic trade-off:** Adding `s0` shifts `cfg_we` visibility by 1 cycle relative to the `lookup_valid` sampling edge (`cfg_we` on the same edge as `lookup_valid` is now seen by `l1` on the following cycle); active-shadow swaps remain atomic because `s0_shadow_r` is sampled alongside `s0_key_r`.
+
