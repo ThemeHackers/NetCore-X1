@@ -2,7 +2,7 @@
   "format_version": "1.5",
   "design_name": "NetCore-X1",
   "created_at": "2026-12-27T00:00:00Z",
-  "updated_at": "2026-12-30T11:36:00Z",
+  "updated_at": "2026-12-30T12:10:00Z",
   "cross_domain_iteration_count": 8,
   "arch_refinement_iteration_count": 4,
   "pipeline_session_id": "v8-fwft-dpram-desc-fifo",
@@ -247,7 +247,7 @@
     "scapy_vectors_passed": 7,
     "scapy_vectors_total": 7,
     "t1_latency_cycles": 17,
-    "bmv2_p4_status": "PASS (11/11 untagged baseline, errors=0) via Docker p4lang/p4c:latest (p4c 1.2.5.20, simple_switch 1.15.9, scapy 2.5.0); native p4c/simple_switch MISSING"
+    "bmv2_p4_status": "PASS (16/16 incl. 802.1Q/QinQ/VLAN-ARP parity, 9/9 fwd byte-exact, 7/7 drops suppressed, errors=0) via Docker p4lang/p4c:latest (p4c 1.2.5.20, simple_switch 1.15.9, scapy 2.5.0); native p4c/simple_switch MISSING"
   },
   "synthesis": {
     "signoff": true,
@@ -842,6 +842,24 @@
       "retry_strategy": "none",
       "suggested_next_step": "proceed",
       "summary": "Pulled p4lang/p4c:latest (e4c25555e21e, 930 MB compressed / 4.24 GB disk; p4c 1.2.5.20, simple_switch 1.15.9, scapy 2.5.0). scripts/run_bmv2_check.py passed 11/11 untagged baseline cases (7/7 byte-exact forwarded, 4/4 drops suppressed, errors=0); native host p4c/simple_switch remain MISSING."
+    },
+    {
+      "stage": "verification",
+      "run": "v8_p4_bmv2_vlan_parity",
+      "confidence": "high",
+      "failure_class": "none",
+      "retry_strategy": "none",
+      "suggested_next_step": "proceed",
+      "summary": "Added vlan_t (0x8100->0x0800), parse_vlan (QinQ 0x8100/0x88A8 and VLAN-ARP dropped), and packet.emit(hdr.vlan) to p4/netcore_x1.p4 plus 5 test cases in scripts/bmv2_packet_diff.py. Verified 16/16 PASS (9/9 fwd byte-exact, 7/7 drops suppressed, errors=0) in Docker p4lang/p4c:latest."
+    },
+    {
+      "stage": "sta",
+      "run": "v8_ulx3s_85f_attempt",
+      "confidence": "high",
+      "failure_class": "timing",
+      "retry_strategy": "refine",
+      "suggested_next_step": "proceed",
+      "summary": "ULX3S-85F v8 synthesized cleanly (40,619 cells, 15,603 LUT4, 23,330 FF, 338 CCU2C, 66 DPR16X4, 15 DP16KD, 1 EHXPLLL, 565.22 MB RAM, hash bef73969e9). nextpnr-ecp5 0.6 router2 hit 540s timeout (s1_a25 iter=31 ov=2,141; s3_a25 iter=26 ov=2,850); v6b (nextpnr 0.11.1) remains last routed ULX3S-85F bitstream."
     }
   ]
 }

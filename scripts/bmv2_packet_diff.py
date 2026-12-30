@@ -29,7 +29,7 @@ def rfc1624(hc, m_old, m_new):
 
 def build_frame(dst_mac, src_mac, ethertype, src_ip, dst_ip, ttl, proto,
                 sport, dport, ident=0x1234, flags_frag=0x4000, payload_len=20,
-                corrupt_csum=False):
+                corrupt_csum=False, vlan_tci=None, qinq_outer=None):
     dst_b = bytes.fromhex(dst_mac)
     src_b = bytes.fromhex(src_mac)
     if proto == 6:
@@ -51,18 +51,30 @@ def build_frame(dst_mac, src_mac, ethertype, src_ip, dst_ip, ttl, proto,
     if corrupt_csum:
         csum ^= 0x0001
     ip_hdr = ip_hdr0[:10] + struct.pack("!H", csum) + ip_hdr0[12:] + bytes(src_ip) + bytes(dst_ip)
-    eth = dst_b + src_b + struct.pack("!H", ethertype)
+    if qinq_outer == 0x8100:
+        tci = vlan_tci if vlan_tci is not None else 0x0064
+        eth = dst_b + src_b + struct.pack("!HHHHH", 0x8100, tci, 0x8100, 0x0001, ethertype)
+    elif qinq_outer is not None:
+        tci = vlan_tci if vlan_tci is not None else 0x0064
+        eth = dst_b + src_b + struct.pack("!HHH", qinq_outer, tci, ethertype)
+    elif vlan_tci is not None:
+        eth = dst_b + src_b + struct.pack("!HHH", 0x8100, vlan_tci, ethertype)
+    else:
+        eth = dst_b + src_b + struct.pack("!H", ethertype)
     payload = bytes((0x40 + i) & 0xFF for i in range(payload_len))
     return eth + ip_hdr + l4 + payload
 
 
-def expected_after_forward(frame, ttl_old, proto):
+def expected_after_forward(frame, ttl_old, proto, has_vlan=False):
     out = bytearray(frame)
     out[0:6], out[6:12] = frame[6:12], frame[0:6]
-    hc = struct.unpack("!H", frame[24:26])[0]
+    ip_off = 18 if has_vlan else 14
+    ttl_off = ip_off + 8
+    csum_off = ip_off + 10
+    hc = struct.unpack("!H", frame[csum_off:csum_off + 2])[0]
     new_hc = rfc1624(hc, (ttl_old << 8) | proto, ((ttl_old - 1) << 8) | proto)
-    out[22] = ttl_old - 1
-    out[24:26] = struct.pack("!H", new_hc)
+    out[ttl_off] = ttl_old - 1
+    out[csum_off:csum_off + 2] = struct.pack("!H", new_hc)
     return bytes(out)
 
 
@@ -77,24 +89,29 @@ def main():
             os.remove(os.path.join(bmv2_dir, name))
 
     cases = [
-        ("T1_plain_tcp", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (10, 0, 0, 5), 64, 6, 1111, 1234), True, 64, 6, "0x0"),
-        ("T2_anomaly", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (10, 0, 0, 1), 64, 6, 2222, 80), True, 64, 6, "0x2"),
-        ("T2b_crypto", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (10, 0, 0, 1), 64, 6, 2222, 443), True, 64, 6, "0x1"),
-        ("T11_full_inline", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (10, 0, 0, 7), 64, 6, 2222, 8080), True, 64, 6, "0x3"),
-        ("T4_ttl1_drop", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (10, 0, 0, 1), 1, 6, 2222, 80), False, 1, 6, None),
-        ("T10_lpm_miss", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (192, 168, 1, 1), 64, 6, 2222, 80), False, 64, 6, None),
-        ("T5_arp_drop", build_frame("001122334455", "66778899AABB", 0x0806, (10, 0, 0, 1), (10, 0, 0, 2), 64, 6, 1, 2), False, 64, 6, None),
-        ("T_icmp", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (10, 0, 0, 6), 64, 1, 0, 0), True, 64, 1, "0x0"),
-        ("T_udp_mtu_1514", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (10, 0, 0, 5), 64, 17, 5300, 53, payload_len=1472), True, 64, 17, "0x0"),
-        ("T_ipv4_frag", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (10, 0, 0, 7), 64, 6, 2222, 8080, flags_frag=0x00B9), True, 64, 6, "0x0"),
-        ("T_bad_csum", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (10, 0, 0, 5), 64, 6, 1111, 1234, corrupt_csum=True), False, 64, 6, None),
+        ("T1_plain_tcp", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (10, 0, 0, 5), 64, 6, 1111, 1234), True, 64, 6, "0x0", False),
+        ("T2_anomaly", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (10, 0, 0, 1), 64, 6, 2222, 80), True, 64, 6, "0x2", False),
+        ("T2b_crypto", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (10, 0, 0, 1), 64, 6, 2222, 443), True, 64, 6, "0x1", False),
+        ("T11_full_inline", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (10, 0, 0, 7), 64, 6, 2222, 8080), True, 64, 6, "0x3", False),
+        ("T4_ttl1_drop", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (10, 0, 0, 1), 1, 6, 2222, 80), False, 1, 6, None, False),
+        ("T10_lpm_miss", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (192, 168, 1, 1), 64, 6, 2222, 80), False, 64, 6, None, False),
+        ("T5_arp_drop", build_frame("001122334455", "66778899AABB", 0x0806, (10, 0, 0, 1), (10, 0, 0, 2), 64, 6, 1, 2), False, 64, 6, None, False),
+        ("T_icmp", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (10, 0, 0, 6), 64, 1, 0, 0), True, 64, 1, "0x0", False),
+        ("T_udp_mtu_1514", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (10, 0, 0, 5), 64, 17, 5300, 53, payload_len=1472), True, 64, 17, "0x0", False),
+        ("T_ipv4_frag", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (10, 0, 0, 7), 64, 6, 2222, 8080, flags_frag=0x00B9), True, 64, 6, "0x0", False),
+        ("T_bad_csum", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (10, 0, 0, 5), 64, 6, 1111, 1234, corrupt_csum=True), False, 64, 6, None, False),
+        ("VLAN1_8021q_tcp", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (10, 0, 0, 5), 64, 6, 1111, 1234, vlan_tci=0x0064), True, 64, 6, "0x0", True),
+        ("VLAN2_8021q_full", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (10, 0, 0, 7), 64, 6, 2222, 8080, vlan_tci=0x2123), True, 64, 6, "0x3", True),
+        ("VLAN3_qinq_8100", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (10, 0, 0, 5), 64, 6, 1111, 1234, vlan_tci=0x0064, qinq_outer=0x8100), False, 64, 6, None, False),
+        ("VLAN4_qinq_88a8", build_frame("001122334455", "66778899AABB", 0x0800, (10, 0, 0, 1), (10, 0, 0, 5), 64, 6, 1111, 1234, vlan_tci=0x0064, qinq_outer=0x88A8), False, 64, 6, None, False),
+        ("VLAN5_arp_drop", build_frame("001122334455", "66778899AABB", 0x0806, (10, 0, 0, 1), (10, 0, 0, 2), 64, 6, 1, 2, vlan_tci=0x0064), False, 64, 6, None, False),
     ]
 
     in_pcap = os.path.join(bmv2_dir, "0_in.pcap")
     out_pcap = os.path.join(bmv2_dir, "7_out.pcap")
     writer = RawPcapWriter(in_pcap, linktype=1)
     writer._write_header(None)
-    for _, raw, _, _, _, _ in cases:
+    for _, raw, _, _, _, _, _ in cases:
         writer._write_packet(raw)
     writer.close()
 
@@ -183,8 +200,8 @@ def main():
     else:
         print("PASS: BMv2 forwarded exact count %d (all %d drop cases suppressed)" % (
             len(got_frames), len(cases) - len(expected_cases)))
-        for (name, raw, _, ttl_old, proto, _), got in zip(expected_cases, got_frames):
-            exp = expected_after_forward(raw, ttl_old, proto)
+        for (name, raw, _, ttl_old, proto, _, has_vlan), got in zip(expected_cases, got_frames):
+            exp = expected_after_forward(raw, ttl_old, proto, has_vlan=has_vlan)
             if got == exp:
                 print("PASS: BMv2 byte-exact %s (len=%d)" % (name, len(got)))
             else:

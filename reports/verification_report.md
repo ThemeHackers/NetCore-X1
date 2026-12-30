@@ -199,18 +199,29 @@ Implemented `FR-V8-001` on top of `v7b` (`9f85a07`) using the same Ubuntu 24.04 
 
 ## 11. BMv2 P4 Verification via Docker `p4lang/p4c:latest` (2026-12-30)
 
-Native `p4c` / `simple_switch` / `simple_switch_CLI` remain `MISSING` on the host; pulled official **`p4lang/p4c:latest`** (`e4c25555e21e`, `sha256:e4c25555e21ec709412cc5b549f9efae59ec941cb6855b2346c7da92559ad3b8`, `930 MB` compressed / `4.24 GB` disk) under `Docker 29.10.0`, which [run_bmv2_check.py](../scripts/run_bmv2_check.py) invokes automatically without modifying any repository code.
+Native `p4c` / `simple_switch` / `simple_switch_CLI` remain `MISSING` on the host; pulled official **`p4lang/p4c:latest`** (`e4c25555e21e`, `sha256:e4c25555e21ec709412cc5b549f9efae59ec941cb6855b2346c7da92559ad3b8`, `930 MB` compressed / `4.24 GB` disk) under `Docker 29.10.0`, which [run_bmv2_check.py](../scripts/run_bmv2_check.py) invokes automatically without modifying any runner code.
 
 - **Container tool versions (`FOUND` inside `p4lang/p4c:latest`):**
   - `p4c 1.2.5.20` (`BUILD: Release`)
   - `/usr/local/bin/simple_switch` `1.15.9`
   - `/usr/local/bin/simple_switch_CLI`
   - `/root/p4-python-venv/bin/python3` `scapy 2.5.0`
-- **Command executed:** `python3 scripts/run_bmv2_check.py` (exit `0`)
-  - `p4c --target bmv2 --arch v1model p4/netcore_x1.p4 -o build/p4`: **PASS** (`build/p4/netcore_x1.json`, `220,134 B`)
-  - `simple_switch_CLI` rule load (`p4/rules_bmv2.txt`): **PASS**
-  - Forwarded packets: **`7/7` byte-exact** (`T1_plain_tcp`, `T2_anomaly`, `T2b_crypto`, `T11_full_inline`, `T_icmp`, `T_udp_mtu_1514`, `T_ipv4_frag`)
-  - Suppressed drop cases: **`4/4`** (`T4_ttl1_drop`, `T10_lpm_miss`, `T5_arp_drop`, `T_bad_csum`)
-  - BMv2 trace confirmed `meta.offload_flags` OR-mask transitions; `build/bmv2/bmv2_summary.json`: `cases_total: 11, expected_forwarded: 7, got_forwarded: 7, errors: 0` (**`BMv2 DIFF: ALL PASS`**).
-- **Parity caveat:** `p4/netcore_x1.p4` remains the untagged baseline (no `802.1Q` VLAN parsing yet).
+- **Baseline run (`11/11` untagged):** `python3 scripts/run_bmv2_check.py` (exit `0`) passed `7/7` byte-exact forwarded and `4/4` drops suppressed (`errors=0`).
+- **802.1Q VLAN parity update (`p4/netcore_x1.p4` + `scripts/bmv2_packet_diff.py`):**
+  - Added `ETHERTYPE_VLAN = 0x8100`, `header vlan_t { pcp, dei, vid, etherType }`, `state parse_vlan` (single-tag `0x8100 → 0x0800` only; nested `0x8100`, `0x88A8`, and VLAN-ARP fall through to `parse_unsupported`), and `packet.emit(hdr.vlan)`.
+  - Added 5 test cases: `VLAN1_8021q_tcp` (`78 B`, `TCI=0x0064`), `VLAN2_8021q_full` (`78 B`, `TCI=0x2123`, combined `offload_flags=0x3`), `VLAN3_qinq_8100` (drop), `VLAN4_qinq_88a8` (drop), and `VLAN5_arp_drop` (drop).
+  - `check_no_comments.py .`: **PASS** (`40` files, `0` violations).
+  - `python3 scripts/run_bmv2_check.py` (exit `0`): **`9/9` forwarded byte-exact**, **`7/7` drops suppressed**, BMv2 trace confirmed `meta.offload_flags` transitions on `VLAN2_8021q_full` (lines `203` & `250`), `build/bmv2/bmv2_summary.json`: `cases_total: 16, expected_forwarded: 9, got_forwarded: 9, errors: 0` (**`BMv2 DIFF: ALL PASS`**).
+
+## 12. ULX3S-85F v8 Rebuild Attempt (2026-12-30, Ubuntu 24.04 Apt Toolchain)
+
+Tested `fpga/ulx3s_85f_top.v` + `fpga/ulx3s_pll.v` + `fpga/ulx3s_85f.lpf` on `v8` RTL using `yosys 0.33` + `merge_ecp5_lsr.py` + `nextpnr-ecp5 0.6`:
+
+- **Synthesis (`build/yosys_ulx3s_v8.log`, hash `bef73969e9`, `133.97s` user, `565.22 MB` peak):** **PASS** — merged **`40,619` cells** (`6,293` dup `LSR_LUT4` → `2` unique; `15,603 LUT4`, `23,330 TRELLIS_FF`, `338 CCU2C`, `112 L6MUX21`, `1,154 PFUMX`, `15 DP16KD`, `66 TRELLIS_DPR16X4`, `1 EHXPLLL`, `0 DSP`, `CTRL_SETS=378`). Netlist audit confirmed `desc_mem` (`0` FF, `34` `DPR16X4`), `desc_head_q` (`136` FF), and all 4 duplicated `u_tcam` banks (`s0_key_r: {0:56,1:56,2:56,3:56}`, `s0_valid_r: {0:1,1:1,2:1,3:1}`, `s0_shadow_r: {0:1,1:1,2:1,3:1}`).
+- **Place & Route (`nextpnr-ecp5 0.6`, `--lpf fpga/ulx3s_85f.lpf`, `alpha=0.25`, `timeout 540s`):** **NOT COMPLETED (timeout)**
+  - `s1_a25` (`HeAP 65.59s`, `SA 118.71s`, `wirelen=141,170`, post-place `clk_50 = 43.96 MHz`, `clk_100 = 47.78 MHz`): `router2` timed out at `540s` (`iter=31 overused=2,141`, exit `124`).
+  - `s3_a25` (`HeAP 61.39s`, `SA 145.10s`, `wirelen=138,132`, post-place `clk_50 = 42.87 MHz`, `clk_100 = 56.92 MHz`): `router2` timed out at `540s` (`iter=26 overused=2,850`, exit `124`).
+  - `s2_a25` (`HeAP 59.17s`, `SA 170.32s`, `wirelen=142,568`, post-place `clk_50 = 41.83 MHz`, `clk_100 = 58.11 MHz`): canceled at `iter=8 overused=9,284` to free CPU for `s3_a25`.
+- **Root-cause note & honest status:** `ulx3s_85f_top` locks `11` IO pins along `X0` (`clk_25mhz`, `led[7:0]`, `ftdi_rxd`) and drives a derived `100 MHz` constraint on `clk_100`, slowing `nextpnr-ecp5 0.6` `router2` (`~17–20s/iter` vs `4.0s/iter` on `ecp5_timing_wrap`). `v6b` (built on `OSS CAD Suite 0.72` / `nextpnr-ecp5 0.11.1`) remains the last routed `ULX3S-85F` bitstream; re-routing `v8` for `ULX3S-85F` is deferred to `nextpnr-ecp5 0.11+` or a longer route budget.
+
 

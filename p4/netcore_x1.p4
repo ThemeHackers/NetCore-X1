@@ -7,6 +7,7 @@ typedef bit<32> ip4Addr_t;
 typedef bit<9>  port_t;
 
 const etherType_t ETHERTYPE_IPV4 = 0x0800;
+const etherType_t ETHERTYPE_VLAN = 0x8100;
 
 #define PROTO_ICMP 8w1
 #define PROTO_TCP  8w6
@@ -15,6 +16,13 @@ const etherType_t ETHERTYPE_IPV4 = 0x0800;
 header ethernet_t {
     macAddr_t   dstAddr;
     macAddr_t   srcAddr;
+    etherType_t etherType;
+}
+
+header vlan_t {
+    bit<3>      pcp;
+    bit<1>      dei;
+    bit<12>     vid;
     etherType_t etherType;
 }
 
@@ -63,6 +71,7 @@ header icmp_t {
 
 struct headers_t {
     ethernet_t ethernet;
+    vlan_t     vlan;
     ipv4_t     ipv4;
     tcp_t      tcp;
     udp_t      udp;
@@ -91,6 +100,14 @@ parser NetCoreParser(packet_in packet,
         meta.l4_dst_port = 16w0;
         packet.extract(hdr.ethernet);
         transition select(hdr.ethernet.etherType) {
+            ETHERTYPE_IPV4: parse_ipv4;
+            ETHERTYPE_VLAN: parse_vlan;
+            default:        parse_unsupported;
+        }
+    }
+    state parse_vlan {
+        packet.extract(hdr.vlan);
+        transition select(hdr.vlan.etherType) {
             ETHERTYPE_IPV4: parse_ipv4;
             default:        parse_unsupported;
         }
@@ -280,6 +297,7 @@ control NetCoreComputeChecksum(inout headers_t hdr,
 control NetCoreDeparser(packet_out packet, in headers_t hdr) {
     apply {
         packet.emit(hdr.ethernet);
+        packet.emit(hdr.vlan);
         packet.emit(hdr.ipv4);
         packet.emit(hdr.tcp);
         packet.emit(hdr.udp);
