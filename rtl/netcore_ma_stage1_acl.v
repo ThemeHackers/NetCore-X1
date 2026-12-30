@@ -6,24 +6,24 @@ module netcore_ma_stage1_acl #(
     input  wire              clk,
     input  wire              rst_n,
     input  wire              in_valid,
-    input  wire [`PHV_W-1:0] in_phv,
+    input  wire [`PHV_PIPE_W-1:0] in_phv,
     input  wire              tcam_valid,
     input  wire              tcam_hit,
     input  wire [1:0]        tcam_op,
     input  wire [1:0]        tcam_offload,
     output reg               out_valid,
-    output reg  [`PHV_W-1:0] out_phv
+    output reg  [`PHV_PIPE_W-1:0] out_phv
 );
-    reg [`PHV_W-1:0] dly0;
-    reg [`PHV_W-1:0] dly1;
-    reg [`PHV_W-1:0] dly2;
-    reg [`PHV_W-1:0] dly3;
+    reg [`PHV_PIPE_W-1:0] dly0;
+    reg [`PHV_PIPE_W-1:0] dly1;
+    reg [`PHV_PIPE_W-1:0] dly2;
+    reg [`PHV_PIPE_W-1:0] dly3;
     reg              w0;
     reg              w1;
     reg              w2;
     reg              w3;
 
-    wire [`PHV_W-1:0] tap = (TCAM_LATENCY <= 1) ? in_phv :
+    wire [`PHV_PIPE_W-1:0] tap = (TCAM_LATENCY <= 1) ? in_phv :
                             (TCAM_LATENCY == 2) ? dly0 :
                             (TCAM_LATENCY == 3) ? dly1 :
                             (TCAM_LATENCY == 4) ? dly2 : dly3;
@@ -37,16 +37,16 @@ module netcore_ma_stage1_acl #(
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            dly0      <= {`PHV_W{1'b0}};
-            dly1      <= {`PHV_W{1'b0}};
-            dly2      <= {`PHV_W{1'b0}};
-            dly3      <= {`PHV_W{1'b0}};
+            dly0      <= {`PHV_PIPE_W{1'b0}};
+            dly1      <= {`PHV_PIPE_W{1'b0}};
+            dly2      <= {`PHV_PIPE_W{1'b0}};
+            dly3      <= {`PHV_PIPE_W{1'b0}};
             w0        <= 1'b0;
             w1        <= 1'b0;
             w2        <= 1'b0;
             w3        <= 1'b0;
             out_valid <= 1'b0;
-            out_phv   <= {`PHV_W{1'b0}};
+            out_phv   <= {`PHV_PIPE_W{1'b0}};
         end else begin
             dly0      <= in_phv;
             w0        <= in_valid;

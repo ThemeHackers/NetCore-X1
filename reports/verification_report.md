@@ -140,3 +140,32 @@ Implemented `FR-V6-001` on top of `v6b` (`617137a`) using the exact same toolcha
   - Bitstream: `build/netcore_x1_v6c_ecp5_85f.bit` (**`857,039` bytes / `837 KB`** compressed). `ULX3S-85F` and SKY130A blocks were not rebuilt in this Yosys `0.33` pass (see Sections 5 and 7).
 - **Subtle semantic trade-off:** Adding `s0` shifts `cfg_we` visibility by 1 cycle relative to the `lookup_valid` sampling edge (`cfg_we` on the same edge as `lookup_valid` is now seen by `l1` on the following cycle); active-shadow swaps remain atomic because `s0_shadow_r` is sampled alongside `s0_key_r`.
 
+## 9. v7 / v7b / FR-V7-001 Rebuild (2026-12-30, Ubuntu 24.04 Apt Toolchain)
+
+Implemented `FR-V7-001` on top of `v6c` (`64f32fa`) using the same Ubuntu 24.04 apt toolchain (`iverilog 12.0`, `verilator 5.020`, `yosys 0.33-5build2`, `z3 4.8.12`, `nextpnr-ecp5 0.6-3build5`, `ecppack 1.4-2build4`, `/usr/bin/python3` `Scapy 2.5.0`; `p4c` / `simple_switch` still `MISSING`).
+
+- **RTL, formal & testbench changes:**
+  - `rtl/netcore_ma_stage2_lpm.v`: Replaced serial `oc_add` / `rfc1624` (7 serial `CCU2C` chains) with parallel 8-bit TTL-1 RFC 1624 increments (`hi_inc = csum_hi + 8'd1`, `lo_inc = {1'b0, csum_lo} + 9'd1`, explicit `0xFEFF -> 0x0000` and `0xFFxx -> {7'd0, lo_inc}` handling), independent of `new_ttl` and `proto`. Exhaustively checked against full RFC 1624 across all `65,536` 16-bit checksums in Python and symbolically proved in `formal/formal_stage2_lpm.v` (`f_rfc1624` assertion, Z3 BMC `d=8`).
+  - `rtl/netcore_pkg.vh`: Moved `PHV_PROTO` to `[194:187]` and added `PHV_PIPE_W = 187`, narrowing `netcore_ma_stage1_acl.v` (`-32` FFs), `netcore_ma_stage2_lpm.v` (`-24` FFs), and `s1_phv` in `netcore_x1_core.v` (`-56` FFs total, `0` Verilator warnings, `0` `lint_off` pragmas). Updated port widths/slices in `formal_stage1_acl.v`, `formal_stage2_lpm.v`, `tb_stage1_acl.v`, and `tb_stage2_lpm_csum.v`.
+  - `rtl/netcore_parser_512b.v` (`v7b`): Moved `beat0_short_c` and `last_len_bad_c` from stage 0 (`p0_err_no_csum_r`) into stage 1 (`p1_drop_c`) by registering `p0_keep_cnt_r` (`7b`), `p0_tlast_r` (`1b`), and `p0_frame_min_len_r` (`17b`) (`+25` FFs, `0` added latency cycles).
+- **Functional & formal verification (`v7b`):**
+  - `check_no_comments.py .`: **PASS** (`40` files scanned, `0` violations).
+  - `iverilog -g2005 -Wall` & `verilator --lint-only -Wall --top-module netcore_x1_top`: **PASS** (`0` warnings, `0` errors, `0` `lint_off` pragmas).
+  - `yosys` RTL check (`build/yosys_top.log`): **PASS** (`3,501` RTL cells, `246.75 MB` peak, `36.10s` user, hash `4f38e2a277`).
+  - `scripts/run_formal.py` (`yosys-smtbmc -s z3 --unroll`): **PASS (7/7)** including symbolic `formal_stage2_lpm` RFC 1624 equivalence (`depth=8`).
+  - `make sim` (6 testbenches): **ALL PASS (`106/106` checks; `T1 = 17` cycles, `beats=748 drops=9 aborts=3 tx_pkts=50`)**.
+  - `/usr/bin/python3 scripts/gen_test_vectors.py` (`Scapy 2.5.0`): **PASS (`7/7` exact byte match, `errors=0`)**.
+- **ECP5-85F synthesis (`yosys 0.33` + `merge_ecp5_lsr.py`):**
+  - `u_stage2` `CCU2C` dropped **`56 → 13` (`−76.8%`; total chip `CCU2C: 524 → 481`)**.
+  - `v7b` Core (`build/yosys_ecp5.log`, hash `cb1a1c2fc4`, `138.73s` user, `826.08 MB` peak): merged **`47,667` cells** (`6,301` LSR merged; `19,286 LUT4`, `24,811 FF`, `481 CCU2C`, `719 L6MUX21`, `2,323 PFUMX`, `15 DP16KD`, `32 DPR16X4`, `0 DSP`, `CTRL_SETS=392`).
+  - `v7b` Wrapper (`build/yosys_v7b_wrap.log`, hash `6219981d6a`, `161.36s` user, `1,065.43 MB` peak): merged **`58,679` cells** (`7,115` LSR merged; `23,850 LUT4`, `25,623 FF`, `481 CCU2C`, `2,783 L6MUX21`, `5,895 PFUMX`, `15 DP16KD`, `32 DPR16X4`, `0 DSP`, `CTRL_SETS=392`).
+- **Post-route STA & negative P&R sweep findings (`nextpnr-ecp5 0.6`, `router2`, `--threads 4`, `--freq 50`):**
+  - `v7` (pre-parser cut) `seed=1, alpha=0.25`: hit 10-min timeout at `iter=48` (`overused=324`). `seed=2, alpha=0.25`: routed cleanly (`120` iters, `393.19s`, `overused=0`, `853,035 B` `.bit`), **`u_stage2` gone**, `cfg_clk = 120.77 MHz` (`PASS`), `clk = 42.15 MHz` (1 single outlier endpoint: `s_tkeep_r[31] → in_keep_cnt → 6.054 ns route → u_parser.last_len_bad_c → p0_err_no_csum_r`, `23.727 ns`).
+  - `v7b` `alpha=0.25` (`seed=1`/`seed=2`) and `alpha=0.4` (`seed=1`): HeAP stopped early (`6–10` iters, `wirelen 175K–199K`) and congested in `router2` (`overused 3,953–10,096` after 10 min).
+  - **`v7b` `seed=1, alpha=0.1` (default, final):** HeAP ran `21` iters (`wirelen = 150,029`, `−24.6%` vs `alpha=0.4`), `router2` converged in **`58` iters (`287.01s`, `637,391` wires, `overused=0`, `archfail=0`, checksum `0x9d077e58`, `1 warning, 0 errors`)**.
+    - **`clk = 49.06 MHz` (`FAIL` at `50.00 MHz` by `0.382 ns` slack)** — **`u_stage2` (`new_ttl_CCU2C`) and `u_parser` (`last_len_bad_c`) are both eliminated from `cp0`!** Logic delay dropped **`7.748 → 1.705 ns` (`−78.0%`, `121 → 13` hops)**; routing is `18.677 ns` (`20.382 ns` total). New `cp0` (`FR-V8-001`): `u_dep.state[1] → desc_push → desc_wptr decoder → 10.5 ns route → desc_mem[4]_TRELLIS_FF_Q_127.CE`.
+    - **`cfg_clk = 102.41 MHz` (`PASS` at `50.00 MHz`)** (`cp1 = 9.8 ns`: `1.8 ns` logic, `8.0 ns` routing).
+    - Cross-domain delays: `<async> -> cfg_clk: 7.99 ns`, `<async> -> clk: 12.76 ns`, `cfg_clk -> <async>: 4.89 ns`, `cfg_clk -> clk: 1.52 ns`, `clk -> <async>: 6.39 ns`, `clk -> cfg_clk: 1.49 ns`.
+    - Bitstream: `build/netcore_x1_v7b_ecp5_85f.bit` (**`860,363` bytes / `841 KB`** compressed).
+
+

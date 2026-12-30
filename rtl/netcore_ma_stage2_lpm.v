@@ -6,7 +6,7 @@ module netcore_ma_stage2_lpm #(
     input  wire                  clk,
     input  wire                  rst_n,
     input  wire                  in_valid,
-    input  wire [`PHV_W-1:0]     in_phv,
+    input  wire [`PHV_PIPE_W-1:0] in_phv,
     input  wire                  lpm_valid,
     input  wire                  lpm_hit,
     input  wire [7:0]            lpm_egress,
@@ -16,58 +16,39 @@ module netcore_ma_stage2_lpm #(
     output reg  [15:0]           out_dport,
     output reg  [`DESC_W-1:0]    out_desc
 );
-    function [15:0] oc_add;
-        input [15:0] a;
-        input [15:0] b;
-        reg [16:0] s;
-        begin
-            s      = {1'b0, a} + {1'b0, b};
-            s      = {1'b0, s[15:0]} + {16'd0, s[16]};
-            s      = {1'b0, s[15:0]} + {16'd0, s[16]};
-            oc_add = s[15:0];
-        end
-    endfunction
-
-    function [15:0] rfc1624;
-        input [15:0] hc;
-        input [15:0] m_old;
-        input [15:0] m_new;
-        reg [15:0] s;
-        begin
-            s       = oc_add(~hc, ~m_old);
-            s       = oc_add(s, m_new);
-            rfc1624 = ~s;
-        end
-    endfunction
-
-    reg [`PHV_W-1:0] dly0;
-    reg [`PHV_W-1:0] dly1;
-    reg [`PHV_W-1:0] dly2;
+    reg [`PHV_PIPE_W-1:0] dly0;
+    reg [`PHV_PIPE_W-1:0] dly1;
+    reg [`PHV_PIPE_W-1:0] dly2;
     reg              v0;
     reg              v1;
     reg              v2;
 
-    wire [`PHV_W-1:0] tap   = (LPM_LATENCY <= 0) ? in_phv :
-                              (LPM_LATENCY == 1) ? dly0 :
-                              (LPM_LATENCY == 2) ? dly1 : dly2;
+    wire [`PHV_PIPE_W-1:0] tap = (LPM_LATENCY <= 0) ? in_phv :
+                                 (LPM_LATENCY == 1) ? dly0 :
+                                 (LPM_LATENCY == 2) ? dly1 : dly2;
     wire              tap_v = (LPM_LATENCY <= 0) ? in_valid :
                               (LPM_LATENCY == 1) ? v0 :
                               (LPM_LATENCY == 2) ? v1 : v2;
 
     wire [7:0]  old_ttl         = tap[`PHV_TTL +: 8];
+    wire [15:0] old_csum        = tap[`PHV_CSUM +: 16];
+    wire [7:0]  csum_hi         = old_csum[15:8];
+    wire [7:0]  csum_lo         = old_csum[7:0];
+    wire [7:0]  hi_inc          = csum_hi + 8'd1;
+    wire [8:0]  lo_inc          = {1'b0, csum_lo} + 9'd1;
     wire        already_dropped = tap[`PHV_DROP] | tap[`PHV_PDROP] | !tap[`PHV_ISIPV4] | (old_ttl <= 8'd1);
     wire [7:0]  new_ttl         = old_ttl - 8'd1;
-    wire [15:0] new_csum        = rfc1624(tap[`PHV_CSUM +: 16],
-                                          {old_ttl, tap[`PHV_PROTO +: 8]},
-                                          {new_ttl, tap[`PHV_PROTO +: 8]});
+    wire [15:0] new_csum        = (csum_hi == 8'hFF) ? {7'd0, lo_inc} :
+                                  ((csum_hi == 8'hFE) && (csum_lo == 8'hFF)) ? 16'h0000 :
+                                  {hi_inc, csum_lo};
     wire        do_fwd          = !already_dropped && lpm_valid && lpm_hit;
     wire        do_drop         = already_dropped || (lpm_valid && !lpm_hit);
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            dly0         <= {`PHV_W{1'b0}};
-            dly1         <= {`PHV_W{1'b0}};
-            dly2         <= {`PHV_W{1'b0}};
+            dly0         <= {`PHV_PIPE_W{1'b0}};
+            dly1         <= {`PHV_PIPE_W{1'b0}};
+            dly2         <= {`PHV_PIPE_W{1'b0}};
             v0           <= 1'b0;
             v1           <= 1'b0;
             v2           <= 1'b0;

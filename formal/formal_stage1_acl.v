@@ -3,14 +3,14 @@ module formal_stage1_acl (
     input wire              clk,
     input wire              rst_n,
     input wire              in_valid,
-    input wire [`PHV_W-1:0] in_phv,
-    input wire              tcam_valid,
-    input wire              tcam_hit,
-    input wire [1:0]        tcam_op,
-    input wire [1:0]        tcam_offload
+    input wire [`PHV_PIPE_W-1:0] in_phv,
+    input wire                   tcam_valid,
+    input wire                   tcam_hit,
+    input wire [1:0]             tcam_op,
+    input wire [1:0]             tcam_offload
 );
-    wire              out_valid;
-    wire [`PHV_W-1:0] out_phv;
+    wire                   out_valid;
+    wire [`PHV_PIPE_W-1:0] out_phv;
 
     netcore_ma_stage1_acl #(.TCAM_LATENCY(5)) dut (
         .clk(clk),

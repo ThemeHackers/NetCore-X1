@@ -6,13 +6,13 @@ module tb_stage1_acl;
     always #2 clk = ~clk;
 
     reg              in_valid = 0;
-    reg [`PHV_W-1:0] in_phv = 0;
+    reg [`PHV_PIPE_W-1:0] in_phv = 0;
     reg              tcam_valid = 0;
     reg              tcam_hit = 0;
     reg [1:0]        tcam_op = 0;
     reg [1:0]        tcam_offload = 0;
     wire             out_valid;
-    wire [`PHV_W-1:0] out_phv;
+    wire [`PHV_PIPE_W-1:0] out_phv;
 
     netcore_ma_stage1_acl dut (
         .clk(clk),
@@ -44,14 +44,14 @@ module tb_stage1_acl;
         end
     endtask
 
-    function [`PHV_W-1:0] mkphv;
+    function [`PHV_PIPE_W-1:0] mkphv;
         input [7:0] ttl;
         input       drop;
         input       pdrop;
         input [1:0] flags;
-        reg [`PHV_W-1:0] p;
+        reg [`PHV_PIPE_W-1:0] p;
         begin
-            p = {`PHV_W{1'b0}};
+            p = {`PHV_PIPE_W{1'b0}};
             p[`PHV_ISIPV4]        = 1'b1;
             p[`PHV_DROP]          = drop;
             p[`PHV_PDROP]         = pdrop;
@@ -63,11 +63,11 @@ module tb_stage1_acl;
     endfunction
 
     task run_case;
-        input  [`PHV_W-1:0] phv;
+        input  [`PHV_PIPE_W-1:0] phv;
         input               thit;
         input  [1:0]        top_;
         input  [1:0]        toff;
-        output [`PHV_W-1:0] result;
+        output [`PHV_PIPE_W-1:0] result;
         output integer      lat;
         integer c;
         integer in_cyc;
@@ -92,7 +92,7 @@ module tb_stage1_acl;
             tcam_hit     = 1'b0;
             tcam_offload = 2'b00;
             lat    = -1;
-            result = {`PHV_W{1'b0}};
+            result = {`PHV_PIPE_W{1'b0}};
             for (c = 0; c < 6 && lat < 0; c = c + 1) begin
                 #1;
                 if (out_valid) begin
@@ -107,7 +107,7 @@ module tb_stage1_acl;
         end
     endtask
 
-    reg [`PHV_W-1:0] r;
+    reg [`PHV_PIPE_W-1:0] r;
     integer lat;
     initial begin
         repeat (3) @(posedge clk);

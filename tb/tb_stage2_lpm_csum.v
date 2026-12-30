@@ -43,7 +43,7 @@ module tb_stage2_lpm_csum;
         .clk(clk),
         .rst_n(rst_n),
         .in_valid(in_valid),
-        .in_phv(in_phv),
+        .in_phv(in_phv[`PHV_PIPE_W-1:0]),
         .lpm_valid(lpm_valid),
         .lpm_hit(lpm_hit),
         .lpm_egress(lpm_egress),

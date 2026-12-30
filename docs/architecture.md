@@ -76,14 +76,14 @@ Measured Yosys 0.33 & `nextpnr-ecp5` results are recorded in [verification_repor
 
 | File | Module / Tool | Domain | Notes |
 |---|---|---|---|
-| `rtl/netcore_pkg.vh` | macros | shared | `BUF_BEAT_DEPTH=256`, `BUF_BEAT_ADDR_W=8`, `BUF_LEN_W=9`, `PHV_VLAN=194`, `PHV_W=195`, `DESC_VLAN=135`, `DESC_W=136`, `CMD_W=126`, `CSR_*` |
+| `rtl/netcore_pkg.vh` | macros | shared | `BUF_BEAT_DEPTH=256`, `BUF_BEAT_ADDR_W=8`, `BUF_LEN_W=9`, `PHV_VLAN=186`, `PHV_PIPE_W=187`, `PHV_PROTO=187`, `PHV_W=195`, `DESC_VLAN=135`, `DESC_W=136`, `CMD_W=126`, `CSR_*` |
 | `rtl/rst_sync.v` | `rst_sync` | per-domain | Async-assert / sync-deassert 2-FF reset synchronizer |
 | `rtl/cdc_async_fifo.v` | `cdc_async_fifo` | `cfg_clk` → `clk` | Sync-read SDP RAM (`32 DPR16X4`) + 1-word FWFT output reg (`17` total), Gray-code 2-FF sync |
-| `rtl/netcore_parser_512b.v` | `netcore_parser_512b` | `clk` | **2-stage (`lat=2`)**, `p0_*_r` (`238` FFs), `3:2` CSA, single-fold `==17'h0FFFF`, shared `s_keep_cnt`, 802.1Q +4B, QinQ drop |
+| `rtl/netcore_parser_512b.v` | `netcore_parser_512b` | `clk` | **2-stage (`lat=2`)**, `p0_*_r` (incl. `p0_keep_cnt_r`, `p0_tlast_r`, `p0_frame_min_len_r`), `3:2` CSA, single-fold `==17'h0FFFF`, shared `s_keep_cnt`, 802.1Q +4B, QinQ drop |
 | `rtl/tcam_acl_lookup.v` | `tcam_acl_lookup` | `clk` | `4×16` banked TCAM, 2 shadows, per-bank `s0` key/valid/shadow regs (`(* keep = 1 *) always`) + 3-stage priority tree (`TCAM_LATENCY = 5`) |
-| `rtl/netcore_ma_stage1_acl.v` | `netcore_ma_stage1_acl` | `clk` | Delay-match (`5`), TTL <= 1 early drop, drop-lock, ACL OR-mask |
+| `rtl/netcore_ma_stage1_acl.v` | `netcore_ma_stage1_acl` | `clk` | `PHV_PIPE_W=187`, delay-match (`5`), TTL <= 1 early drop, drop-lock, ACL OR-mask |
 | `rtl/lpm_ipv4_lookup.v` | `lpm_ipv4_lookup` | `clk` | `16` unpacked prefixes, precomputed masks, **3 registered stages (`LPM_LATENCY = 3`)**, atomic Stage-0 snapshot |
-| `rtl/netcore_ma_stage2_lpm.v` | `netcore_ma_stage2_lpm` | `clk` | Delay-match (`dly0..dly2`, `LPM_LATENCY = 3`), MAC swap, TTL-1, RFC 1624 csum, `DESC_VLAN` passthrough |
+| `rtl/netcore_ma_stage2_lpm.v` | `netcore_ma_stage2_lpm` | `clk` | `PHV_PIPE_W=187`, delay-match (`dly0..dly2`, `LPM_LATENCY = 3`), MAC swap, TTL-1, parallel 8-bit RFC 1624 csum (`13 CCU2C`), `DESC_VLAN` passthrough |
 | `rtl/crypto_policy_exact.v` | `crypto_policy_exact` | `clk` | `16` unpacked exact `{dst_ip, dport}` entries, parallel `|match_vec`, gated by `lookup_l4_valid` |
 | `rtl/pkt_buffer_ctrl.v` | `pkt_buffer_ctrl` | `clk` | Zero-copy `256×512b` (`16 KB`) sync-read BRAM (`15 DP16KD`), `commit_err`/`head_err`, unpacked `free_stack` |
 | `rtl/netcore_deparser_512b.v` | `netcore_deparser_512b` | `clk` | Wire-concat beat-0 patch with `work_vlan` `+4 B` mux, silent discard + `abort_pulse` |

@@ -50,15 +50,8 @@ module netcore_parser_512b (
     wire        frag_nonzero_c  = (frag_off_c != 13'd0);
     wire        is_tcp_udp_c    = (proto_c == `PROTO_TCP) || (proto_c == `PROTO_UDP);
     wire [16:0] l2_len_c        = is_vlan_ipv4_c ? 17'd18 : 17'd14;
-    wire [6:0]  min_ipv4_len_c  = is_vlan_ipv4_c ? 7'd38  : 7'd34;
-    wire [6:0]  min_l4_len_c    = is_vlan_ipv4_c ? 7'd42  : 7'd38;
     wire [16:0] frame_min_len_c = l2_len_c + {1'b0, totlen_c};
-    wire        beat0_short_c   = !s_tlast && (s_keep_cnt != 7'd64);
-    wire        last_len_bad_c  = s_tlast && ((s_keep_cnt < min_ipv4_len_c) ||
-                                              (is_ipv4_c && ({10'd0, s_keep_cnt} < frame_min_len_c)) ||
-                                              (is_ipv4_c && is_tcp_udp_c && !frag_nonzero_c && (s_keep_cnt < min_l4_len_c)));
-    wire        err_no_csum_c   = !tkeep_contig || beat0_short_c || last_len_bad_c ||
-                                  !is_ipv4_c || !ver_ihl_ok_c || !totlen_ok_c;
+    wire        err_no_csum_c   = !tkeep_contig || !is_ipv4_c || !ver_ihl_ok_c || !totlen_ok_c;
     wire        accept_p0_c     = s_tvalid && s_beat_is_first;
 
     reg                  p0_valid_r;
@@ -74,57 +67,72 @@ module netcore_parser_512b (
     reg                  p0_is_tcp_udp_r;
     reg                  p0_frag_nz_r;
     reg                  p0_err_no_csum_r;
+    reg [6:0]            p0_keep_cnt_r;
+    reg                  p0_tlast_r;
+    reg [16:0]           p0_frame_min_len_r;
     reg [17:0]           p0_s03_r;
     reg [17:0]           p0_s47_r;
     reg [16:0]           p0_s89_r;
 
-    wire [17:0] s89_ext_c  = {1'b0, p0_s89_r};
-    wire [17:0] csa_sum_c  = p0_s03_r ^ p0_s47_r ^ s89_ext_c;
-    wire [18:0] csa_cry_c  = {(p0_s03_r & p0_s47_r) | (p0_s47_r & s89_ext_c) | (p0_s03_r & s89_ext_c), 1'b0};
-    wire [19:0] ip_sum20_c = {2'd0, csa_sum_c} + {1'b0, csa_cry_c};
-    wire [16:0] ip_fold1_c = {1'b0, ip_sum20_c[15:0]} + {13'd0, ip_sum20_c[19:16]};
-    wire        ip_csum_ok = (ip_fold1_c == 17'h0FFFF);
-    wire        p1_drop_c  = p0_err_no_csum_r || !ip_csum_ok;
-    wire        p1_l4v_c   = !p1_drop_c && p0_is_tcp_udp_r && !p0_frag_nz_r;
+    wire [17:0] s89_ext_c         = {1'b0, p0_s89_r};
+    wire [17:0] csa_sum_c         = p0_s03_r ^ p0_s47_r ^ s89_ext_c;
+    wire [18:0] csa_cry_c         = {(p0_s03_r & p0_s47_r) | (p0_s47_r & s89_ext_c) | (p0_s03_r & s89_ext_c), 1'b0};
+    wire [19:0] ip_sum20_c        = {2'd0, csa_sum_c} + {1'b0, csa_cry_c};
+    wire [16:0] ip_fold1_c        = {1'b0, ip_sum20_c[15:0]} + {13'd0, ip_sum20_c[19:16]};
+    wire        ip_csum_ok        = (ip_fold1_c == 17'h0FFFF);
+    wire [6:0]  p1_min_ipv4_len_c = p0_is_vlan_r ? 7'd38 : 7'd34;
+    wire [6:0]  p1_min_l4_len_c   = p0_is_vlan_r ? 7'd42 : 7'd38;
+    wire        p1_beat0_short_c  = !p0_tlast_r && (p0_keep_cnt_r != 7'd64);
+    wire        p1_last_len_bad_c = p0_tlast_r && ((p0_keep_cnt_r < p1_min_ipv4_len_c) ||
+                                                   ({10'd0, p0_keep_cnt_r} < p0_frame_min_len_r) ||
+                                                   (p0_is_tcp_udp_r && !p0_frag_nz_r && (p0_keep_cnt_r < p1_min_l4_len_c)));
+    wire        p1_drop_c         = p0_err_no_csum_r || p1_beat0_short_c || p1_last_len_bad_c || !ip_csum_ok;
+    wire        p1_l4v_c          = !p1_drop_c && p0_is_tcp_udp_r && !p0_frag_nz_r;
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            p0_valid_r       <= 1'b0;
-            p0_dmac_r        <= 48'd0;
-            p0_smac_r        <= 48'd0;
-            p0_ptr_r         <= {`BUF_PTR_W{1'b0}};
-            p0_ipdst_r       <= 32'd0;
-            p0_ttl_r         <= 8'd0;
-            p0_proto_r       <= 8'd0;
-            p0_csum_r        <= 16'd0;
-            p0_dport_r       <= 16'd0;
-            p0_is_vlan_r     <= 1'b0;
-            p0_is_tcp_udp_r  <= 1'b0;
-            p0_frag_nz_r     <= 1'b0;
-            p0_err_no_csum_r <= 1'b1;
-            p0_s03_r         <= 18'd0;
-            p0_s47_r         <= 18'd0;
-            p0_s89_r         <= 17'd0;
-            phv_valid        <= 1'b0;
-            phv              <= {`PHV_W{1'b0}};
+            p0_valid_r         <= 1'b0;
+            p0_dmac_r          <= 48'd0;
+            p0_smac_r          <= 48'd0;
+            p0_ptr_r           <= {`BUF_PTR_W{1'b0}};
+            p0_ipdst_r         <= 32'd0;
+            p0_ttl_r           <= 8'd0;
+            p0_proto_r         <= 8'd0;
+            p0_csum_r          <= 16'd0;
+            p0_dport_r         <= 16'd0;
+            p0_is_vlan_r       <= 1'b0;
+            p0_is_tcp_udp_r    <= 1'b0;
+            p0_frag_nz_r       <= 1'b0;
+            p0_err_no_csum_r   <= 1'b1;
+            p0_keep_cnt_r      <= 7'd0;
+            p0_tlast_r         <= 1'b0;
+            p0_frame_min_len_r <= 17'd0;
+            p0_s03_r           <= 18'd0;
+            p0_s47_r           <= 18'd0;
+            p0_s89_r           <= 17'd0;
+            phv_valid          <= 1'b0;
+            phv                <= {`PHV_W{1'b0}};
         end else begin
             p0_valid_r <= accept_p0_c;
             if (accept_p0_c) begin
-                p0_dmac_r        <= dmac_c;
-                p0_smac_r        <= smac_c;
-                p0_ptr_r         <= s_pkt_ptr;
-                p0_ipdst_r       <= ipdst_c;
-                p0_ttl_r         <= ttl_c;
-                p0_proto_r       <= proto_c;
-                p0_csum_r        <= csum_c;
-                p0_dport_r       <= dport_c;
-                p0_is_vlan_r     <= is_vlan_ipv4_c;
-                p0_is_tcp_udp_r  <= is_tcp_udp_c;
-                p0_frag_nz_r     <= frag_nonzero_c;
-                p0_err_no_csum_r <= err_no_csum_c;
-                p0_s03_r         <= ip_s03;
-                p0_s47_r         <= ip_s47;
-                p0_s89_r         <= ip_s89;
+                p0_dmac_r          <= dmac_c;
+                p0_smac_r          <= smac_c;
+                p0_ptr_r           <= s_pkt_ptr;
+                p0_ipdst_r         <= ipdst_c;
+                p0_ttl_r           <= ttl_c;
+                p0_proto_r         <= proto_c;
+                p0_csum_r          <= csum_c;
+                p0_dport_r         <= dport_c;
+                p0_is_vlan_r       <= is_vlan_ipv4_c;
+                p0_is_tcp_udp_r    <= is_tcp_udp_c;
+                p0_frag_nz_r       <= frag_nonzero_c;
+                p0_err_no_csum_r   <= err_no_csum_c;
+                p0_keep_cnt_r      <= s_keep_cnt;
+                p0_tlast_r         <= s_tlast;
+                p0_frame_min_len_r <= frame_min_len_c;
+                p0_s03_r           <= ip_s03;
+                p0_s47_r           <= ip_s47;
+                p0_s89_r           <= ip_s89;
             end
 
             if (p0_valid_r) begin

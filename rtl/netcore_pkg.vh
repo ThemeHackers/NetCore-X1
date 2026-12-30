@@ -49,13 +49,14 @@
 `define PHV_DMAC        52
 `define PHV_IPDST       100
 `define PHV_TTL         132
-`define PHV_PROTO       140
-`define PHV_CSUM        148
-`define PHV_DPORT       164
-`define PHV_OFFLOAD     180
-`define PHV_EGRESS      182
-`define PHV_PTR         190
-`define PHV_VLAN        194
+`define PHV_CSUM        140
+`define PHV_DPORT       156
+`define PHV_OFFLOAD     172
+`define PHV_EGRESS      174
+`define PHV_PTR         182
+`define PHV_VLAN        186
+`define PHV_PIPE_W      187
+`define PHV_PROTO       187
 `define PHV_W           195
 
 `define DESC_DROP       0

@@ -220,14 +220,14 @@ module netcore_x1_core (
 
     assign dbg_tcam_idx = tcam_idx;
 
-    wire              s1_valid;
-    wire [`PHV_W-1:0] s1_phv;
+    wire                    s1_valid;
+    wire [`PHV_PIPE_W-1:0]  s1_phv;
 
     netcore_ma_stage1_acl #(.TCAM_LATENCY(`TCAM_LATENCY)) u_stage1 (
         .clk(clk),
         .rst_n(rst_n),
         .in_valid(par_valid),
-        .in_phv(par_phv),
+        .in_phv(par_phv[`PHV_PIPE_W-1:0]),
         .tcam_valid(tcam_valid),
         .tcam_hit(tcam_hit),
         .tcam_op(tcam_op),
