@@ -12,11 +12,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
   <a href="#verification" class="announce">
-    <span>Hardened v4 — 106 sim, 6/6 Z3 BMC, clk 42.94 MHz (+42%), cfg_clk 108.03 MHz, ECP5 .bit (765 KB), SKY130A .gds (0 DRC/LVS)</span>
+    <span>Hardened v5 — 106 sim, 7/7 Z3 BMC, cfg_clk 133.49 MHz (+24%), 524 CCU2C, ECP5 .bit (762 KB), SKY130A Parser 0 ANT</span>
     <span class="announce-arrow" aria-hidden="true">→</span>
   </a>
 
@@ -35,6 +35,7 @@
           <span class="brand-name"><span class="brand-light">netcore</span><span class="brand-bold">x1</span></span>
         </a>
         <ul class="nav-links">
+          <li><a href="#chip-xray" class="btn-ghost">Die X-Ray</a></li>
           <li><a href="#concept" class="btn-ghost">Concept</a></li>
           <li><a href="#nodes" class="btn-ghost">Node Graph</a></li>
           <li><a href="#deep-dive" class="btn-ghost">Deep Dive</a></li>
@@ -62,6 +63,7 @@
       </div>
     </div>
     <nav class="mobile-drawer" id="mobileDrawer">
+      <a href="#chip-xray">Silicon Die X-Ray (Scroll)</a>
       <a href="#concept">Concept &amp; Philosophy</a>
       <a href="#nodes">Interactive Node Graph</a>
       <a href="#deep-dive">Architecture Deep Dive</a>
@@ -101,23 +103,96 @@
         <h1 class="hero-h1">Packet pipelines built to be verified.</h1>
         <p class="hero-sub">
           Realistic single-pipe <strong>100GbE</strong> core in <strong>Verilog-2001/2005</strong> and <strong>P4_16</strong>.
-          Explore the full architecture as an interactive <strong>node workflow</strong>, inspect exact bitfield layouts, and verify every metric with <strong>Icarus</strong>, <strong>Verilator</strong>, <strong>Z3 BMC</strong>, <strong>Yosys</strong>, and <strong>nextpnr-ecp5</strong>.
+          Scroll into the <strong>silicon die cutaway</strong>, explore the interactive <strong>node workflow</strong>, and verify every metric with <strong>Icarus</strong>, <strong>Verilator</strong>, <strong>Z3 BMC</strong>, <strong>Yosys</strong>, <strong>nextpnr-ecp5</strong>, and <strong>LibreLane SKY130A</strong>.
         </p>
       </hgroup>
 
       <div class="hero-ctas">
-        <a href="#nodes" class="btn btn-lg btn-primary hero-btn">
-          <span>Open Node Graph</span>
-          <span class="cta-arrow" aria-hidden="true">→</span>
+        <a href="#chip-xray" class="btn btn-lg btn-primary hero-btn">
+          <span>Scroll Into Chip Die</span>
+          <span class="cta-arrow" aria-hidden="true">↓</span>
         </a>
-        <a href="#concept" class="btn btn-lg btn-secondary hero-btn">
-          <svg class="cta-star" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-          <span>Read Concept</span>
+        <a href="#nodes" class="btn btn-lg btn-secondary hero-btn">
+          <svg class="cta-star" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
+          <span>Open Node Graph</span>
         </a>
       </div>
 
       <div class="scroll-mouse" aria-hidden="true"><div class="scroll-dot"></div></div>
-      <div class="hero-count">12 RTL modules · 16-cycle T1 · 106 checks · 6/6 Z3 BMC · .bit (765 KB) · SKY130A .gds.</div>
+      <div class="hero-count">12 RTL modules · 16-cycle T1 · 106 checks · 7/7 Z3 BMC · ECP5 .bit · SKY130A .gds.</div>
+    </section>
+
+    <section id="chip-xray" class="xray-section" aria-label="Scroll-driven internal chip architecture cutaway">
+      <div class="xray-layout">
+        <div class="xray-sticky-col">
+          <div class="xray-stage-card">
+            <div class="xray-topbar">
+              <div class="xray-topbar-row">
+                <span class="xray-depth-tag" id="xrayDepthTag">DEPTH 00%</span>
+                <span class="xray-stage-eyebrow" id="xrayHudView">PACKAGE SEALED</span>
+                <div class="xray-controls">
+                  <button class="flow-chip" id="xrayLidBtn" type="button" title="Open or close chip heatspreader lid">Open Lid</button>
+                  <button class="flow-chip" id="xrayIsoBtn" type="button" title="Toggle 3D isometric tilt">Iso 3D</button>
+                  <button class="flow-chip" id="xrayMetalBtn" type="button" title="Toggle SKY130 metal routing grid">Metal</button>
+                  <button class="flow-chip" id="xrayTourBtn" type="button" title="Auto-play through chip layers">Auto Tour</button>
+                </div>
+              </div>
+              <div class="xray-pills" id="xrayPills" role="tablist" aria-label="Chip anatomy stages">
+                <button class="xray-pill active" data-xray-act="0" type="button">00 Package</button>
+                <button class="xray-pill" data-xray-act="1" type="button">01 I/O &amp; Reset</button>
+                <button class="xray-pill" data-xray-act="2" type="button">02 CDC &amp; CMD</button>
+                <button class="xray-pill" data-xray-act="3" type="button">03 BRAM &amp; Parser</button>
+                <button class="xray-pill" data-xray-act="4" type="button">04 Match-Action</button>
+                <button class="xray-pill" data-xray-act="5" type="button">05 Deparser &amp; GDS</button>
+              </div>
+            </div>
+
+            <div class="xray-progress-bar" aria-hidden="true">
+              <div class="xray-progress-fill" id="xrayProgressFill"></div>
+            </div>
+
+            <div class="xray-viewport" id="xrayViewport">
+              <div class="xray-stage-3d" id="xrayStage3d">
+                <div class="xray-die-camera" id="xrayCamera">
+                  <svg id="xraySvg" class="xray-svg" viewBox="0 0 960 580" preserveAspectRatio="xMidYMid meet" role="img" aria-label="NetCore-X1 internal silicon architecture floorplan"></svg>
+                </div>
+
+                <div class="xray-lid" id="xrayLid" role="button" tabindex="0" aria-label="Open chip heatspreader lid">
+                  <div class="xray-lid-frame">
+                    <div class="xray-lid-corner tl"></div>
+                    <div class="xray-lid-corner tr"></div>
+                    <div class="xray-lid-corner bl"></div>
+                    <div class="xray-lid-corner br"></div>
+                    <div class="xray-lid-pin1" title="Pin 1 index"></div>
+                    <div class="xray-lid-etch">
+                      <span class="xray-lid-kicker">VERILOG-2001/2005 · OPEN-SOURCE VERIFIED CORE</span>
+                      <div class="xray-lid-title">NETCORE<span>-X1</span></div>
+                      <div class="xray-lid-sub">SINGLE-PIPE 512b AXI-STREAM · 16 KB ZERO-COPY BRAM · 16-CYCLE T1</div>
+                      <div class="xray-lid-meta">
+                        <span>LFE5U-85F-6CABGA381 (.bit)</span>
+                        <span>SKY130A 130nm BLOCKS (.gds)</span>
+                        <span>106 SIM · 7/7 Z3 BMC</span>
+                      </div>
+                      <div class="xray-lid-cue">
+                        <span>SCROLL DOWN OR TAP LID TO OPEN SILICON DIE</span>
+                        <span class="xray-lid-arrow">↓</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="xray-hud-bottom">
+                <div class="xray-hud-stat"><span>DIE VIEW</span><strong id="xrayHudZoom">100% FULL DIE</strong></div>
+                <div class="xray-hud-stat"><span>ACTIVE BUS</span><strong id="xrayHudBus">512b AXI-S · 126b CMD</strong></div>
+                <div class="xray-hud-stat"><span>HINT</span><strong>Scroll cards or tap any silicon block</strong></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="xray-steps-col" id="xraySteps" aria-label="Chip architecture walkthrough chapters"></div>
+      </div>
     </section>
 
     <section id="concept" class="band band-ruled">
@@ -154,7 +229,7 @@
         <div class="concept-card">
           <div class="concept-card-head">
             <span class="badge badge-warn">PROBLEM → DECISION</span>
-            <h3 class="concept-title">From Slideware Draft to Hardened v4 Core</h3>
+            <h3 class="concept-title">From Slideware Draft to Hardened v5 Core</h3>
           </div>
           <p class="concept-lead">Every block in NetCore-X1 must compile in open-source tools, synthesize cleanly, pass Z3 BMC, and expose exact limits rather than marketing estimates.</p>
           <div class="evo-list">
@@ -171,10 +246,10 @@
               <span class="evo-new">PHV 195b (−75.7%) · DESC 136b (−83.0%)</span>
             </div>
             <div class="evo-row">
-              <span class="evo-key">Parser (v4)</span>
-              <span class="evo-old">1-cyc mux + fold2 + dup popcnt (30.23 MHz)</span>
+              <span class="evo-key">Parser &amp; Carry</span>
+              <span class="evo-old">1-cyc mux + fold2 + 668 CCU2C</span>
               <span class="evo-arrow" aria-hidden="true">→</span>
-              <span class="evo-new">2-stg 3:2 CSA + 1-fold ==17'h0FFFF (42.94 MHz)</span>
+              <span class="evo-new">2-stg CSA + barrel LPM + explicit loops (524 CCU2C)</span>
             </div>
             <div class="evo-row">
               <span class="evo-key">ACL TCAM</span>
@@ -184,9 +259,9 @@
             </div>
             <div class="evo-row">
               <span class="evo-key">LPM Lookup</span>
-              <span class="evo-old">ROM + 1 DSP + comb critical path</span>
+              <span class="evo-old">ROM + 1 DSP + 32-step mask loop</span>
               <span class="evo-arrow" aria-hidden="true">→</span>
-              <span class="evo-new">3-stage pipelined tree (lat=3, atomic snap, 0 DSP)</span>
+              <span class="evo-new">3-stg tree + barrel-shift mask (Z3 d=7, 0 DSP)</span>
             </div>
             <div class="evo-row">
               <span class="evo-key">Packet Buffer</span>
@@ -195,16 +270,16 @@
               <span class="evo-new">16 KB (256×512b, 9,216 B jumbo) · still 15 DP16KD</span>
             </div>
             <div class="evo-row">
-              <span class="evo-key">CDC Async FIFO</span>
-              <span class="evo-old">Async-read FF (2,016 .CE, 59.69 MHz)</span>
+              <span class="evo-key">CDC &amp; CMD (v5)</span>
+              <span class="evo-old">Shared cmd_reg (51 high-fanout nets)</span>
               <span class="evo-arrow" aria-hidden="true">→</span>
-              <span class="evo-new">FWFT SDP RAM (32 DPR16X4, cfg_clk 108.03 MHz)</span>
+              <span class="evo-new">32 DPR16X4 + split per-table cmd (cfg_clk 133.49 MHz)</span>
             </div>
             <div class="evo-row">
               <span class="evo-key">.bit &amp; .gds</span>
               <span class="evo-old">No bitstream or ASIC layout</span>
               <span class="evo-arrow" aria-hidden="true">→</span>
-              <span class="evo-new">ECP5 .bit (765 KB) + SKY130A block .gds (0 DRC/LVS)</span>
+              <span class="evo-new">ECP5 .bit (762 KB) + SKY130A .gds (Parser 0 ANT)</span>
             </div>
           </div>
         </div>
@@ -269,11 +344,11 @@
         </div>
         <div class="goal-col">
           <span class="goal-k">VERIFIED PARITY</span>
-          <p><strong>106 PASS</strong> across 6 Icarus suites (<code>tb_top=41</code>, <strong><code>6/6 Z3 BMC</code></strong>, <code>Scapy 2.8.0 7/7</code>). P4_16 BMv2 untagged baseline passed <code>11/11</code> on 2026-12-27 (<code>SKIPPED</code> on 2026-12-29 host: no <code>p4c</code>).</p>
+          <p><strong>106 PASS</strong> across 6 Icarus suites (<code>tb_top=41</code>, <strong><code>7/7 Z3 BMC</code></strong>, <code>Scapy 2.8.0 7/7</code>). P4_16 BMv2 untagged baseline passed <code>11/11</code> on 2026-12-27 (<code>SKIPPED</code> on current host: no <code>p4c</code>).</p>
         </div>
         <div class="goal-col">
           <span class="goal-k">HONEST BOUNDARY</span>
-          <p>CMAC/RS-FEC, PCIe DMA, ciphers, CMS telemetry, and VOQ sit outside the 512b AXI-S boundary. ECP5-85F post-route Fmax is <strong>42.94 MHz clk (+42%) / 108.03 MHz cfg_clk</strong> (<code>cmd_reg→u_crypto</code> crit); full-chip SKY130 .gds needs 16× 1 KB SRAM macros.</p>
+          <p>CMAC/RS-FEC, PCIe DMA, ciphers, CMS telemetry, and VOQ sit outside the 512b AXI-S boundary. ECP5-85F post-route Fmax is <strong>133.49 MHz cfg_clk (PASS) / 42.05 MHz clk</strong> (<code>1.35 ns</code> logic, <code>phv→u_tcam</code> net); full-chip SKY130 .gds needs 16× 1 KB SRAM macros.</p>
         </div>
       </div>
     </section>
@@ -510,16 +585,16 @@
         <article class="demo-stage" id="fpga">
           <div class="stage-toolbar">
             <span class="stage-label">yosys 0.33 + nextpnr-ecp5 + ecppack + LibreLane SKY130A</span>
-            <span class="badge badge-ok" id="pnrBadge">v4 · 42.94 clk · .bit + .gds</span>
+            <span class="badge badge-ok" id="pnrBadge">v5 · 133.5 cfg · .bit + .gds</span>
           </div>
           <div class="stage-body">
             <div class="stage-head">
               <h3 class="stage-title">ECP5-85F (.bit) &amp; SKY130A (.gds) Evolution</h3>
-              <p class="stage-sub">5-stage progression: Baseline → BRAM v1 → v2 → v3 → <strong>Hardened v4</strong> (<code>17,721 LUT4</code>, <code>814.5 MB</code> RAM, <code>clk 42.94 MHz</code>, <code>765 KB .bit</code>, SKY130A <code>.gds</code> 0 DRC / 0 LVS).</p>
+              <p class="stage-sub">6-stage progression: Baseline → BRAM v1 → v2 → v3 → v4 → <strong>Hardened v5</strong> (<code>17,346 LUT4</code>, <code>524 CCU2C</code>, <code>771.5 MB</code> RAM, <code>cfg 133.49 MHz</code>, <code>762 KB .bit</code>, SKY130A Parser <code>0 ANT</code>).</p>
             </div>
             <div class="tabs-list" role="tablist" id="fpgaTabs">
               <button class="tab-btn" role="tab" aria-selected="true" data-fpga="bars">Utilization Diff</button>
-              <button class="tab-btn" role="tab" aria-selected="false" data-fpga="table">5-Stage Table</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-fpga="table">6-Stage Table</button>
               <button class="tab-btn" role="tab" aria-selected="false" data-fpga="pnr">STA, .bit &amp; .gds</button>
               <button class="tab-btn" role="tab" aria-selected="false" data-fpga="storage">RTL Bit Budget</button>
             </div>
@@ -552,13 +627,13 @@
 
         <article class="demo-stage" id="verification">
           <div class="stage-toolbar">
-            <span class="stage-label">reports/verification_report.md · 2026-12-29 (v4)</span>
-            <span class="badge badge-ok">106 PASS · 6/6 Z3</span>
+            <span class="stage-label">reports/verification_report.md · 2026-12-30 (v5)</span>
+            <span class="badge badge-ok">106 PASS · 7/7 Z3</span>
           </div>
           <div class="stage-body">
             <div class="stage-head">
               <h3 class="stage-title">Verification &amp; Proof Matrix</h3>
-              <p class="stage-sub">Honest comparison across <code>3c41ec4</code>, BRAM v1, v2, v3, and 2026-12-29 Hardened v4 — tracked in <code>design_state.json</code> (v1.5) with every number from executed tools.</p>
+              <p class="stage-sub">Honest comparison across <code>3c41ec4</code>, BRAM v1, v2, v3, v4, and 2026-12-30 Hardened v5 — tracked in <code>design_state.json</code> (v1.5) with every number from executed tools.</p>
             </div>
             <div class="tabs-list" role="tablist" id="verifyTabs">
               <button class="tab-btn" role="tab" aria-selected="true" data-verify="current">Current Proofs</button>
@@ -587,6 +662,6 @@
     </div>
   </div>
 
-  <script src="app.js" defer></script>
+  <script src="app.js?v=6" defer></script>
 </body>
 </html>

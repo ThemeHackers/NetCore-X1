@@ -5,6 +5,7 @@ import sys
 
 TARGETS = [
     ("formal_parser_512b", ["rtl/netcore_parser_512b.v", "formal/formal_parser_512b.v"], 4),
+    ("formal_lpm_mask", ["rtl/lpm_ipv4_lookup.v", "formal/formal_lpm_mask.v"], 7),
     ("formal_pkt_buffer", ["rtl/pkt_buffer_ctrl.v", "formal/formal_pkt_buffer.v"], 20),
     ("formal_stage1_acl", ["rtl/netcore_ma_stage1_acl.v", "formal/formal_stage1_acl.v"], 8),
     ("formal_stage2_lpm", ["rtl/netcore_ma_stage2_lpm.v", "formal/formal_stage2_lpm.v"], 8),

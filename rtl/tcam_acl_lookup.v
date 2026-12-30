@@ -105,6 +105,7 @@ module tcam_acl_lookup #(
     wire [6:0] l3_phys_c  = {l2_shadow, l3_bank_c, l3_entry_c};
     wire [6:0] cfg_phys_c = {cfg_shadow, cfg_bank, cfg_entry};
 
+    integer ri;
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             active_shadow <= 1'b0;
@@ -148,7 +149,10 @@ module tcam_acl_lookup #(
             if (cfg_we) begin
                 key_mem[cfg_phys_c]   <= cfg_key;
                 mask_mem[cfg_phys_c]  <= cfg_mask;
-                valid_mem[cfg_phys_c] <= cfg_valid_i;
+                for (ri = 0; ri < TOTAL; ri = ri + 1) begin
+                    if (cfg_phys_c == ri[6:0])
+                        valid_mem[ri] <= cfg_valid_i;
+                end
                 op_mem[cfg_phys_c]    <= cfg_op;
                 off_mem[cfg_phys_c]   <= cfg_offload;
             end

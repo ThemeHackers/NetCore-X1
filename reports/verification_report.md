@@ -1,8 +1,8 @@
-# NetCore-X1 — Verification Report (v4)
+# NetCore-X1 — Verification Report (v5)
 
-All latest results below were produced by commands actually executed on the current Linux host on **2026-12-29** (`/home/antigravity/ThemeHackers/NetCore-X1`). Prior baselines come from **Hardened v3 (`5ca43e8`)**, **Hardened v2 (`7991be4`)**, **BRAM v1 (`2026-12-27`)**, and `3c41ec4`. Machine-readable closed-loop state is tracked in [design_state.json](../design_state.json) (`format_version: "1.5"`, adapted from MIT `hdl-tools/digital-chip-design-agents`).
+All latest results below were produced by commands actually executed on the current Linux host on **2026-12-29 / 2026-12-30** (`/home/antigravity/ThemeHackers/NetCore-X1`). Prior baselines come from **Hardened v4 (`b51d1a5`)**, **Hardened v3 (`5ca43e8`)**, **Hardened v2 (`7991be4`)**, **BRAM v1 (`2026-12-27`)**, and `3c41ec4`. Machine-readable closed-loop state is tracked in [design_state.json](../design_state.json) (`format_version: "1.5"`, adapted from MIT `hdl-tools/digital-chip-design-agents`).
 
-## 1. Current Environment Check (2026-12-29, Linux VM)
+## 1. Current Environment Check (2026-12-30, Linux VM)
 
 | Tool | Status | Version / Path |
 |---|---|---|
@@ -15,83 +15,87 @@ All latest results below were produced by commands actually executed on the curr
 | `sky130A` PDK | **FOUND** | `0fe599b2afb6708d281543108caf8310912f54af` (`sky130_fd_sc_hd`, `sky130_fd_pr`, `sky130_fd_io`, `sky130_fd_sc_hvl`, `sky130_ml_xx_hd`, `sky130_sram_macros`) |
 | `python3` / `scapy` | **FOUND** | Python `3.12.16`, Scapy `2.8.0` |
 | `make` | **FOUND** | GNU Make |
-| `p4c` / `simple_switch` / `simple_switch_CLI` | **MISSING** | BMv2 P4 check **SKIPPED (tool not installed)** on 2026-12-29 host |
+| `p4c` / `simple_switch` / `simple_switch_CLI` | **MISSING** | BMv2 P4 check **SKIPPED (tool not installed)** on current host |
 
-## 2. Current Verification Results (2026-12-29, Hardened v4)
+## 2. Current Verification Results (2026-12-30, Hardened v5)
 
 | Check | Result | Measured Details |
 |---|---|---|
-| `scripts/check_no_comments.py .` | **PASS** | `37` code files scanned, `0` violations |
+| `scripts/check_no_comments.py .` | **PASS** | `38` code files scanned, `0` violations |
 | `iverilog -g2005 -Wall` | **PASS** | `0` warnings, `0` errors across `12` RTL `.v` files (`rtl/filelist.f`) and `6` testbenches |
 | `verilator --lint-only -Wall --top-module netcore_x1_top` | **PASS** | `0` warnings, `0` errors, **`0` `lint_off` pragmas** |
-| `yosys` RTL check (`build/yosys_top.log`) | **PASS** | `3,110` RTL cells (`−38` vs v3), `0` processes, `243.23 MB` peak, hash `89a1fe4052` |
-| `scripts/run_formal.py` (`yosys-smtbmc -s z3 --unroll`) | **PASS (6/6)** | **`formal_parser_512b d=4`** (new: unconstrained `s_keep_cnt`, `3:2` CSA + single-fold ≡ `r_fold2`), `formal_pkt_buffer d=20`, `formal_stage1_acl d=8`, `formal_stage2_lpm d=8`, `formal_cdc_fifo d=20`, `formal_rst_sync d=12` |
+| `yosys` RTL check (`build/yosys_top.log`) | **PASS** | `3,475` RTL cells, `0` processes, `248.61 MB` peak, hash `d9bf5f8c6b`, `0` problems |
+| `scripts/run_formal.py` (`yosys-smtbmc -s z3 --unroll`) | **PASS (7/7)** | **`formal_lpm_mask d=7`** (new: proves barrel-shift `cfg_mask_c` and explicit `vld_mem` writes across all `cfg_plen[5:0]`), `formal_parser_512b d=4`, `formal_pkt_buffer d=20`, `formal_stage1_acl d=8`, `formal_stage2_lpm d=8`, `formal_cdc_fifo d=20`, `formal_rst_sync d=12` |
 | `tb_parser_512b` | **ALL PASS** | `29` checks (2-cycle latency, B2B `P6/P7`, `s_keep_cnt` port, VLAN/QinQ/checksum) |
 | `tb_cdc_async_fifo` | **ALL PASS** | `7` checks (FWFT depth `17`) |
 | `tb_tcam_banked` (`4×16`, 2 shadows) | **ALL PASS** | `11` checks |
 | `tb_stage1_acl` | **ALL PASS** | `7` checks |
-| `tb_stage2_lpm_csum` | **ALL PASS** | `11` checks (`LPM_LATENCY=3`, `DESC_VLAN`) |
+| `tb_stage2_lpm_csum` | **ALL PASS** | `11` checks (`LPM_LATENCY=3`, `DESC_VLAN`, barrel-shift mask) |
 | `tb_netcore_x1_top` | **ALL PASS** | `41` checks (`T1` latency **`16` cycles**, `VLAN1/2`, `JUMBO_9K`, `JUMBO1/2`, `CSR1–4`; `beats=748, drops=9, aborts=3, tx_pkts=50`) |
 | `scripts/gen_test_vectors.py` (`Scapy 2.8.0`) | **PASS** | `7/7` exact byte match, `errors=0` |
 | `scripts/run_bmv2_check.py` (`p4c` / BMv2) | **SKIPPED** | `p4c` / `simple_switch` / `p4lang/p4c:latest` absent (`p4/netcore_x1.p4` remains untagged baseline from 2026-12-27 `11/11` PASS) |
-| `yosys synth_ecp5` (`netcore_x1_top`) | **PASS** | Raw `49,997` cells (`23,580 LUT4`, `24,369 FF`, `668 CCU2C`, `186 L6MUX21`, `1,147 PFUMX`, `15 DP16KD`, `32 DPR16X4`, `0 DSP`, **`814.50 MB` peak `−25.0%` vs v3**, `154.08s` user, hash `93198d3d07`) |
-| `scripts/merge_ecp5_lsr.py` (core) | **PASS** | Merged `5,859` dup `LSR_LUT4`; **`44,138` cells (`17,721 LUT4`)**, control sets **`264`** |
-| `nextpnr-ecp5` P&R (`router2`, `seed=3`, `alpha=0.25`) | **PASS (clk < 50 MHz)** | `LFE5U-85F-6CABGA381`, `92` iters (`365.82s`), `568,183` wires, `0` overuse; **`clk = 42.94 MHz` (`+42.0%` vs v3)**, **`cfg_clk = 108.03 MHz`** |
-| `ecppack` (`.bit` bitstream) | **PASS** | `build/netcore_x1_v4_ecp5_85f.bit` (`765 KB` compressed, checksum `0x5eb563f1`; `v3` `764 KB` also verified). *Generic 25-pin `DCCA` timing wrapper; no devboard `.lpf`.* |
-| LibreLane v2.4.2 SKY130A (`.gds`) | **PASS (2 blocks)** | **`netcore_parser_512b.gds`** (`9.8 MB`) & **`lpm_ipv4_lookup.gds`** (`19 MB`): `0` Route/Magic/KLayout DRC, `0` LVS, `0` setup/hold violations `@50 MHz` *(antenna repair open)* |
+| `yosys synth_ecp5` (`netcore_x1_top`) | **PASS** | Raw `49,603` cells (`23,311 LUT4`, `24,475 FF`, **`524 CCU2C` `−21.6%` vs v4**, `165 L6MUX21`, `1,081 PFUMX`, `15 DP16KD`, `32 DPR16X4`, `0 DSP`, **`771.45 MB` peak `−5.3%` vs v4**, `136.23s` user, hash `c118e4824b`) |
+| `scripts/merge_ecp5_lsr.py` (core) | **PASS** | Merged `5,965` dup `LSR_LUT4`; **`43,638` cells (`−500` vs v4)**, **`17,346 LUT4` (`−375` vs v4)**, control sets `391` |
+| `nextpnr-ecp5` P&R (`router2`, `seed=1`, `alpha=0.25`) | **PASS (clk < 50 MHz)** | `LFE5U-85F-6CABGA381`, **`71` iters (`277.48s`, `−24.1%` vs v4)**, `565,327` wires (`−2,856`), `0` overuse; **`cfg_clk = 133.49 MHz` (`+23.6%` PASS)**, **`clk = 42.05 MHz`** (`cp0` logic `1.345 ns`, `13` hops) |
+| `ecppack` (`.bit` bitstream) | **PASS** | `build/netcore_x1_v5_ecp5_85f.bit` (**`780,578` B / `762 KB` compressed**, checksum `0x098d1502`). *Generic 25-pin `DCCA` timing wrapper; no devboard `.lpf`.* |
+| LibreLane v2.4.2 SKY130A (`.gds`) | **PASS (2 blocks)** | **`netcore_parser_512b.gds`** (`11.2 MB`, **`0/0` antenna!**) & **`lpm_ipv4_lookup.gds`** (`20.4 MB`, **`2/2` antenna `−90%`**): `0` Route/Magic/KLayout DRC, `0` LVS, `0` setup/hold vio `@50 MHz` |
 
-Total RTL simulation assertions: **`106` `check()` calls (`0` failures)** + **`6/6` Z3 BMC proofs**.
+Total RTL simulation assertions: **`106` `check()` calls (`0` failures)** + **`7/7` Z3 BMC proofs**.
 
-## 3. ECP5-85F 5-Stage Synthesis & STA Evolution (`yosys 0.33` + `merge_ecp5_lsr.py`)
+## 3. ECP5-85F 6-Stage Synthesis & STA Evolution (`yosys 0.33` + `merge_ecp5_lsr.py`)
 
-| Metric | Baseline (Async FF) | BRAM v1 | Hardened v2 + LSR | Hardened v3 + DPRAM | **Hardened v4 (2-stg CSA)** | Δ vs Baseline |
-|---|---:|---:|---:|---:|---:|---:|
-| Runtime (Yosys CPU user) | `547.18s` | `153.28s` | `177.03s` | `163.12s` | **`154.08s`** | `3.55×` faster |
-| Peak RAM | `4,045.76 MB` | `2,012.45 MB` | `1,031.49 MB` | `1,086.20 MB` | **`814.50 MB`** | **`−79.9%`** |
-| Total cells | `113,628` | `58,660` | `47,814` | `44,803` | **`44,138`** | **`−61.2%`** |
-| `LUT4` (`/ 83,640`) | `52,274` (`62.5%`) | `29,973` (`35.8%`) | `20,038` (`24.0%`) | `18,211` (`21.8%`) | **`17,721` (`21.2%`)** | **`−66.1%`** |
-| `TRELLIS_FF` (`/ 83,640`) | `56,383` (`67.4%`) | `24,648` (`29.5%`) | `25,392` (`30.4%`) | `24,131` (`28.9%`) | **`24,369` (`29.1%`)** | **`−56.8%`** |
-| `TRELLIS_DPR16X4` | `0` | `0` | `0` | `32` | **`32`** | FWFT CDC RAM |
-| `CCU2C` | `1,838` | `1,841` | `640` | `649` | **`668`** | **`−63.7%`** |
-| `PFUMX` / `L6MUX21` | `2,465` / `667` | `1,755` / `427` | `1,421` / `308` | `1,431` / `334` | **`1,147` / `186`** | **`−53.5%` / `−72.1%`** |
-| `MULT18X18D` (DSP) | `1` | `1` | `0` | `0` | **`0`** | **`−100%`** |
-| `DP16KD` (`/ 208`) | `0` (`0%`) | `15` (`4 KB`) | `15` (`4 KB`) | `15` (`16 KB`) | **`15` (`16 KB`)** | `9,216 B` jumbo |
-| Control sets | — | — | `5,241 → 276` | `263` | **`264`** | `5,859` LSR merged |
-| Post-route `cfg_clk` | — | — | `59.69 MHz` | `151.22 MHz` | **`108.03 MHz`** | `PASS` @ `50 MHz` |
-| Post-route `clk` | — | Incomplete | `31.40 MHz` | `30.23 MHz` | **`42.94 MHz`** | **`+42.0%` vs v3** |
-| ECP5 Bitstream (`.bit`) | — | — | — | `764 KB` | **`765 KB`** | `ecppack --compress` |
-| Logfile hash | `3c70224340` | `e77d1cdabd` | `f9bef15d27` | `7e7d92ccef` | **`93198d3d07`** | `0` check problems |
+| Metric | Baseline (Async FF) | BRAM v1 | Hardened v2 + LSR | Hardened v3 + DPRAM | Hardened v4 (2-stg CSA) | **Hardened v5 (Split CMD + Barrel LPM)** | Δ vs Baseline |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Runtime (Yosys CPU user) | `547.18s` | `153.28s` | `177.03s` | `163.12s` | `154.08s` | **`136.23s`** | **`4.02×` faster** |
+| Peak RAM | `4,045.76 MB` | `2,012.45 MB` | `1,031.49 MB` | `1,086.20 MB` | `814.50 MB` | **`771.45 MB`** | **`−80.9%`** |
+| Total cells | `113,628` | `58,660` | `47,814` | `44,803` | `44,138` | **`43,638`** | **`−61.6%`** |
+| `LUT4` (`/ 83,640`) | `52,274` (`62.5%`) | `29,973` (`35.8%`) | `20,038` (`24.0%`) | `18,211` (`21.8%`) | `17,721` (`21.2%`) | **`17,346` (`20.7%`)** | **`−66.8%`** |
+| `TRELLIS_FF` (`/ 83,640`) | `56,383` (`67.4%`) | `24,648` (`29.5%`) | `25,392` (`30.4%`) | `24,131` (`28.9%`) | `24,369` (`29.1%`) | **`24,475` (`29.3%`)** | **`−56.6%`** |
+| `TRELLIS_DPR16X4` | `0` | `0` | `0` | `32` | `32` | **`32`** | FWFT CDC RAM |
+| `CCU2C` | `1,838` | `1,841` | `640` | `649` | `668` | **`524`** | **`−71.5%`** |
+| `PFUMX` / `L6MUX21` | `2,465` / `667` | `1,755` / `427` | `1,421` / `308` | `1,431` / `334` | `1,147` / `186` | **`1,081` / `165`** | **`−56.1%` / `−75.3%`** |
+| `MULT18X18D` (DSP) | `1` | `1` | `0` | `0` | `0` | **`0`** | **`−100%`** |
+| `DP16KD` (`/ 208`) | `0` (`0%`) | `15` (`4 KB`) | `15` (`4 KB`) | `15` (`16 KB`) | `15` (`16 KB`) | **`15` (`16 KB`)** | `9,216 B` jumbo |
+| Control sets / LSR merged | — | — | `276` / `5,044` | `263` / `5,621` | `264` / `5,859` | **`391` / `5,965`** | Split cmd regs |
+| Post-route `cfg_clk` | — | — | `59.69 MHz` | `151.22 MHz` | `108.03 MHz` | **`133.49 MHz`** | **`+23.6%` vs v4** |
+| Post-route `clk` | — | Incomplete | `31.40 MHz` | `30.23 MHz` | `42.94 MHz` | **`42.05 MHz`** | `1.35 ns` logic |
+| Router2 iters / time | — | — | — | `96` / `367s` | `92` / `365.82s` | **`71` / `277.48s`** | **`−24.1%` faster** |
+| ECP5 Bitstream (`.bit`) | — | — | — | `764 KB` | `765 KB` | **`762 KB` (`780,578 B`)** | `ecppack --compress` |
+| Logfile hash | `3c70224340` | `e77d1cdabd` | `f9bef15d27` | `7e7d92ccef` | `93198d3d07` | **`c118e4824b`** | `0` check problems |
 
-## 4. `nextpnr-ecp5` v4 Congestion Tuning & Post-Route STA
+## 4. `nextpnr-ecp5` v5 Root-Cause Analysis & Post-Route STA
 
-- **Wrapper Netlist (`build/ecp5_timing_wrap_v4_lsr.json`):** Raw `51,731` (`160.72s`, `844.57 MB`, hash `a5fc6c77cc`); merged `6,673` dup `LSR_LUT4 -> 4` → **`45,058` cells** (`LUT4: 17,697`, `TRELLIS_FF: 25,181`, `L6MUX21: 180`, `PFUMX: 1,285`, `CCU2C: 668`, `DP16KD: 15`, `DPR16X4: 32`, `264` control sets).
-- **Placement Spread Experiment (root cause of v4 `alpha=0.1` congestion):** Removing the duplicate 64-bit `s_tkeep` popcount tree let HeAP (`alpha=0.10`) over-pack `u_tcam` into `4,372` tiles (`6.09–6.56` cells/tile vs v3 `4,619` / `5.55`). Increasing `--placer-heap-alpha` to **`0.25`** (`seed=3`) spread the layout to **`4,822` tiles** (`hot_12x12 = 1,401`), cut SA timing cost to **`1,851`** (`−36%` vs v3 `2,909`), and enabled clean routing:
-  - `alpha=0.10, seed=1`: `4,372` tiles (`clk_pre=40.84 MHz`) — congested (`2,333` overused @ iter 27).
-  - `alpha=0.15, seed=1`: `4,506` tiles (`clk_pre=41.53 MHz`) — oscillated (`273 → 723` @ iter 104–118).
-  - `alpha=0.20, seed=1/2`: `4,609` / `5,050` tiles — hit `nextpnr-ecp5 0.6` `router2` 1-wire deadlock (`overused=1`).
-  - **`alpha=0.25, seed=3` (final):** **`4,822` tiles**, `HeAP 85.39s` + `SA 373.73s` (`wirelen=129,483`), **`router2` `92` iters (`365.82s`), `568,183` wires (`−5,049` vs v3), `overused=0`, `archfail=0`**, checksum `0x5eb563f1`, `1 warning, 0 errors`.
-- **Post-Route Timing (`build/pnr_ecp5_report_v4_s3_a25.json`):**
-  - **`clk = 42.94 MHz` (`FAIL` at `50.00 MHz`, `+42.0%` vs v3 `30.23 MHz`)** — `cp0 = 23.288 ns` (**`logic = 4.786 ns` `−54.0%`**, `routing = 17.977 ns`, `81` hops vs `127`). **`u_parser` is completely eliminated.** New critical path: **`u_dut.cmd_reg[51]` → `10.064 ns` single wire → `u_dut.u_core.u_crypto.vld_mem`**.
-  - **`cfg_clk = 108.03 MHz` (`PASS` at `50.00 MHz`)** — `cp1 = 9.257 ns` (`logic = 0.964 ns`, `routing = 7.768 ns`, `11` hops inside `u_cdc`).
-  - Cross-domain delays: `cfg_clk → clk: 1.34 ns`, `clk → cfg_clk: 1.23 ns`.
-- **ECP5 Bitstream (`ecppack --compress`):** `build/netcore_x1_v4_ecp5_85f.bit` (`765K` via `ls -lh`, `782,649` bytes on disk). Verified valid ECP5-85F packed bitstream for `fpga/ecp5_timing_wrap.v` (no board `.lpf` constraint).
+- **What v5 eliminated (`FR-V5-001`):**
+  1. Splitting `cmd_reg` in `rtl/netcore_x1_top.v` into predicate-gated per-table registers (`tcam_*_r` `122b`, `lpm_*_r` `51b`, `cry_*_r` `53b`) with registered write strobes reduced high-fanout nets (`>= 140` loads) across the wrapped netlist from **`51 → 8`**.
+  2. Replacing Verilog dynamic packed-vector bit-selects (`vld_mem[cfg_index] <= ...`) with explicit `for` loops in `crypto_policy_exact.v`, `lpm_ipv4_lookup.v`, `tcam_acl_lookup.v`, and `pkt_buffer_ctrl.v`, plus replacing the 32-step comparator loop in `lpm_ipv4_lookup.v` with barrel-shift `cfg_mask_c = cfg_plen[5] ? 32'hFFFF_FFFF : ~(32'hFFFF_FFFF >> cfg_plen[4:0])`, eliminated **`144 CCU2C`** carry cells (`668 → 524`; `u_crypto` `CCU2C: 16 → 0`, `u_lpm` `CCU2C: 128 → 48`).
+- **Wrapper Netlist (`build/ecp5_timing_wrap_v5_lsr.json`):** Raw `51,365` (`131.60s`, `702.16 MB`, hash `a923b541e2`) → merged **`44,586` cells** (`LUT4: 17,351`, `TRELLIS_FF: 25,287`, `CCU2C: 524`, `L6MUX21: 169`, `PFUMX: 1,208`, `DP16KD: 15`, `DPR16X4: 32`).
+- **P&R Seed / Flag Findings (`nextpnr-ecp5 0.6`):**
+  - `--parallel-refine` degraded SA timing cost (`6,296`) and diverged in `router2` — removed from `Makefile`.
+  - `seed=3` (`alpha=0.25`/`0.35`) packed into `4,677`/`4,681` tiles and oscillated in `router2`.
+  - **`seed=1, alpha=0.25` (final):** `4,762` tiles (`hot>=12 = 1,296`, `105` fewer hot tiles than v4), **`router2` `71` iters (`277.48s`), `565,327` wires (`−2,856` vs v4), `overused=0`, `archfail=0`**, checksum `0x098d1502`, `1 warning, 0 errors`.
+- **Post-Route Timing (`build/pnr_ecp5_report_v5_s1_a25.json`):**
+  - **`cfg_clk = 133.49 MHz` (`PASS` at `50.00 MHz`, `+23.6%` vs v4 `108.03 MHz`)** — `cp1 = 7.491 ns` (`0.964 ns` logic, `5.610 ns` routing, `11` hops inside `u_cdc`).
+  - **`clk = 42.05 MHz` (`FAIL` at `50.00 MHz`)** — `cp0 = 23.783 ns` (**`logic = 1.345 ns` `−71.9%` vs v4 `4.786 ns`**, `routing = 21.913 ns`, **`13` hops vs v4 `81` hops**). **`cmd_reg → u_crypto.vld_mem` is completely gone.** New bottleneck (`FR-V6-001`): a single **`13.909 ns` high-fanout net** from `u_parser.phv_TRELLIS_FF_Q_5` `(71,27)` to `u_tcam` `(38,51) → gen_l2_bank[0].g3`.
+  - Cross-domain delays: `cfg_clk → clk: 1.34 ns`, `clk → cfg_clk: 1.52 ns`.
+- **ECP5 Bitstream (`ecppack --compress`):** `build/netcore_x1_v5_ecp5_85f.bit` (**`780,578` bytes / `762 KB`**). Generic 25-pin `DCCA` timing wrapper; board `.lpf` required before flashing hardware.
 
-## 5. LibreLane v2.4.2 SKY130A ASIC RTL→GDSII Results (`.gds`)
+## 5. LibreLane v2.4.2 SKY130A ASIC RTL→GDSII Results (`v5_sky130`)
 
-Macro-free core blocks synthesized and signed off via `ghcr.io/librelane/librelane:2.4.2` (`sky130A`, `sky130_fd_sc_hd`, `CLOCK_PERIOD = 20.0 ns = 50 MHz`, `RT_MAX_LAYER = met4`):
+Macro-free core blocks signed off via `ghcr.io/librelane/librelane:2.4.2` (`sky130A`, `sky130_fd_sc_hd`, `CLOCK_PERIOD = 20.0 ns = 50 MHz`, `RT_MAX_LAYER = met4`, `RUN_HEURISTIC_DIODE_INSERTION: true`, `DIODE_ON_PORTS: "in"`, `GRT_ANTENNA_ITERS: 10`, `GRT_ANTENNA_MARGIN: 25`, `RUN_POST_GRT_DESIGN_REPAIR: true`):
 
-| Block | `.gds` Output | Die (`µm` / `mm²`) | Core (`µm²`) | Std Cells | Cell Area (`µm²`) | Route / Magic / KLayout DRC | Netgen LVS | Setup WNS (`SS / TT / FF`) | Hold WNS (`FF`) | Power (`TT`, def) | Antenna (`nets / pins`) |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **`netcore_parser_512b`** | `9.8 MB` | `560.0 × 560.0` (`0.3136`) | `268,395` | `7,205` | `39,148.8` | **`0 / 0 / 0`** | **`0`** | **`+1.065 / +8.536 / +11.259 ns`** (`0` vio) | **`+0.102 ns`** | `4.23 mW` | `13 / 15` |
-| **`lpm_ipv4_lookup`** | `19 MB` | `444.97 × 455.69` (`0.2028`) | `187,601` | `10,422` | `92,089.6` | **`0 / 0 / 0`** | **`0`** | **`+7.010 / +12.058 / +13.560 ns`** (`0` vio) | **`+0.105 ns`** | `11.01 mW` | `20 / 29` |
+| Block | `.gds` Size | Die (`µm` / `mm²`) | Std Cells (`diodes`) | Cell Area (`µm²`) / Util | Route / Magic / KL DRC | Netgen LVS | Setup WNS (`SS / TT / FF`) | Hold WNS (`FF`) | Power (`TT`) | Antenna (`nets / pins`) | DRVs (`slew / fan / cap`) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`netcore_parser_512b`** | `11.2 MB` | `560.0 × 560.0` (`0.3136`) | `9,872` (`2,732`) | `45,822.7` / `17.07%` | **`0 / 0 / 0`** | **`0`** | **`+0.583 / +8.308 / +11.130 ns`** (`0` vio) | **`+0.105 ns`** | `4.30 mW` | **`0 / 0` (was `13 / 15`)** | `22 / 144 / 2` |
+| **`lpm_ipv4_lookup`** | `20.4 MB` | `445.17 × 455.89` (`0.2029`) | `14,436` (`4,281`) | `102,548.0` / `54.66%` | **`0 / 0 / 0`** | **`0`** | **`+6.489 / +11.252 / +12.799 ns`** (`0` vio) | **`+0.108 ns`** | `11.40 mW` | **`2 / 2` (was `20 / 29`, `−90%`)** | `90 / 467 / 8` |
 
-- Configs tracked in [`asic/sky130/netcore_parser_512b/config.json`](../asic/sky130/netcore_parser_512b/config.json) and [`asic/sky130/lpm_ipv4_lookup/config.json`](../asic/sky130/lpm_ipv4_lookup/config.json) (heavy `runs/` dirs and binary `.bit`/`.gds` are gitignored).
-- **Full-chip `netcore_x1_top` `.gds` feasibility note:** Converting `16 KB` `beat_mem` (`256 × 512b = 131,072` bits) into flat `sky130_fd_sc_hd` DFFs (`~200k–300k` total instances) exceeds the `15 GB` RAM host budget. Verified `sky130_sram_1kbyte_1rw1r_32x256_8.gds` exists in `sky130A/libs.ref/sky130_sram_macros/gds/` — **16 instances** match `256 × 512b` exactly (`16 × 32b = 512b`, depth `256`) for a future macro-hardened full-chip floorplan.
+- **Negative experiments documented honestly:**
+  - `v5b_parser` (`RUN_HEURISTIC_DIODE_INSERTION: false`, `GRT_ANTENNA_MARGIN: 50`) regressed antenna `0/0 → 10/11` — rejected.
+  - `v5c_lpm` (`HEURISTIC_ANTENNA_THRESHOLD: 50`, `GRT_ANTENNA_MARGIN: 40`, `GRT_ANTENNA_ITERS: 15`) bloated stdcells to `18,879` (`60.59%` util) and regressed antenna `2/2 → 3/3` (`154/766/10` DRVs) — rejected; tracked [`asic/sky130/lpm_ipv4_lookup/config.json`](../asic/sky130/lpm_ipv4_lookup/config.json) matches winning `v5_sky130`.
+- **Full-chip `netcore_x1_top` `.gds` feasibility note:** Converting `16 KB` `beat_mem` (`256 × 512b = 131,072` bits) into flat `sky130_fd_sc_hd` DFFs exceeds the `15 GB` RAM host budget. Verified `sky130_sram_1kbyte_1rw1r_32x256_8.gds` exists in `sky130A/libs.ref/sky130_sram_macros/gds/` — **16 instances** match `256 × 512b` exactly.
 
-## 6. Open Items & v5 Next Steps
+## 6. Open Items & v6 Next Steps
 
-1. **`FR-V5-001` (`cmd_reg[51] → u_crypto.vld_mem`, `10.064 ns` single wire):** Duplicate/pipeline `cmd_reg` per table in `netcore_x1_top.v` to break `50 MHz` on ECP5-85F.
-2. **`FR-V5-002` (SKY130A antenna repair):** Tune `DIODE_ON_PORTS` / `GRT_ANTENNA_MARGIN` in LibreLane configs to drive antenna violations to `0` on both blocks.
-3. **Full-chip SKY130A `.gds`:** Wrap `pkt_buffer_ctrl.v` `beat_mem` with `16 × sky130_sram_1kbyte_1rw1r_32x256_8` macros and run on a `>= 32 GB` RAM host.
-4. **Board `.lpf` & SmartNIC target:** Add devboard `.lpf` constraints before flashing `.bit`, and synthesize on UltraScale+/Versal/Agilex for `250 MHz` closure.
-5. **P4_16 VLAN parity:** Sync `p4/netcore_x1.p4` with `802.1Q` and re-run BMv2 on a host with `p4c` / `simple_switch`.
+1. **`FR-V6-001` (`u_parser.phv → 64× u_tcam`, `13.909 ns` single net):** Duplicate the 56-bit lookup key register per TCAM bank (`4` copies × `16` entries) to cut the high-fanout net and break `50 MHz` on ECP5-85F (SmartNIC-class FPGA still needed for `250 MHz`).
+2. **`FR-V5-002` (SKY130A residual antenna & DRVs):** Clear the last `2` antenna nets on `lpm_ipv4_lookup` and close post-GRT slew/fanout/cap DRVs before MPW submission.
+3. **Full-chip SKY130A `.gds`:** Wrap `pkt_buffer_ctrl.v` `beat_mem` with `16 × sky130_sram_1kbyte_1rw1r_32x256_8` macros on a `>= 32 GB` RAM host.
+4. **Board `.lpf` & P4_16 VLAN parity:** Add devboard `.lpf` pinout before flashing `.bit`, and sync `p4/netcore_x1.p4` with `802.1Q` on a host with `p4c` / `simple_switch`.

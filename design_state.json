@@ -2,13 +2,13 @@
   "format_version": "1.5",
   "design_name": "NetCore-X1",
   "created_at": "2026-12-27T00:00:00Z",
-  "updated_at": "2026-12-29T14:37:00Z",
-  "cross_domain_iteration_count": 4,
-  "arch_refinement_iteration_count": 3,
-  "pipeline_session_id": "v4-parser-2stg-csa-bit-gds",
+  "updated_at": "2026-12-30T02:20:00Z",
+  "cross_domain_iteration_count": 5,
+  "arch_refinement_iteration_count": 4,
+  "pipeline_session_id": "v5-split-cmd-barrel-lpm-antenna-xray",
   "pipeline_config": {
     "max_cross_domain_iterations": 10,
-    "max_arch_refinement_iterations": 4,
+    "max_arch_refinement_iterations": 5,
     "replay_idle_minutes": 10,
     "checkpoints": [
       "rtl-design",
@@ -22,15 +22,15 @@
   "approved_checkpoints": [
     {
       "stage": "rtl-design",
-      "scope": "hardened_v4_parser2stg_csa"
+      "scope": "hardened_v5_split_cmd_barrel_lpm"
     },
     {
       "stage": "formal",
-      "scope": "hardened_v4_parser2stg_csa"
+      "scope": "hardened_v5_split_cmd_barrel_lpm"
     },
     {
       "stage": "verification",
-      "scope": "hardened_v4_parser2stg_csa"
+      "scope": "hardened_v5_split_cmd_barrel_lpm"
     }
   ],
   "constraints": {
@@ -48,7 +48,7 @@
   },
   "refinement_replay": null,
   "architecture": {
-    "selected_candidate": "hardened_v4_parser2stg_csa",
+    "selected_candidate": "hardened_v5_split_cmd_barrel_lpm",
     "microarch_doc": "docs/architecture.md",
     "signoff": true,
     "refinement_needed": false,
@@ -127,13 +127,31 @@
         "risk": "low",
         "assumptions": [
           "2-stage parser (p0 238 FFs), 3:2 CSA, single-fold ==17'h0FFFF, shared s_keep_cnt",
-          "17,721 LUT4, 24,369 FF, 44,138 cells, 186 L6MUX21, 814.50 MB RAM; T1=16 cyc",
-          "ECP5-85F router2 (seed=3, alpha=0.25): clk 42.94 MHz (+42.0%), cfg_clk 108.03 MHz, 765 KB .bit",
-          "SKY130A area_um2 and power_mw cover the 2 verified macro-free blocks only (parser + lpm)"
+          "17,721 LUT4, 24,369 FF, 44,138 cells, 668 CCU2C, 814.50 MB RAM; T1=16 cyc",
+          "ECP5-85F router2 (seed=3, alpha=0.25): clk 42.94 MHz, cfg_clk 108.03 MHz, 765 KB .bit",
+          "SKY130A blocks had 13 (parser) and 20 (lpm) antenna-violating nets"
+        ],
+        "status": "rejected",
+        "rejection_reason": "Shared cmd_reg + Yosys dynamic bit-select CCU2C chains dominated cp0; SKY130A antenna open",
+        "evaluated_in_run": "b51d1a5",
+        "fidelity": "cts_proxy"
+      },
+      {
+        "name": "hardened_v5_split_cmd_barrel_lpm",
+        "profile": "balanced",
+        "freq_mhz": 42.05,
+        "area_um2": 148370.7,
+        "power_mw": 15.7,
+        "risk": "low",
+        "assumptions": [
+          "Predicate-gated per-table cmd regs (tcam/lpm/cry) cut high-fanout nets (>=140 loads) 51 -> 8",
+          "Barrel-shift LPM mask + explicit for-loops cut CCU2C 668 -> 524 (-21.6%), LUT4 17,721 -> 17,346, core cells 44,138 -> 43,638, Yosys RAM 814.5 -> 771.45 MB",
+          "ECP5-85F router2 (seed=1, alpha=0.25, 71 iters, 277.48s): cfg_clk 133.49 MHz (+23.6% PASS), clk 42.05 MHz (logic cut 4.79 -> 1.35 ns, hops 81 -> 13; new cp0 is u_parser.phv -> u_tcam 13.91 ns net), 762 KB .bit",
+          "SKY130A v5_sky130: parser 0/0 antenna (closed), lpm 2/2 antenna (-90%), 0 DRC, 0 LVS, 0 setup/hold vio @50 MHz"
         ],
         "status": "selected",
         "rejection_reason": null,
-        "evaluated_in_run": "2026-12-29-v4",
+        "evaluated_in_run": "2026-12-30-v5",
         "pareto_optimal": true,
         "fidelity": "cts_proxy"
       }
@@ -145,7 +163,7 @@
     "stale_reason": null,
     "filelist": "rtl/filelist.f",
     "modules": 12,
-    "no_comment_files_checked": 37,
+    "no_comment_files_checked": 38,
     "no_comment_violations": 0,
     "verilator_warnings": 0,
     "iverilog_warnings": 0,
@@ -158,8 +176,8 @@
     "stale_reason": null,
     "icarus_checks_passed": 106,
     "icarus_checks_failed": 0,
-    "formal_proofs_passed": 6,
-    "formal_proofs_total": 6,
+    "formal_proofs_passed": 7,
+    "formal_proofs_total": 7,
     "scapy_vectors_passed": 7,
     "scapy_vectors_total": 7,
     "t1_latency_cycles": 16,
@@ -169,23 +187,23 @@
     "signoff": true,
     "stale_reason": null,
     "tool": "Yosys 0.33 synth_ecp5 + merge_ecp5_lsr.py",
-    "core_total_cells": 44138,
-    "core_lut4": 17721,
-    "core_trellis_ff": 24369,
-    "core_l6mux21": 186,
-    "core_pfumx": 1147,
-    "core_ccu2c": 668,
+    "core_total_cells": 43638,
+    "core_lut4": 17346,
+    "core_trellis_ff": 24475,
+    "core_l6mux21": 165,
+    "core_pfumx": 1081,
+    "core_ccu2c": 524,
     "core_dp16kd": 15,
     "core_dpr16x4": 32,
     "core_dsp": 0,
-    "core_ctrl_sets": 264,
-    "core_lsr_merged": 5859,
-    "core_peak_ram_mb": 814.5,
-    "core_logfile_hash": "93198d3d07",
-    "wrap_total_cells": 45058,
-    "wrap_logfile_hash": "a5fc6c77cc",
-    "bitstream_path": "build/netcore_x1_v4_ecp5_85f.bit",
-    "bitstream_bytes": 782649,
+    "core_ctrl_sets": 391,
+    "core_lsr_merged": 5965,
+    "core_peak_ram_mb": 771.45,
+    "core_logfile_hash": "c118e4824b",
+    "wrap_total_cells": 44586,
+    "wrap_logfile_hash": "a923b541e2",
+    "bitstream_path": "build/netcore_x1_v5_ecp5_85f.bit",
+    "bitstream_bytes": 780578,
     "bitstream_note": "25-pin DCCA timing wrapper bitstream; no board-specific .lpf pinout"
   },
   "dft": {
@@ -196,21 +214,21 @@
   "sta": {
     "signoff": false,
     "stale_reason": null,
-    "tool": "nextpnr-ecp5 0.6 router2 (seed=3, placer-heap-alpha=0.25)",
-    "ecp5_clk_mhz": 42.94,
-    "ecp5_cfg_clk_mhz": 108.03,
+    "tool": "nextpnr-ecp5 0.6 router2 (seed=1, placer-heap-alpha=0.25)",
+    "ecp5_clk_mhz": 42.05,
+    "ecp5_cfg_clk_mhz": 133.49,
     "ecp5_constraint_mhz": 50.0,
-    "ecp5_router2_iters": 92,
-    "ecp5_router2_time_s": 365.82,
-    "ecp5_wires": 568183,
+    "ecp5_router2_iters": 71,
+    "ecp5_router2_time_s": 277.48,
+    "ecp5_wires": 565327,
     "ecp5_overused": 0,
-    "ecp5_cp0_ns": 23.288,
-    "ecp5_cp0_logic_ns": 4.786,
-    "ecp5_cp0_routing_ns": 17.977,
-    "ecp5_cp0_hops": 81,
-    "ecp5_cp0_path": "u_dut.cmd_reg[51] -> 10.064 ns route -> u_dut.u_core.u_crypto.vld_mem",
+    "ecp5_cp0_ns": 23.783,
+    "ecp5_cp0_logic_ns": 1.345,
+    "ecp5_cp0_routing_ns": 21.913,
+    "ecp5_cp0_hops": 13,
+    "ecp5_cp0_path": "u_dut.u_core.u_parser.phv_TRELLIS_FF_Q_5 -> 13.909 ns route -> u_dut.u_core.u_tcam.gen_l2_bank[0].g3",
     "ecp5_cross_cfg_to_clk_ns": 1.34,
-    "ecp5_cross_clk_to_cfg_ns": 1.23,
+    "ecp5_cross_clk_to_cfg_ns": 1.52,
     "sky130_blocks_closed_at_50mhz": 2
   },
   "pd": {
@@ -222,106 +240,123 @@
     "blocks": [
       {
         "name": "netcore_parser_512b",
-        "gds_path": "asic/sky130/netcore_parser_512b/runs/v4_sky130/final/gds/netcore_parser_512b.gds",
+        "gds_path": "asic/sky130/netcore_parser_512b/runs/v5_sky130/final/gds/netcore_parser_512b.gds",
+        "gds_bytes": 11709912,
         "die_um": [560.0, 560.0],
         "core_area_um2": 268395,
-        "stdcell_count": 7205,
-        "stdcell_area_um2": 39148.8,
+        "stdcell_count": 9872,
+        "antenna_diode_count": 2732,
+        "stdcell_area_um2": 45822.7,
         "route_drc_errors": 0,
         "magic_drc_errors": 0,
         "klayout_drc_errors": 0,
         "lvs_errors": 0,
-        "antenna_violating_nets": 13,
-        "antenna_violating_pins": 15,
-        "setup_wns_ss_ns": 1.065,
-        "setup_wns_tt_ns": 8.536,
-        "hold_wns_ff_ns": 0.102,
-        "power_total_mw": 4.232
+        "antenna_violating_nets": 0,
+        "antenna_violating_pins": 0,
+        "setup_wns_ss_ns": 0.583,
+        "setup_wns_tt_ns": 8.308,
+        "setup_wns_ff_ns": 11.13,
+        "hold_wns_ff_ns": 0.105,
+        "power_total_mw": 4.3,
+        "max_slew_violations": 22,
+        "max_fanout_violations": 144,
+        "max_cap_violations": 2
       },
       {
         "name": "lpm_ipv4_lookup",
-        "gds_path": "asic/sky130/lpm_ipv4_lookup/runs/v4_sky130/final/gds/lpm_ipv4_lookup.gds",
-        "die_um": [444.97, 455.69],
+        "gds_path": "asic/sky130/lpm_ipv4_lookup/runs/v5_sky130/final/gds/lpm_ipv4_lookup.gds",
+        "gds_bytes": 21442108,
+        "die_um": [445.17, 455.89],
         "core_area_um2": 187601,
-        "stdcell_count": 10422,
-        "stdcell_area_um2": 92089.6,
+        "stdcell_count": 14436,
+        "antenna_diode_count": 4281,
+        "stdcell_area_um2": 102548.0,
         "route_drc_errors": 0,
         "magic_drc_errors": 0,
         "klayout_drc_errors": 0,
         "lvs_errors": 0,
-        "antenna_violating_nets": 20,
-        "antenna_violating_pins": 29,
-        "setup_wns_ss_ns": 7.01,
-        "setup_wns_tt_ns": 12.058,
-        "hold_wns_ff_ns": 0.105,
-        "power_total_mw": 11.015
+        "antenna_violating_nets": 2,
+        "antenna_violating_pins": 2,
+        "setup_wns_ss_ns": 6.489,
+        "setup_wns_tt_ns": 11.252,
+        "setup_wns_ff_ns": 12.799,
+        "hold_wns_ff_ns": 0.108,
+        "power_total_mw": 11.4,
+        "max_slew_violations": 90,
+        "max_fanout_violations": 467,
+        "max_cap_violations": 8
       }
     ]
   },
   "fix_requests": [
     {
-      "id": "FR-V5-001",
-      "created_at": "2026-12-29T14:35:00Z",
-      "updated_at": "2026-12-29T14:35:00Z",
+      "id": "FR-V6-001",
+      "created_at": "2026-12-30T02:20:00Z",
+      "updated_at": "2026-12-30T02:20:00Z",
       "created_by": "sta-orchestrator",
       "failure_class": "timing",
       "retry_strategy": "refine",
       "route_to": "rtl-design",
-      "test_name": "nextpnr-ecp5 v4 post-route clk Fmax",
+      "test_name": "nextpnr-ecp5 v5 post-route clk Fmax",
       "property_or_assertion": "clk >= 50.00 MHz on LFE5U-85F-6CABGA381",
-      "seed": 3,
+      "seed": 1,
       "waveform_path": null,
-      "log_path": "build/pnr_ecp5_report_v4_s3_a25.json",
+      "log_path": "build/pnr_ecp5_report_v5_s1_a25.json",
       "suspected_rtl": {
-        "module": "netcore_x1_top / crypto_policy_exact",
-        "signal": "cmd_reg[51] -> u_crypto.vld_mem",
-        "file": "rtl/netcore_x1_top.v",
-        "line_range": "1-220"
+        "module": "netcore_parser_512b / tcam_acl_lookup",
+        "signal": "u_parser.phv -> 64x u_tcam bank comparators",
+        "file": "rtl/tcam_acl_lookup.v",
+        "line_range": "1-165"
       },
-      "summary": "Single shared cmd_reg fans out ~190 loads across tables, creating a 10.064 ns single routing hop to u_crypto.vld_mem",
-      "expected_behavior": "clk >= 50.00 MHz on ECP5-85F (250 MHz requires SmartNIC-class FPGA)",
-      "observed_behavior": "clk = 42.94 MHz (23.288 ns: 4.786 ns logic, 17.977 ns routing, 81 hops)",
-      "session_id": "v4-parser-2stg-csa-bit-gds",
+      "summary": "After v5 eliminated cmd_reg -> u_crypto.vld_mem and cut cp0 logic to 1.345 ns, a single 13.909 ns high-fanout net from u_parser.phv to 64 TCAM entries limits clk to 42.05 MHz",
+      "expected_behavior": "Duplicate 56-bit TCAM lookup key registers per bank (4 copies x 16 entries) to clear 50.00 MHz on ECP5-85F",
+      "observed_behavior": "clk = 42.05 MHz (23.783 ns: 1.345 ns logic, 21.913 ns routing, 13 hops)",
+      "session_id": "v5-split-cmd-barrel-lpm-antenna-xray",
       "status": "open",
       "rtl_response": null,
       "history": [
         {
           "from_status": null,
           "to_status": "open",
-          "note": "Opened after v4 eliminated u_parser from critical path"
+          "note": "Opened after v5 cleared FR-V5-001 (cmd_reg -> u_crypto) completely from cp0"
         }
       ]
     },
     {
       "id": "FR-V5-002",
       "created_at": "2026-12-29T14:35:00Z",
-      "updated_at": "2026-12-29T14:35:00Z",
+      "updated_at": "2026-12-30T02:20:00Z",
       "created_by": "pd-orchestrator",
       "failure_class": "drc_lvs",
       "retry_strategy": "regenerate",
       "route_to": "pd",
-      "test_name": "LibreLane SKY130A antenna check",
-      "property_or_assertion": "antenna__violating__nets == 0",
+      "test_name": "LibreLane SKY130A antenna & DRV closure",
+      "property_or_assertion": "antenna__violating__nets == 0 and DRV clean on both SKY130A blocks",
       "seed": null,
       "waveform_path": null,
-      "log_path": "asic/sky130/netcore_parser_512b/runs/v4_sky130/final/metrics.json",
+      "log_path": "asic/sky130/lpm_ipv4_lookup/runs/v5_sky130/final/metrics.json",
       "suspected_rtl": {
-        "module": "netcore_parser_512b / lpm_ipv4_lookup",
-        "signal": "IO port antenna diodes / heuristic repair",
-        "file": "asic/sky130/netcore_parser_512b/config.json",
-        "line_range": "1-20"
+        "module": "lpm_ipv4_lookup",
+        "signal": "residual 2 antenna nets + post-GRT slew/fanout/cap DRVs",
+        "file": "asic/sky130/lpm_ipv4_lookup/config.json",
+        "line_range": "1-24"
       },
-      "summary": "Magic/KLayout DRC=0 and LVS=0 pass on both blocks, but antenna violations remain (parser 13 nets, lpm 20 nets)",
-      "expected_behavior": "0 antenna violating nets before MPW submission",
-      "observed_behavior": "parser: 13 nets / 15 pins; lpm: 20 nets / 29 pins",
-      "session_id": "v4-parser-2stg-csa-bit-gds",
+      "summary": "v5 closed netcore_parser_512b antenna to 0/0 (from 13/15) and cut lpm_ipv4_lookup antenna 20/29 -> 2/2 (-90%); 2 residual LPM antenna nets and slew/fanout/cap DRVs remain before MPW tapeout",
+      "expected_behavior": "0 antenna nets and 0 slew/fanout/cap DRVs on both blocks",
+      "observed_behavior": "parser: 0/0 antenna (22 slew, 144 fanout, 2 cap); lpm: 2/2 antenna (90 slew, 467 fanout, 8 cap)",
+      "session_id": "v5-split-cmd-barrel-lpm-antenna-xray",
       "status": "open",
       "rtl_response": null,
       "history": [
         {
           "from_status": null,
           "to_status": "open",
-          "note": "Requires DIODE_ON_PORTS or antenna repair margin tuning in LibreLane config"
+          "note": "Opened in v4 with 13/15 (parser) and 20/29 (lpm) antenna violations"
+        },
+        {
+          "from_status": "open",
+          "to_status": "open",
+          "note": "Partially closed in v5_sky130: parser 0/0 antenna, lpm 2/2 antenna; v5c threshold=50 tested and regressed to 3/3"
         }
       ]
     }
@@ -348,7 +383,7 @@
       },
       "summary": "Async-read FF FIFO caused 2,016 .CE fanout pins and 59.69 MHz cfg_clk",
       "expected_behavior": "Sync-read distributed RAM inference with high cfg_clk margin",
-      "observed_behavior": "Resolved in v3: 32 TRELLIS_DPR16X4 inferred, cfg_clk jumped to 151.22 MHz (108.03 MHz in v4)",
+      "observed_behavior": "Resolved in v3: 32 TRELLIS_DPR16X4 inferred, cfg_clk jumped to 151.22 MHz (133.49 MHz in v5)",
       "session_id": "hardened-v3",
       "status": "fixed",
       "rtl_response": {
@@ -383,7 +418,7 @@
       },
       "summary": "Single-cycle LPM match + reduction tree dominated v2 clk critical path (31.40 MHz)",
       "expected_behavior": "3-stage pipelined LPM with atomic Stage-0 snapshot",
-      "observed_behavior": "Eliminated u_lpm from critical path in v3 (T1 13 -> 15 cyc); SKY130A .gds closed at +7.010 ns SS @50 MHz",
+      "observed_behavior": "Eliminated u_lpm from critical path in v3 (T1 13 -> 15 cyc); SKY130A .gds closed at +6.489 ns SS @50 MHz in v5",
       "session_id": "hardened-v3",
       "status": "fixed",
       "rtl_response": {
@@ -425,7 +460,42 @@
         "fixed_at": "2026-12-29T14:35:00Z",
         "diff_summary": "2-stage p0_*_r pipeline (238 FFs), 3:2 CSA, single-fold ==17'h0FFFF, shared s_keep_cnt, formal_parser_512b Z3 BMC",
         "files_changed": ["rtl/netcore_parser_512b.v", "rtl/netcore_x1_core.v", "formal/formal_parser_512b.v", "scripts/run_formal.py", "tb/tb_parser_512b.v", "tb/tb_netcore_x1_top.v"],
-        "commit_ref": "working-tree-v4"
+        "commit_ref": "b51d1a5"
+      },
+      "history": [
+        { "from_status": null, "to_status": "open" },
+        { "from_status": "open", "to_status": "fixed" }
+      ]
+    },
+    {
+      "id": "FR-V5-001",
+      "created_at": "2026-12-29T14:35:00Z",
+      "updated_at": "2026-12-30T02:20:00Z",
+      "created_by": "sta-orchestrator",
+      "failure_class": "timing",
+      "retry_strategy": "refine",
+      "route_to": "rtl-design",
+      "test_name": "nextpnr-ecp5 v4 cmd_reg -> u_crypto.vld_mem critical path",
+      "property_or_assertion": "Eliminate shared cmd_reg fanout and Yosys dynamic bit-select CCU2C carry chains",
+      "seed": 1,
+      "waveform_path": null,
+      "log_path": "build/pnr_ecp5_report_v5_s1_a25.json",
+      "suspected_rtl": {
+        "module": "netcore_x1_top / crypto_policy_exact / lpm_ipv4_lookup / tcam_acl_lookup / pkt_buffer_ctrl",
+        "signal": "cmd_reg[51] -> u_crypto.vld_mem + dynamic bit-select CCU2C chains",
+        "file": "rtl/netcore_x1_top.v",
+        "line_range": "1-220"
+      },
+      "summary": "Shared cmd_reg fanned out ~142 loads across tables while dynamic bit-selects synthesized 16-cell CCU2C decoders",
+      "expected_behavior": "Eliminate cmd_reg -> u_crypto.vld_mem from cp0 and remove dynamic bit-select CCU2C chains",
+      "observed_behavior": "Resolved in v5: high-fanout nets (>=140) cut 51 -> 8, CCU2C cut 668 -> 524 (-21.6%, u_crypto 16 -> 0), cp0 logic cut 4.786 -> 1.345 ns (81 -> 13 hops), cmd_reg -> u_crypto completely eliminated from cp0; next bottleneck tracked as FR-V6-001",
+      "session_id": "v5-split-cmd-barrel-lpm-antenna-xray",
+      "status": "fixed",
+      "rtl_response": {
+        "fixed_at": "2026-12-30T02:20:00Z",
+        "diff_summary": "Split cmd_reg into predicate-gated tcam/lpm/cry registers, replaced dynamic bit-selects with explicit for-loops, replaced LPM mask loop with barrel-shift (proved by Z3 formal_lpm_mask d=7)",
+        "files_changed": ["rtl/netcore_x1_top.v", "rtl/crypto_policy_exact.v", "rtl/lpm_ipv4_lookup.v", "rtl/tcam_acl_lookup.v", "rtl/pkt_buffer_ctrl.v", "formal/formal_lpm_mask.v", "scripts/run_formal.py"],
+        "commit_ref": "working-tree-v5"
       },
       "history": [
         { "from_status": null, "to_status": "open" },
@@ -486,7 +556,25 @@
       "failure_class": "timing",
       "retry_strategy": "refine",
       "suggested_next_step": "loop_back_to:rtl-design",
-      "summary": "2-stg CSA parser + alpha=0.25 router2 (92 iters, 0 ov) lifted clk 30.23 -> 42.94 MHz (+42.0%), packed 765 KB .bit; new cp0 is cmd_reg[51] -> u_crypto"
+      "summary": "2-stg CSA parser + alpha=0.25 router2 (92 iters, 0 ov) lifted clk 30.23 -> 42.94 MHz (+42.0%), packed 765 KB .bit; new cp0 was cmd_reg[51] -> u_crypto"
+    },
+    {
+      "stage": "pd",
+      "run": "hardened_v5_sky130_antenna",
+      "confidence": "high",
+      "failure_class": "drc_lvs",
+      "retry_strategy": "regenerate",
+      "suggested_next_step": "proceed",
+      "summary": "LibreLane v5_sky130 (heuristic diodes + DIODE_ON_PORTS=in + margin=25) closed parser antenna 13/15 -> 0/0 and cut lpm antenna 20/29 -> 2/2 (-90%) with 0 DRC/LVS"
+    },
+    {
+      "stage": "sta",
+      "run": "hardened_v5_split_cmd_barrel_lpm",
+      "confidence": "high",
+      "failure_class": "timing",
+      "retry_strategy": "refine",
+      "suggested_next_step": "loop_back_to:rtl-design",
+      "summary": "Split cmd_reg + barrel-shift LPM + explicit loops cut CCU2C 668 -> 524, core cells 44,138 -> 43,638, Yosys RAM 814.5 -> 771.45 MB, router2 92 -> 71 iters (277.48s), cfg_clk 108.03 -> 133.49 MHz; clk=42.05 MHz (logic 1.35 ns, 13 hops; new cp0 is u_parser.phv -> u_tcam 13.91 ns net)"
     }
   ]
 }

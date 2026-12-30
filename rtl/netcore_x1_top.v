@@ -48,8 +48,33 @@ module netcore_x1_top (
     wire [`CMD_W-1:0] fifo_rd_data;
     wire              fifo_rd_empty;
     reg               cmd_pending;
-    reg [`CMD_W-1:0]  cmd_reg;
     wire              fifo_rd_en = !fifo_rd_empty && !cmd_pending;
+    wire [1:0]        rd_kind    = fifo_rd_data[125:124];
+
+    reg                      dec_tcam_we;
+    reg                      dec_swap;
+    reg                      dec_lpm_we;
+    reg                      dec_cry_we;
+
+    reg                      tcam_valid_r;
+    reg                      tcam_shadow_r;
+    reg [`TCAM_BANK_W-1:0]   tcam_bank_r;
+    reg [`TCAM_ENTRY_W-1:0]  tcam_entry_r;
+    reg [1:0]                tcam_op_r;
+    reg [1:0]                tcam_off_r;
+    reg [`TCAM_KEY_W-1:0]    tcam_key_r;
+    reg [`TCAM_KEY_W-1:0]    tcam_mask_r;
+
+    reg                      lpm_valid_r;
+    reg [31:0]               lpm_prefix_r;
+    reg [5:0]                lpm_plen_r;
+    reg [7:0]                lpm_egress_r;
+    reg [`LPM_IDX_W-1:0]     lpm_index_r;
+
+    reg                      cry_valid_r;
+    reg [31:0]               cry_ip_r;
+    reg [15:0]               cry_dport_r;
+    reg [`CRYPTO_IDX_W-1:0]  cry_index_r;
 
     cdc_async_fifo #(
         .DATA_W(`CMD_W),
@@ -69,38 +94,59 @@ module netcore_x1_top (
 
     always @(posedge clk or negedge core_rst_sync_n) begin
         if (!core_rst_sync_n) begin
-            cmd_pending <= 1'b0;
-            cmd_reg     <= {`CMD_W{1'b0}};
-        end else if (fifo_rd_en) begin
-            cmd_reg     <= fifo_rd_data;
-            cmd_pending <= 1'b1;
+            cmd_pending   <= 1'b0;
+            dec_tcam_we   <= 1'b0;
+            dec_swap      <= 1'b0;
+            dec_lpm_we    <= 1'b0;
+            dec_cry_we    <= 1'b0;
+            tcam_valid_r  <= 1'b0;
+            tcam_shadow_r <= 1'b0;
+            tcam_bank_r   <= {`TCAM_BANK_W{1'b0}};
+            tcam_entry_r  <= {`TCAM_ENTRY_W{1'b0}};
+            tcam_op_r     <= 2'b00;
+            tcam_off_r    <= 2'b00;
+            tcam_key_r    <= {`TCAM_KEY_W{1'b0}};
+            tcam_mask_r   <= {`TCAM_KEY_W{1'b0}};
+            lpm_valid_r   <= 1'b0;
+            lpm_prefix_r  <= 32'd0;
+            lpm_plen_r    <= 6'd0;
+            lpm_egress_r  <= 8'd0;
+            lpm_index_r   <= {`LPM_IDX_W{1'b0}};
+            cry_valid_r   <= 1'b0;
+            cry_ip_r      <= 32'd0;
+            cry_dport_r   <= 16'd0;
+            cry_index_r   <= {`CRYPTO_IDX_W{1'b0}};
         end else begin
-            cmd_pending <= 1'b0;
+            cmd_pending <= fifo_rd_en;
+            dec_tcam_we <= fifo_rd_en && (rd_kind == `CMD_KIND_TCAM);
+            dec_swap    <= fifo_rd_en && (rd_kind == `CMD_KIND_SWAP);
+            dec_lpm_we  <= fifo_rd_en && (rd_kind == `CMD_KIND_LPM);
+            dec_cry_we  <= fifo_rd_en && (rd_kind == `CMD_KIND_CRYPTO);
+            if (fifo_rd_en && (rd_kind == `CMD_KIND_TCAM)) begin
+                tcam_valid_r  <= fifo_rd_data[123];
+                tcam_shadow_r <= fifo_rd_data[122];
+                tcam_bank_r   <= fifo_rd_data[121:120];
+                tcam_entry_r  <= fifo_rd_data[119:116];
+                tcam_op_r     <= fifo_rd_data[115:114];
+                tcam_off_r    <= fifo_rd_data[113:112];
+                tcam_key_r    <= fifo_rd_data[111:56];
+                tcam_mask_r   <= fifo_rd_data[55:0];
+            end
+            if (fifo_rd_en && (rd_kind == `CMD_KIND_LPM)) begin
+                lpm_valid_r  <= fifo_rd_data[123];
+                lpm_prefix_r <= fifo_rd_data[122:91];
+                lpm_plen_r   <= fifo_rd_data[90:85];
+                lpm_egress_r <= fifo_rd_data[84:77];
+                lpm_index_r  <= fifo_rd_data[76:73];
+            end
+            if (fifo_rd_en && (rd_kind == `CMD_KIND_CRYPTO)) begin
+                cry_valid_r <= fifo_rd_data[123];
+                cry_ip_r    <= fifo_rd_data[122:91];
+                cry_dport_r <= fifo_rd_data[90:75];
+                cry_index_r <= fifo_rd_data[74:71];
+            end
         end
     end
-
-    wire [1:0]              cmd_kind    = cmd_reg[125:124];
-    wire                    cmd_valid   = cmd_reg[123];
-    wire                    dec_tcam_we = cmd_pending && (cmd_kind == `CMD_KIND_TCAM);
-    wire                    dec_swap    = cmd_pending && (cmd_kind == `CMD_KIND_SWAP);
-    wire                    dec_lpm_we  = cmd_pending && (cmd_kind == `CMD_KIND_LPM);
-    wire                    dec_cry_we  = cmd_pending && (cmd_kind == `CMD_KIND_CRYPTO);
-
-    wire                    d_shadow = cmd_reg[122];
-    wire [`TCAM_BANK_W-1:0] d_bank   = cmd_reg[121:120];
-    wire [`TCAM_ENTRY_W-1:0] d_entry = cmd_reg[119:116];
-    wire [1:0]              d_op     = cmd_reg[115:114];
-    wire [1:0]              d_off    = cmd_reg[113:112];
-    wire [`TCAM_KEY_W-1:0]  d_key    = cmd_reg[111:56];
-    wire [`TCAM_KEY_W-1:0]  d_mask   = cmd_reg[55:0];
-
-    wire [31:0]             d_prefix = cmd_reg[122:91];
-    wire [5:0]              d_plen   = cmd_reg[90:85];
-    wire [7:0]              d_egress = cmd_reg[84:77];
-    wire [`LPM_IDX_W-1:0]   d_lpmidx = cmd_reg[76:73];
-
-    wire [15:0]             d_dport  = cmd_reg[90:75];
-    wire [`CRYPTO_IDX_W-1:0] d_cryidx = cmd_reg[74:71];
 
     netcore_x1_core u_core (
         .clk(clk),
@@ -117,26 +163,26 @@ module netcore_x1_top (
         .m_tkeep(m_tkeep),
         .m_tlast(m_tlast),
         .cfg_tcam_we(dec_tcam_we),
-        .cfg_tcam_shadow(d_shadow),
-        .cfg_tcam_bank(d_bank),
-        .cfg_tcam_entry(d_entry),
-        .cfg_tcam_key(d_key),
-        .cfg_tcam_mask(d_mask),
-        .cfg_tcam_valid(cmd_valid),
-        .cfg_tcam_op(d_op),
-        .cfg_tcam_off(d_off),
+        .cfg_tcam_shadow(tcam_shadow_r),
+        .cfg_tcam_bank(tcam_bank_r),
+        .cfg_tcam_entry(tcam_entry_r),
+        .cfg_tcam_key(tcam_key_r),
+        .cfg_tcam_mask(tcam_mask_r),
+        .cfg_tcam_valid(tcam_valid_r),
+        .cfg_tcam_op(tcam_op_r),
+        .cfg_tcam_off(tcam_off_r),
         .cfg_swap(dec_swap),
         .cfg_lpm_we(dec_lpm_we),
-        .cfg_lpm_prefix(d_prefix),
-        .cfg_lpm_plen(d_plen),
-        .cfg_lpm_egress(d_egress),
-        .cfg_lpm_index(d_lpmidx),
-        .cfg_lpm_valid(cmd_valid),
+        .cfg_lpm_prefix(lpm_prefix_r),
+        .cfg_lpm_plen(lpm_plen_r),
+        .cfg_lpm_egress(lpm_egress_r),
+        .cfg_lpm_index(lpm_index_r),
+        .cfg_lpm_valid(lpm_valid_r),
         .cfg_crypto_we(dec_cry_we),
-        .cfg_crypto_ip(d_prefix),
-        .cfg_crypto_dport(d_dport),
-        .cfg_crypto_index(d_cryidx),
-        .cfg_crypto_valid(cmd_valid),
+        .cfg_crypto_ip(cry_ip_r),
+        .cfg_crypto_dport(cry_dport_r),
+        .cfg_crypto_index(cry_index_r),
+        .cfg_crypto_valid(cry_valid_r),
         .cfg_cmd_pulse(cmd_pending),
         .cdc_rd_empty_i(fifo_rd_empty),
         .csr_addr(csr_addr),

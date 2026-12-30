@@ -51,7 +51,10 @@ module crypto_policy_exact #(
             if (cfg_we) begin
                 ip_mem[cfg_index]   <= cfg_ip;
                 port_mem[cfg_index] <= cfg_dport;
-                vld_mem[cfg_index]  <= cfg_valid_i;
+                for (ri = 0; ri < DEPTH; ri = ri + 1) begin
+                    if (cfg_index == ri[IDX_W-1:0])
+                        vld_mem[ri] <= cfg_valid_i;
+                end
             end
         end
     end

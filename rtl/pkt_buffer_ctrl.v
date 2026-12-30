@@ -119,8 +119,12 @@ module pkt_buffer_ctrl #(
             if (commit_en) begin
                 len_beats_mem[commit_ptr]  <= commit_beats;
                 len_keep_mem[commit_ptr]   <= commit_lastkeep;
-                slot_committed[commit_ptr] <= 1'b1;
-                slot_err[commit_ptr]       <= commit_err;
+                for (ri = 0; ri < PKT_SLOTS; ri = ri + 1) begin
+                    if (commit_ptr == ri[PTR_W-1:0]) begin
+                        slot_committed[ri] <= 1'b1;
+                        slot_err[ri]       <= commit_err;
+                    end
+                end
             end
 
             if (do_alloc) begin
@@ -132,9 +136,13 @@ module pkt_buffer_ctrl #(
                     free_stack[alloc_slot_idx] <= ord_head_slot;
                 else
                     free_stack[free_cnt[PTR_W-1:0]] <= ord_head_slot;
-                ord_head                      <= ord_head + {{(PTR_W-1){1'b0}}, 1'b1};
-                slot_committed[ord_head_slot] <= 1'b0;
-                slot_err[ord_head_slot]       <= 1'b0;
+                ord_head <= ord_head + {{(PTR_W-1){1'b0}}, 1'b1};
+                for (ri = 0; ri < PKT_SLOTS; ri = ri + 1) begin
+                    if (ord_head_slot == ri[PTR_W-1:0]) begin
+                        slot_committed[ri] <= 1'b0;
+                        slot_err[ri]       <= 1'b0;
+                    end
+                end
             end
             case ({do_alloc, do_free})
                 2'b10: begin

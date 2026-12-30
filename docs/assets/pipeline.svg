@@ -52,18 +52,18 @@
     <rect x="0" y="0" width="1200" height="456" fill="#0c0a09"/>
     <rect x="0" y="0" width="1200" height="456" fill="url(#pipeGrid)"/>
 
-    <text x="28" y="31" class="mono" font-size="11.2" font-weight="700" letter-spacing="0.9" fill="#e7e5e4">NETCORE-X1 v4 · 2-STG CSA PARSER, 3-STG LPM, FWFT CDC &amp; 802.1Q</text>
+    <text x="28" y="31" class="mono" font-size="11.2" font-weight="700" letter-spacing="0.9" fill="#e7e5e4">NETCORE-X1 v5 · SPLIT-CFG, BARREL-SHIFT LPM, 2-STG CSA &amp; FWFT CDC</text>
     <text x="1172" y="31" text-anchor="end" class="mono" font-size="10.2" fill="#a8a29e">12 RTL modules · T1 latency = 16 cycles · 106 sim checks</text>
     <line x1="24" y1="42" x2="1176" y2="42" stroke="#292524" stroke-width="1"/>
 
     <rect x="28" y="56" width="214" height="72" fill="#131920" stroke="#1e3a4c" stroke-width="1" stroke-dasharray="5 3"/>
-    <text x="38" y="71" class="mono" font-size="9.5" font-weight="600" letter-spacing="0.8" fill="#7dd3fc">DOMAIN: cfg_clk · 108.03 MHz</text>
+    <text x="38" y="71" class="mono" font-size="9.5" font-weight="600" letter-spacing="0.8" fill="#7dd3fc">DOMAIN: cfg_clk · 133.49 MHz</text>
     <rect x="44" y="80" width="182" height="36" fill="#172029" stroke="#38bdf8" stroke-width="1.2"/>
     <text x="135" y="96" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#e0f2fe">Control Plane</text>
     <text x="135" y="109" text-anchor="middle" class="mono" font-size="9.5" fill="#7dd3fc">CMD_W = 126b · valid[123]</text>
 
     <rect x="262" y="56" width="910" height="346" fill="rgba(28,25,23,0.42)" stroke="#3a3532" stroke-width="1" stroke-dasharray="5 3"/>
-    <text x="276" y="71" class="mono" font-size="9.5" font-weight="600" letter-spacing="0.8" fill="#e7e5e4">DOMAIN: clk · rst_sync (2-FF) · 250 MHz FPGA target (ECP5-85F post-route 42.94 MHz)</text>
+    <text x="276" y="71" class="mono" font-size="9.5" font-weight="600" letter-spacing="0.8" fill="#e7e5e4">DOMAIN: clk · rst_sync (2-FF) · 250 MHz FPGA target (ECP5-85F post-route 42.05 MHz)</text>
 
     <rect x="284" y="80" width="222" height="36" fill="#172029" stroke="#38bdf8" stroke-width="1.2"/>
     <text x="395" y="96" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#e0f2fe">cdc_async_fifo (FWFT)</text>

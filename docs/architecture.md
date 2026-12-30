@@ -1,4 +1,4 @@
-# NetCore-X1 — Architecture (Realistic 100GbE Packet-Processing Core, v4)
+# NetCore-X1 — Architecture (Realistic 100GbE Packet-Processing Core, v5)
 
 This repository implements a synthesizable, open-source-verifiable **Verilog-2001/2005** RTL packet-processing pipeline and matching **P4_16 (`v1model`)** untagged baseline reference targeting a **single-pipe 100GbE-class FPGA SmartNIC core** (512-bit AXI-Stream @ 250 MHz nominal internal target).
 
@@ -92,17 +92,24 @@ Measured Yosys 0.33 & `nextpnr-ecp5` results are recorded in [verification_repor
 | `fpga/ecp5_timing_wrap.v` | `ecp5_timing_wrap` | ECP5 P&R | `25`-pin `DCCA` global-clock wrapper for `nextpnr-ecp5` |
 | `scripts/merge_ecp5_lsr.py` | utility | ECP5 P&R | Deduplicates Yosys 0.33 `LSR_LUT4` inverters without touching `PFUMX`/`CCU2C` |
 
-## 7. Known Limitations & v5 Roadmap
+## 7. Known Limitations & v6 Roadmap
 
-1. **ECP5 `clk` critical path (`cmd_reg → u_crypto`):** Hardened v4 eliminated `u_parser` completely (`30.23 → 42.94 MHz`, `+42.0%`, logic `10.41 → 4.79 ns`). The remaining bottleneck is a single `10.064 ns` routing hop from `u_dut.cmd_reg[51]` to `u_core.u_crypto.vld_mem` (`~190` fanout across tables). **Next RTL step (v5):** register-duplicate `cmd_reg` per table to pass `50 MHz` on ECP5-85F; SmartNIC-class silicon (UltraScale+/Versal/Agilex) is still required for `250 MHz`.
-2. **SKY130A `.gds` scope & antenna violations:** `netcore_parser_512b.gds` (`9.8 MB`) and `lpm_ipv4_lookup.gds` (`19 MB`) pass `0` Route/Magic/KLayout DRC, `0` LVS, and `0` setup/hold violations at `50 MHz`, but carry `13` / `20` antenna-violating nets (tuning `DIODE_ON_PORTS` / margin needed). Full-chip `netcore_x1_top` flat std-cell GDS is infeasible on `15 GB` RAM because `16 KB` `beat_mem` maps to `131,072` DFFs; replace with `16 × sky130_sram_1kbyte_1rw1r_32x256_8` macros (`32b × 256` exact match).
-3. **ECP5 `.bit` pinout:** `build/netcore_x1_v4_ecp5_85f.bit` (`765 KB`) packs `fpga/ecp5_timing_wrap.v` (`25-pin DCCA`) without a devboard `.lpf` file.
-4. **P4_16 VLAN parity caveat:** `p4/netcore_x1.p4` remains the untagged baseline (`11/11` BMv2 PASS on 2026-12-27; `SKIPPED` on 2026-12-29 host due to missing `p4c` / `simple_switch`).
+1. **ECP5 `clk` critical path (`FR-V6-001`, `u_parser.phv → 64× u_tcam`):** Hardened v5 eliminated `cmd_reg → u_crypto.vld_mem` completely, cut `cp0` logic **`4.79 → 1.35 ns` (`−71.9%`, `81 → 13` hops)**, reduced `CCU2C` **`668 → 524` (`−21.6%`)**, sped up `router2` (`92 → 71` iters, `277.48s`), and boosted `cfg_clk` to **`133.49 MHz` (`PASS`)**. A single `13.909 ns` high-fanout net from `u_parser.phv` into 64 TCAM entries now holds `clk` at **`42.05 MHz`**. **Next RTL step (v6):** duplicate the 56-bit TCAM lookup key register per bank (`4 × 16`) to clear `50 MHz` on ECP5-85F; SmartNIC-class silicon (UltraScale+/Versal/Agilex) is still required for `250 MHz`.
+2. **SKY130A `.gds` antenna & DRV closure (`FR-V5-002`):** In `v5_sky130`, `netcore_parser_512b.gds` (`11.2 MB`) achieved **`0` DRC, `0` LVS, and `0/0` antenna** (closed from `13/15`), while `lpm_ipv4_lookup.gds` (`20.4 MB`) achieved **`0` DRC, `0` LVS, and `2/2` antenna (`−90%` from `20/29`)** with `0` setup/hold violations at `50 MHz` (residual slew/fanout/cap DRVs remain). Full-chip `netcore_x1_top` flat std-cell GDS requires replacing `16 KB` `beat_mem` with `16 × sky130_sram_1kbyte_1rw1r_32x256_8` macros.
+3. **ECP5 `.bit` pinout:** `build/netcore_x1_v5_ecp5_85f.bit` (`780,578 B` / `762 KB`) packs `fpga/ecp5_timing_wrap.v` (`25-pin DCCA`) without a devboard `.lpf` file.
+4. **P4_16 VLAN parity caveat:** `p4/netcore_x1.p4` remains the untagged baseline (`11/11` BMv2 PASS on 2026-12-27; `SKIPPED` on current host due to missing `p4c` / `simple_switch`).
 5. **External hard IP & protocol scope:** Ethernet + untagged/single-tag `802.1Q` (`0x8100`) IPv4 (`IHL = 5`); QinQ, IPv6, VXLAN dropped safely; `>16,384 B` aborted cleanly. CMAC/RS-FEC/SerDes, PCIe DMA/RDMA, AES-GCM/ChaCha20 ciphers, CMS/INT8 anomaly engines, VOQ/WFQ/ECN/PFC, DFT scan/BIST, and analog CDC MTBF remain out of scope.
 
 ## 8. Hardened v4 Upgrades vs v3
 
 1. **2-Stage Pipelined CSA Parser (`rtl/netcore_parser_512b.v`, `lat=2`):** Splits beat-0 parsing across `p0_*_r` (`238` FFs), replaces the extra carry chain with a `3:2` CSA reduction on `(p0_s03_r, p0_s47_r, p0_s89_r)`, checks RFC 1071 via single-fold `(ip_fold1_c == 17'h0FFFF)` (eliminating `ip_fold2`), pre-registers `p0_err_no_csum_r`, and reuses `in_keep_cnt` from `netcore_x1_core.v` (`s_keep_cnt`). Proved equivalent in `formal/formal_parser_512b.v` (`Z3 d=4`). **Result:** `T1` latency `15 → 16` cycles, `LUT4` `18,211 → 17,721`, `L6MUX21` `334 → 186` (`−44.3%`), Yosys Peak RAM `1,086 → 814.5 MB` (`−25.0%`), ECP5 post-route `clk` **`30.23 → 42.94 MHz` (`+42.0%`)**.
 2. **Closed-Loop Chip Flow (`hdl-tools/digital-chip-design-agents` MIT):** Added `rtl/filelist.f` (`12` relative paths), `design_state.json` (`format_version: "1.5"`), and custom skill `netcore-x1-chip-flow`.
-3. **ECP5 `.bit` & SKY130A `.gds` Flows:** Added `bit-ecp5` (`ecppack`) in `Makefile` (`765 KB .bit`) and LibreLane v2.4.2 configs under `asic/sky130/` (`netcore_parser_512b.gds` & `lpm_ipv4_lookup.gds`, `0` DRC / `0` LVS).
+3. **ECP5 `.bit` & SKY130A `.gds` Flows:** Added `bit-ecp5` (`ecppack`) in `Makefile` and LibreLane v2.4.2 configs under `asic/sky130/`.
+
+## 9. Hardened v5 Upgrades vs v4
+
+1. **Per-Table Predicate-Gated Command Registers (`rtl/netcore_x1_top.v`):** Replaced shared `cmd_reg` with dedicated `tcam_*_r` (`122b`), `lpm_*_r` (`51b`), and `cry_*_r` (`53b`) registers plus registered write strobes (`dec_tcam_we`, `dec_swap`, `dec_lpm_we`, `dec_cry_we`), cutting high-fanout nets (`>= 140` loads) across the wrapped design from **`51 → 8`**.
+2. **Carry-Chain Elimination & Barrel-Shift LPM Mask (`crypto_policy_exact.v`, `lpm_ipv4_lookup.v`, `tcam_acl_lookup.v`, `pkt_buffer_ctrl.v`):** Replaced dynamic packed-vector bit-selects with explicit `for` loops and replaced the 32-step LPM mask comparator loop with `cfg_mask_c = cfg_plen[5] ? 32'hFFFF_FFFF : ~(32'hFFFF_FFFF >> cfg_plen[4:0])` (proved by Z3 BMC `formal/formal_lpm_mask.v` `d=7`). **Result:** `CCU2C` **`668 → 524` (`−21.6%`, `u_crypto` `16 → 0`)**, `LUT4` `17,721 → 17,346`, core cells `44,138 → 43,638`, Yosys RAM `814.50 → 771.45 MB`, `router2` `92 → 71` iters (`277.48s`), `cfg_clk` **`108.03 → 133.49 MHz` (`+23.6%`)**, `cp0` logic **`4.79 → 1.35 ns` (`81 → 13` hops)**.
+3. **SKY130A Antenna Repair (`asic/sky130/*/config.json`):** Enabled heuristic diode insertion, `DIODE_ON_PORTS="in"`, `GRT_ANTENNA_MARGIN=25`, `GRT_ANTENNA_ITERS=10`, and post-GRT repair, closing `netcore_parser_512b` to **`0/0` antenna** and cutting `lpm_ipv4_lookup` antenna **`20/29 → 2/2` (`−90%`)**.
+
 

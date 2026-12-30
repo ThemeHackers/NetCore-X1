@@ -25,13 +25,7 @@ module lpm_ipv4_lookup #(
     reg [7:0]        egr_mem  [0:DEPTH-1];
     reg [DEPTH-1:0]  vld_mem;
 
-    wire [31:0] cfg_mask_c;
-    genvar cmb;
-    generate
-        for (cmb = 0; cmb < 32; cmb = cmb + 1) begin : gen_cfg_mask
-            assign cfg_mask_c[31-cmb] = (cfg_plen > cmb[5:0]);
-        end
-    endgenerate
+    wire [31:0] cfg_mask_c = cfg_plen[5] ? 32'hFFFF_FFFF : ~(32'hFFFF_FFFF >> cfg_plen[4:0]);
 
     wire [DEPTH-1:0] match_vec;
     genvar gi;
@@ -143,7 +137,10 @@ module lpm_ipv4_lookup #(
                 mask_mem[cfg_index] <= cfg_mask_c;
                 plen_mem[cfg_index] <= cfg_plen;
                 egr_mem[cfg_index]  <= cfg_egress;
-                vld_mem[cfg_index]  <= cfg_valid_i;
+                for (ri = 0; ri < DEPTH; ri = ri + 1) begin
+                    if (cfg_index == ri[IDX_W-1:0])
+                        vld_mem[ri] <= cfg_valid_i;
+                end
             end
         end
     end
