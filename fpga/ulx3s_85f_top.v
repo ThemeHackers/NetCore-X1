@@ -35,45 +35,52 @@ module ulx3s_85f_top (
     wire        dbg_shadow;
     wire [`TCAM_IDX_W-1:0] dbg_tcam_idx;
 
-    reg [15:0] prng_dp;
+    reg [511:0] pat_dp;
+    reg [7:0]   beat_dp;
     always @(posedge clk_50 or negedge core_rst_n) begin
-        if (!core_rst_n)
-            prng_dp <= 16'hACE1;
-        else
-            prng_dp <= {prng_dp[14:0], prng_dp[15] ^ prng_dp[13] ^ prng_dp[12] ^ prng_dp[10]};
+        if (!core_rst_n) begin
+            pat_dp  <= 512'hACE1_1D2B_5EED_1234;
+            beat_dp <= 8'd0;
+        end else begin
+            beat_dp <= beat_dp + 8'd1;
+            if (beat_dp == 8'd0)
+                pat_dp <= {pat_dp[510:0], pat_dp[511] ^ pat_dp[509] ^ pat_dp[507] ^ pat_dp[506]};
+        end
     end
 
-    reg [15:0] prng_cp;
+    reg [125:0] pat_cp;
+    reg [7:0]   tick_cp;
     always @(posedge clk_100 or negedge core_rst_n) begin
-        if (!core_rst_n)
-            prng_cp <= 16'h1D2B;
-        else
-            prng_cp <= {prng_cp[14:0], prng_cp[15] ^ prng_cp[14] ^ prng_cp[12] ^ prng_cp[3]};
+        if (!core_rst_n) begin
+            pat_cp  <= 126'h1D2B_5EED_1234_ACE1_0000_0000_0001;
+            tick_cp <= 8'd0;
+        end else begin
+            tick_cp <= tick_cp + 8'd1;
+            if (tick_cp == 8'd0)
+                pat_cp <= {pat_cp[124:0], pat_cp[125] ^ pat_cp[124] ^ pat_cp[121] ^ pat_cp[117]};
+        end
     end
-
-    wire [126:0] cdc_word = {prng_cp, prng_cp, prng_cp, prng_cp, prng_cp, prng_cp, prng_cp, prng_cp};
-    wire [63:0]  tkeep_gen = {prng_dp[3:0], 60'hFFFF_FFFF_FFFF_FFC};
 
     netcore_x1_top u_top (
         .clk(clk_50),
         .rst_n(core_rst_n),
         .cfg_clk(clk_100),
         .cfg_rst_n(core_rst_n),
-        .cdc_wr_en(prng_cp[0]),
-        .cdc_wr_data(cdc_word[`CMD_W-1:0]),
+        .cdc_wr_en(pat_cp[0] && (tick_cp[1:0] == 2'd0)),
+        .cdc_wr_data(pat_cp),
         .cdc_wr_full(cdc_wr_full),
-        .s_tvalid(prng_dp[0]),
+        .s_tvalid(1'b1),
         .s_tready(s_tready),
-        .s_tdata({32{prng_dp}}),
-        .s_tkeep(tkeep_gen),
-        .s_tlast(prng_dp[1]),
-        .s_tuser(prng_dp[2]),
+        .s_tdata(pat_dp),
+        .s_tkeep({64{1'b1}}),
+        .s_tlast(beat_dp[0]),
+        .s_tuser(1'b0),
         .m_tvalid(m_tvalid),
         .m_tready(1'b1),
         .m_tdata(m_tdata),
         .m_tkeep(m_tkeep),
         .m_tlast(m_tlast),
-        .csr_addr(prng_cp[4:2]),
+        .csr_addr(pat_cp[4:2]),
         .csr_clr(1'b0),
         .csr_rdata(csr_rdata),
         .dbg_drop_pulse(dbg_drop),
