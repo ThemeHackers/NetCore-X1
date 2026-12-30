@@ -195,4 +195,22 @@ Implemented `FR-V8-001` on top of `v7b` (`9f85a07`) using the same Ubuntu 24.04 
     - **`cfg_clk = 150.69 MHz` (`PASS` at `50.00 MHz`, `+13.364 ns` slack, `+47.1%` vs `v7b` `102.41 MHz`)** — `cp1 = 6.636 ns` (`0.525 ns` logic, `6.111 ns` routing; `5` path entries) from `u_dut.u_cdc.wr_bin_TRELLIS_FF_Q_2` to `u_dut.u_cdc.mem.0.28$DPRAM_COMB0`.
     - Cross-domain delays: `<async> -> cfg_clk: 13.51 ns`, `<async> -> clk: 16.76 ns`, `cfg_clk -> <async>: 3.43 ns`, `cfg_clk -> clk: 1.45 ns`, `clk -> <async>: 4.55 ns`, `clk -> cfg_clk: 1.48 ns`.
     - Bitstream: `build/netcore_x1_v8_s3_ecp5_85f.bit` (**`772,618` bytes / `755 KB`** compressed, smallest wrapper `.bit` produced to date).
-- **Honest scope caveat:** `250 MHz` remains a nominal SmartNIC target (**not closed on ECP5-85F**). `ULX3S-85F`, SKY130A blocks (`FR-V5-002`), and BMv2 P4 (`p4c`/`simple_switch` missing) were not re-run in `v8`.
+- **Honest scope caveat:** `250 MHz` remains a nominal SmartNIC target (**not closed on ECP5-85F**). `ULX3S-85F` and SKY130A blocks (`FR-V5-002`) were not re-run in `v8` (BMv2 P4 baseline was subsequently verified via Docker in Section 11).
+
+## 11. BMv2 P4 Verification via Docker `p4lang/p4c:latest` (2026-12-30)
+
+Native `p4c` / `simple_switch` / `simple_switch_CLI` remain `MISSING` on the host; pulled official **`p4lang/p4c:latest`** (`e4c25555e21e`, `sha256:e4c25555e21ec709412cc5b549f9efae59ec941cb6855b2346c7da92559ad3b8`, `930 MB` compressed / `4.24 GB` disk) under `Docker 29.10.0`, which [run_bmv2_check.py](../scripts/run_bmv2_check.py) invokes automatically without modifying any repository code.
+
+- **Container tool versions (`FOUND` inside `p4lang/p4c:latest`):**
+  - `p4c 1.2.5.20` (`BUILD: Release`)
+  - `/usr/local/bin/simple_switch` `1.15.9`
+  - `/usr/local/bin/simple_switch_CLI`
+  - `/root/p4-python-venv/bin/python3` `scapy 2.5.0`
+- **Command executed:** `python3 scripts/run_bmv2_check.py` (exit `0`)
+  - `p4c --target bmv2 --arch v1model p4/netcore_x1.p4 -o build/p4`: **PASS** (`build/p4/netcore_x1.json`, `220,134 B`)
+  - `simple_switch_CLI` rule load (`p4/rules_bmv2.txt`): **PASS**
+  - Forwarded packets: **`7/7` byte-exact** (`T1_plain_tcp`, `T2_anomaly`, `T2b_crypto`, `T11_full_inline`, `T_icmp`, `T_udp_mtu_1514`, `T_ipv4_frag`)
+  - Suppressed drop cases: **`4/4`** (`T4_ttl1_drop`, `T10_lpm_miss`, `T5_arp_drop`, `T_bad_csum`)
+  - BMv2 trace confirmed `meta.offload_flags` OR-mask transitions; `build/bmv2/bmv2_summary.json`: `cases_total: 11, expected_forwarded: 7, got_forwarded: 7, errors: 0` (**`BMv2 DIFF: ALL PASS`**).
+- **Parity caveat:** `p4/netcore_x1.p4` remains the untagged baseline (no `802.1Q` VLAN parsing yet).
+

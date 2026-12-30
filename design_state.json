@@ -2,7 +2,7 @@
   "format_version": "1.5",
   "design_name": "NetCore-X1",
   "created_at": "2026-12-27T00:00:00Z",
-  "updated_at": "2026-12-30T11:00:00Z",
+  "updated_at": "2026-12-30T11:36:00Z",
   "cross_domain_iteration_count": 8,
   "arch_refinement_iteration_count": 4,
   "pipeline_session_id": "v8-fwft-dpram-desc-fifo",
@@ -247,7 +247,7 @@
     "scapy_vectors_passed": 7,
     "scapy_vectors_total": 7,
     "t1_latency_cycles": 17,
-    "bmv2_p4_status": "SKIPPED (p4c and simple_switch not installed on host)"
+    "bmv2_p4_status": "PASS (11/11 untagged baseline, errors=0) via Docker p4lang/p4c:latest (p4c 1.2.5.20, simple_switch 1.15.9, scapy 2.5.0); native p4c/simple_switch MISSING"
   },
   "synthesis": {
     "signoff": true,
@@ -833,6 +833,15 @@
       "retry_strategy": "none",
       "suggested_next_step": "proceed",
       "summary": "FWFT DPRAM desc_mem (34 TRELLIS_DPR16X4 + 136b desc_head_q, total DPR16X4=66, 0 added latency cyc, T1=17) cut core cells 47,667->44,238 (-7.2%) and wrap cells 58,679->45,267 (-22.9%). router2 seed=3 alpha=0.25 converged in 69 iters (277.50s, 543,577 wires, 0 overuse, 0 warn/0 err): clk=55.73 MHz PASS (+2.056 ns slack), cfg_clk=150.69 MHz PASS (+13.364 ns slack), 772,618 B .bit. FR-V8-001 closed; FR-V5-002 (SKY130A) remains open."
+    },
+    {
+      "stage": "verification",
+      "run": "v8_p4_bmv2_docker",
+      "confidence": "high",
+      "failure_class": "none",
+      "retry_strategy": "none",
+      "suggested_next_step": "proceed",
+      "summary": "Pulled p4lang/p4c:latest (e4c25555e21e, 930 MB compressed / 4.24 GB disk; p4c 1.2.5.20, simple_switch 1.15.9, scapy 2.5.0). scripts/run_bmv2_check.py passed 11/11 untagged baseline cases (7/7 byte-exact forwarded, 4/4 drops suppressed, errors=0); native host p4c/simple_switch remain MISSING."
     }
   ]
 }
