@@ -62,7 +62,7 @@ Key invariants:
 |---|---|---|
 | `beat_mem` (`pkt_buffer_ctrl`) | `256 × 512` | `131,072` (`15 DP16KD`) |
 | `tcam_acl_lookup` (2 shadow sets) | `128 × (56 key + 56 mask + 1 vld + 2 op + 2 off)` | `14,976` |
-| `desc_mem` (`netcore_x1_core`) | `16 × 136` | `2,176` |
+| `desc_mem` (`netcore_x1_core`) | `16 × 136` + `136` FWFT reg | `2,176` (`34 DPR16X4` + `136` FF) |
 | `cdc_async_fifo` (`mem` + FWFT reg) | `(16 + 1) × 126` | `2,142` (`32 DPR16X4` + `126` FF) |
 | `stage1` delay registers | `4 × 195` | `780` |
 | `crypto_policy_exact` | `16 × (32 + 16 + 1)` | `784` |
@@ -87,7 +87,7 @@ Measured Yosys 0.33 & `nextpnr-ecp5` results are recorded in [verification_repor
 | `rtl/crypto_policy_exact.v` | `crypto_policy_exact` | `clk` | `16` unpacked exact `{dst_ip, dport}` entries, parallel `|match_vec`, gated by `lookup_l4_valid` |
 | `rtl/pkt_buffer_ctrl.v` | `pkt_buffer_ctrl` | `clk` | Zero-copy `256×512b` (`16 KB`) sync-read BRAM (`15 DP16KD`), `commit_err`/`head_err`, unpacked `free_stack` |
 | `rtl/netcore_deparser_512b.v` | `netcore_deparser_512b` | `clk` | Wire-concat beat-0 patch with `work_vlan` `+4 B` mux, silent discard + `abort_pulse` |
-| `rtl/netcore_x1_core.v` | `netcore_x1_core` | `clk` | Single-pipe datapath, `320b` parser slice, shared `in_keep_cnt → u_parser.s_keep_cnt`, `LPM_LATENCY=3`, `>16 KB` abort drain, 16-deep desc FIFO, `8×32b` CSR |
+| `rtl/netcore_x1_core.v` | `netcore_x1_core` | `clk` | Single-pipe datapath, `320b` parser slice, shared `in_keep_cnt → u_parser.s_keep_cnt`, `LPM_LATENCY=3`, `>16 KB` abort drain, FWFT DPRAM `desc_mem` (`34 DPR16X4`) + `desc_head_q` (`136 FF`), `8×32b` CSR |
 | `rtl/netcore_x1_top.v` | `netcore_x1_top` | both | Dual `rst_sync`, FWFT `cdc_async_fifo`, `126b` command decoder, `netcore_x1_core`, CSR/abort outputs |
 | `fpga/ecp5_timing_wrap.v` | `ecp5_timing_wrap` | ECP5 P&R | `25`-pin `DCCA` global-clock wrapper for `nextpnr-ecp5` |
 | `scripts/merge_ecp5_lsr.py` | utility | ECP5 P&R | Deduplicates Yosys 0.33 `LSR_LUT4` inverters without touching `PFUMX`/`CCU2C` |

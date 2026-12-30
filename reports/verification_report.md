@@ -168,4 +168,31 @@ Implemented `FR-V7-001` on top of `v6c` (`64f32fa`) using the same Ubuntu 24.04 
     - Cross-domain delays: `<async> -> cfg_clk: 7.99 ns`, `<async> -> clk: 12.76 ns`, `cfg_clk -> <async>: 4.89 ns`, `cfg_clk -> clk: 1.52 ns`, `clk -> <async>: 6.39 ns`, `clk -> cfg_clk: 1.49 ns`.
     - Bitstream: `build/netcore_x1_v7b_ecp5_85f.bit` (**`860,363` bytes / `841 KB`** compressed).
 
+## 10. v8 / FR-V8-001 Timing Closure (2026-12-30, Ubuntu 24.04 Apt Toolchain)
 
+Implemented `FR-V8-001` on top of `v7b` (`9f85a07`) using the same Ubuntu 24.04 apt toolchain (`iverilog 12.0`, `verilator 5.020`, `yosys 0.33-5build2`, `z3 4.8.12`, `nextpnr-ecp5 0.6-3build5`, `ecppack 1.4-2build4`, `/usr/bin/python3` `Scapy 2.5.0`; `p4c` / `simple_switch` / `simple_switch_CLI` remain `MISSING`, BMv2 P4 `SKIPPED`).
+
+- **RTL change (`rtl/netcore_x1_core.v`):**
+  - Converted async-read FF array `desc_mem` (`16 × 136b = 2,176 TRELLIS_FF` + 16:1 read mux) into a reset-free synchronous-read distributed RAM (`desc_mem`) + reset-free 1-word FWFT output register `desc_head_q` (`136b`), with `desc_valid_q` and `mem_cnt` under async `rst_n`.
+  - Decoupled `mem_wr_en = s3_valid && !load_from_push && !mem_full` from `u_dep.state` / `dep_ready` completely, eliminating the `10.5 ns` routing hop into `desc_mem[4].CE`.
+  - Bypass on empty (`load_from_push = s3_valid && !desc_valid_q && mem_empty`) preserves exact `T1 = 17` cycle latency (`0` added cycles). Same-cycle read/write collisions cannot occur because `desc_rptr == desc_wptr` only when `mem_empty` or `mem_full`.
+- **Functional & formal verification (`v8`):**
+  - `check_no_comments.py .`: **PASS** (`40` files scanned, `0` violations).
+  - `iverilog -g2005 -Wall` & `verilator --lint-only -Wall --top-module netcore_x1_top`: **PASS** (`0` warnings, `0` errors, `0` `lint_off` pragmas).
+  - `yosys` RTL check (`build/yosys_top.log`): **PASS** (`3,463` RTL cells, `$memrd = 3`, `$memwr_v2 = 3`, `0` processes, `246.54 MB` peak, `37.28s` user, hash `0251efbbbb`).
+  - `scripts/run_formal.py` (`yosys-smtbmc -s z3 --unroll`): **PASS (7/7)**.
+  - `make sim` (6 testbenches): **ALL PASS (`106/106` checks; `T1 = 17` cycles, `beats=748 drops=9 aborts=3 tx_pkts=50`)**.
+  - `/usr/bin/python3 scripts/gen_test_vectors.py` (`Scapy 2.5.0`): **PASS (`7/7` exact byte match, `errors=0`)**.
+- **ECP5-85F synthesis (`yosys 0.33` + `merge_ecp5_lsr.py`):**
+  - `desc_mem` mapped cleanly to **`34 TRELLIS_DPR16X4`** (`0` `desc_mem` FFs) + **`136` `desc_head_q` FFs**; total chip `TRELLIS_DPR16X4` rose `32 → 66`. All 4 duplicated TCAM bank registers remained intact (`s0_key_r: {0:56,1:56,2:56,3:56}`, `s0_valid_r: {0:1,1:1,2:1,3:1}`, `s0_shadow_r: {0:1,1:1,2:1,3:1}`).
+  - Removing the 16:1×136b async read mux also enabled cleaner Yosys ABC mapping in `ecp5_timing_wrap` (`u_tcam`: `37,148 → 29,309`, `u_dep`: `3,367 → 1,817`, `u_stage2`: `2,808 → 1,917`, `u_buf`: `2,875 → 2,314`, `u_lpm`: `4,044 → 3,471`).
+  - Core (`netcore_x1_top`, `build/yosys_ecp5.log`, hash `f39bcba7ac`, `135.09s` user, `794.21 MB` peak): merged **`44,238` cells** (`−3,429` / `−7.2%` vs `v7b`; `6,307` dup `LSR_LUT4` → `2` unique; `17,941 LUT4`, `22,777 TRELLIS_FF`, `487 CCU2C`, `733 L6MUX21`, `2,219 PFUMX`, `15 DP16KD`, `66 TRELLIS_DPR16X4`, `0 DSP`, `CTRL_SETS=380`).
+  - Wrapper (`ecp5_timing_wrap`, `build/yosys_v8_wrap.log`, hash `a7f7043f67`, `140.59s` user, `762.15 MB` peak, `−303.28 MB` vs `v7b`): merged **`45,267` cells** (`−13,412` / `−22.9%` vs `v7b`; `7,121` dup `LSR_LUT4` → `4` unique; `17,991 LUT4`, `23,589 TRELLIS_FF`, `487 CCU2C`, `737 L6MUX21`, `2,382 PFUMX`, `15 DP16KD`, `66 TRELLIS_DPR16X4`, `0 DSP`, `CTRL_SETS=380`).
+- **Post-route STA closure & negative P&R sweep findings (`nextpnr-ecp5 0.6`, `--freq 50`):**
+  - Negative runs recorded honestly: `s1_a10` (`wirelen=119,997`, post-place `35.89 MHz`) diverged (`iter=55: 569 → iter=63: 1,008`); `s1_a25` (`wirelen=145,107`, post-place `32.76 MHz`) hit a 1-wire cycle in `router2` (`iter=53..531`, `overused=1`) and `router2 --tmg-ripup` (`iter=17..712`, `overused=1`, `tmgfail=0`), while `router1` (`71,391` arcs left at `352.8s`) and `--disable-router-lutperm` (`iter=14: overused=5,523`) were slower; `s2_a25` (`wirelen=135,876`, post-place `45.95 MHz`) lingered at `overused=5,886` (`iter=23`); `s1_a30` (`wirelen=147,477`, post-place `33.41 MHz`) lingered at `overused=6,797` (`iter=16`).
+  - **`s3_a25` (`seed=3, alpha=0.25`, final — PASS):** `TRELLIS_COMB: 19,815 / 83,640 (23%)`, `TRELLIS_FF: 23,589 / 83,640 (28%)`, `TRELLIS_RAMW: 66 / 10,455 (0%)`, `DP16KD: 15 / 208 (7%)`; HeAP `107.65s` + SA `167.38s` (`wirelen=140,334`, post-place `42.69 / 116.27 MHz`); `router2` converged in **`69` iters (`277.50s`), `543,577` wires (`−93,814` / `−14.7%` vs `v7b`), `overused=0`, `archfail=0`, checksum `0x93446f62`, `0 warnings, 0 errors`**.
+    - **`clk = 55.73 MHz` (`PASS` at `50.00 MHz`, `+2.056 ns` slack, `+13.6%` vs `v7b` `49.06 MHz`, `+32.5%` vs `v5` `42.05 MHz`, `+84.4%` vs `v3` `30.23 MHz`)** — `cp0 = 17.944 ns` (`3.404 ns` logic, `14.540 ns` routing; `1 clk-to-q + 12 logic + 13 routing + 1 setup = 27` path entries) from `u_dut.u_core.u_tcam.l2_bank_hit_TRELLIS_FF_Q_1` to `u_dut.u_core.u_tcam.offload_o_TRELLIS_FF_Q`. **`desc_mem[4].CE`, `u_dep`, `u_stage2`, and `u_parser` are all gone from `cp0`.**
+    - **`cfg_clk = 150.69 MHz` (`PASS` at `50.00 MHz`, `+13.364 ns` slack, `+47.1%` vs `v7b` `102.41 MHz`)** — `cp1 = 6.636 ns` (`0.525 ns` logic, `6.111 ns` routing; `5` path entries) from `u_dut.u_cdc.wr_bin_TRELLIS_FF_Q_2` to `u_dut.u_cdc.mem.0.28$DPRAM_COMB0`.
+    - Cross-domain delays: `<async> -> cfg_clk: 13.51 ns`, `<async> -> clk: 16.76 ns`, `cfg_clk -> <async>: 3.43 ns`, `cfg_clk -> clk: 1.45 ns`, `clk -> <async>: 4.55 ns`, `clk -> cfg_clk: 1.48 ns`.
+    - Bitstream: `build/netcore_x1_v8_s3_ecp5_85f.bit` (**`772,618` bytes / `755 KB`** compressed, smallest wrapper `.bit` produced to date).
+- **Honest scope caveat:** `250 MHz` remains a nominal SmartNIC target (**not closed on ECP5-85F**). `ULX3S-85F`, SKY130A blocks (`FR-V5-002`), and BMv2 P4 (`p4c`/`simple_switch` missing) were not re-run in `v8`.

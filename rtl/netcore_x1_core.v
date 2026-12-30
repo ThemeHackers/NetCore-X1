@@ -323,31 +323,57 @@ module netcore_x1_core (
     end
 
     reg [`DESC_W-1:0]    desc_mem [0:`BUF_PKT_SLOTS-1];
+    reg [`DESC_W-1:0]    desc_head_q;
+    reg                  desc_valid_q;
     reg [`BUF_PTR_W-1:0] desc_rptr;
     reg [`BUF_PTR_W-1:0] desc_wptr;
     reg [`BUF_PTR_W:0]   desc_cnt;
+    reg [`BUF_PTR_W:0]   mem_cnt;
 
     localparam [`BUF_PTR_W:0] DESC_DEPTH_C = {{`BUF_PTR_W{1'b0}}, 1'b1} << `BUF_PTR_W;
 
     wire dep_ready;
-    wire desc_valid = (desc_cnt != {(`BUF_PTR_W+1){1'b0}});
-    wire desc_full  = (desc_cnt == DESC_DEPTH_C);
-    wire desc_pop   = desc_valid && dep_ready;
-    wire desc_push  = s3_valid && (!desc_full || desc_pop);
+    wire desc_valid     = desc_valid_q;
+    wire desc_pop       = desc_valid && dep_ready;
+    wire mem_empty      = (mem_cnt == {(`BUF_PTR_W+1){1'b0}});
+    wire mem_full       = (mem_cnt == DESC_DEPTH_C);
+    wire load_from_push = s3_valid && !desc_valid_q && mem_empty;
+    wire mem_wr_en      = s3_valid && !load_from_push && !mem_full;
+    wire mem_rd_en      = (!desc_valid_q || desc_pop) && !mem_empty;
+    wire desc_head_en   = load_from_push || mem_rd_en;
+    wire desc_push      = load_from_push || mem_wr_en;
+
+    always @(posedge clk) begin
+        if (mem_wr_en)
+            desc_mem[desc_wptr] <= s3_desc;
+    end
+
+    always @(posedge clk) begin
+        if (desc_head_en)
+            desc_head_q <= load_from_push ? s3_desc : desc_mem[desc_rptr];
+    end
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            desc_rptr <= {`BUF_PTR_W{1'b0}};
-            desc_wptr <= {`BUF_PTR_W{1'b0}};
-            desc_cnt  <= {(`BUF_PTR_W+1){1'b0}};
+            desc_valid_q <= 1'b0;
+            desc_rptr    <= {`BUF_PTR_W{1'b0}};
+            desc_wptr    <= {`BUF_PTR_W{1'b0}};
+            desc_cnt     <= {(`BUF_PTR_W+1){1'b0}};
+            mem_cnt      <= {(`BUF_PTR_W+1){1'b0}};
         end else begin
-            if (desc_push) begin
-                desc_mem[desc_wptr] <= s3_desc;
-                desc_wptr           <= desc_wptr + {{(`BUF_PTR_W-1){1'b0}}, 1'b1};
-            end
-            if (desc_pop) begin
+            if (desc_head_en)
+                desc_valid_q <= 1'b1;
+            else if (desc_pop)
+                desc_valid_q <= 1'b0;
+            if (mem_wr_en)
+                desc_wptr <= desc_wptr + {{(`BUF_PTR_W-1){1'b0}}, 1'b1};
+            if (mem_rd_en)
                 desc_rptr <= desc_rptr + {{(`BUF_PTR_W-1){1'b0}}, 1'b1};
-            end
+            case ({mem_wr_en, mem_rd_en})
+                2'b10:   mem_cnt <= mem_cnt + {{`BUF_PTR_W{1'b0}}, 1'b1};
+                2'b01:   mem_cnt <= mem_cnt - {{`BUF_PTR_W{1'b0}}, 1'b1};
+                default: mem_cnt <= mem_cnt;
+            endcase
             case ({desc_push, desc_pop})
                 2'b10:   desc_cnt <= desc_cnt + {{`BUF_PTR_W{1'b0}}, 1'b1};
                 2'b01:   desc_cnt <= desc_cnt - {{`BUF_PTR_W{1'b0}}, 1'b1};
@@ -361,7 +387,7 @@ module netcore_x1_core (
         .rst_n(rst_n),
         .in_valid(desc_valid),
         .in_ready(dep_ready),
-        .in_desc(desc_mem[desc_rptr]),
+        .in_desc(desc_head_q),
         .buf_head_ptr(buf_head_ptr),
         .buf_beats(buf_beats),
         .buf_lastkeep(buf_lastkeep),

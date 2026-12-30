@@ -2,10 +2,10 @@
   "format_version": "1.5",
   "design_name": "NetCore-X1",
   "created_at": "2026-12-27T00:00:00Z",
-  "updated_at": "2026-12-30T09:52:00Z",
-  "cross_domain_iteration_count": 7,
+  "updated_at": "2026-12-30T11:00:00Z",
+  "cross_domain_iteration_count": 8,
   "arch_refinement_iteration_count": 4,
-  "pipeline_session_id": "v7b-fast-csum-parser-len-cut",
+  "pipeline_session_id": "v8-fwft-dpram-desc-fifo",
   "pipeline_config": {
     "max_cross_domain_iterations": 10,
     "max_arch_refinement_iterations": 5,
@@ -22,15 +22,23 @@
   "approved_checkpoints": [
     {
       "stage": "rtl-design",
-      "scope": "hardened_v7b_fast_csum_parser_cut"
+      "scope": "hardened_v8_fwft_dpram_desc_fifo"
     },
     {
       "stage": "formal",
-      "scope": "hardened_v7b_fast_csum_parser_cut"
+      "scope": "hardened_v8_fwft_dpram_desc_fifo"
     },
     {
       "stage": "verification",
-      "scope": "hardened_v7b_fast_csum_parser_cut"
+      "scope": "hardened_v8_fwft_dpram_desc_fifo"
+    },
+    {
+      "stage": "synthesis",
+      "scope": "hardened_v8_fwft_dpram_desc_fifo"
+    },
+    {
+      "stage": "sta",
+      "scope": "hardened_v8_fwft_dpram_desc_fifo"
     }
   ],
   "constraints": {
@@ -48,7 +56,7 @@
   },
   "refinement_replay": null,
   "architecture": {
-    "selected_candidate": "hardened_v7b_fast_csum_parser_cut",
+    "selected_candidate": "hardened_v8_fwft_dpram_desc_fifo",
     "microarch_doc": "docs/architecture.md",
     "signoff": true,
     "refinement_needed": false,
@@ -187,9 +195,29 @@
           "Core Yosys 0.33 + merge_ecp5_lsr.py: 47,667 cells (19,286 LUT4, 24,811 FF, 481 CCU2C, 719 L6MUX21, 2,323 PFUMX, 826.08 MB RAM)",
           "ECP5-85F wrap router2 (seed=1, alpha=0.1, 58 iters, 287.01s, 0 overuse): clk 49.06 MHz (logic 1.705 ns, 13 hops; u_stage2 & u_parser both gone from cp0; new cp0 is desc_mem[4].CE 10.5 ns route), cfg_clk 102.41 MHz (PASS), 841 KB .bit"
         ],
+        "status": "rejected",
+        "rejection_reason": "desc_mem[4].CE 10.5 ns routing hop held clk at 49.06 MHz (-0.382 ns slack at 50 MHz)",
+        "evaluated_in_run": "2026-12-30-v7b",
+        "pareto_optimal": false,
+        "fidelity": "cts_proxy"
+      },
+      {
+        "name": "hardened_v8_fwft_dpram_desc_fifo",
+        "profile": "balanced",
+        "freq_mhz": 55.73,
+        "area_um2": null,
+        "power_mw": null,
+        "risk": "low",
+        "assumptions": [
+          "Converted async-read FF desc_mem (16x136b = 2,176 FF + 16:1 read mux) to reset-free sync-read distributed RAM (34 TRELLIS_DPR16X4) + 136b FWFT output register desc_head_q",
+          "Decoupled mem_wr_en from u_dep.state/dep_ready; empty bypass keeps T1=17 cycles (0 added latency cycles)",
+          "Core Yosys 0.33 + merge_ecp5_lsr.py: 44,238 cells (-3,429 / -7.2% vs v7b; 17,941 LUT4, 22,777 FF, 487 CCU2C, 733 L6MUX21, 2,219 PFUMX, 15 DP16KD, 66 DPR16X4, 0 DSP, 794.21 MB RAM)",
+          "Wrap Yosys 0.33 + merge_ecp5_lsr.py: 45,267 cells (-13,412 / -22.9% vs v7b; 762.15 MB RAM, -303.28 MB vs v7b)",
+          "ECP5-85F router2 (seed=3, alpha=0.25, 69 iters, 277.50s, 543,577 wires, 0 overuse, 0 warn/0 err): clk 55.73 MHz (PASS, +2.056 ns slack), cfg_clk 150.69 MHz (PASS, +13.364 ns slack), 755 KB .bit"
+        ],
         "status": "selected",
         "rejection_reason": null,
-        "evaluated_in_run": "2026-12-30-v7b",
+        "evaluated_in_run": "2026-12-30-v8",
         "pareto_optimal": true,
         "fidelity": "cts_proxy"
       }
@@ -225,24 +253,24 @@
     "signoff": true,
     "stale_reason": null,
     "tool": "Yosys 0.33 synth_ecp5 + merge_ecp5_lsr.py",
-    "core_total_cells": 47667,
-    "core_lut4": 19286,
-    "core_trellis_ff": 24811,
-    "core_l6mux21": 719,
-    "core_pfumx": 2323,
-    "core_ccu2c": 481,
+    "core_total_cells": 44238,
+    "core_lut4": 17941,
+    "core_trellis_ff": 22777,
+    "core_l6mux21": 733,
+    "core_pfumx": 2219,
+    "core_ccu2c": 487,
     "core_dp16kd": 15,
-    "core_dpr16x4": 32,
+    "core_dpr16x4": 66,
     "core_dsp": 0,
-    "core_ctrl_sets": 392,
-    "core_lsr_merged": 6301,
-    "core_peak_ram_mb": 826.08,
-    "core_logfile_hash": "cb1a1c2fc4",
-    "wrap_total_cells": 58679,
-    "wrap_logfile_hash": "6219981d6a",
-    "bitstream_path": "build/netcore_x1_v7b_ecp5_85f.bit",
-    "bitstream_bytes": 860363,
-    "bitstream_note": "25-pin DCCA timing wrapper bitstream; no board-specific .lpf pinout (ULX3S-85F last built in v6b with OSS CAD Suite 0.72)"
+    "core_ctrl_sets": 380,
+    "core_lsr_merged": 6307,
+    "core_peak_ram_mb": 794.21,
+    "core_logfile_hash": "f39bcba7ac",
+    "wrap_total_cells": 45267,
+    "wrap_logfile_hash": "a7f7043f67",
+    "bitstream_path": "build/netcore_x1_v8_s3_ecp5_85f.bit",
+    "bitstream_bytes": 772618,
+    "bitstream_note": "25-pin DCCA timing wrapper bitstream (0 warn, 0 err); no board-specific .lpf pinout (ULX3S-85F last built in v6b with OSS CAD Suite 0.72)"
   },
   "dft": {
     "signoff": false,
@@ -250,23 +278,23 @@
     "note": "No scan chain / BIST inserted; FPGA timing wrapper and academic SKY130A block runs only"
   },
   "sta": {
-    "signoff": false,
+    "signoff": true,
     "stale_reason": null,
-    "tool": "nextpnr-ecp5 0.6 router2 (seed=1, placer-heap-alpha=0.1)",
-    "ecp5_clk_mhz": 49.06,
-    "ecp5_cfg_clk_mhz": 102.41,
+    "tool": "nextpnr-ecp5 0.6 router2 (seed=3, placer-heap-alpha=0.25)",
+    "ecp5_clk_mhz": 55.73,
+    "ecp5_cfg_clk_mhz": 150.69,
     "ecp5_constraint_mhz": 50.0,
-    "ecp5_router2_iters": 58,
-    "ecp5_router2_time_s": 287.01,
-    "ecp5_wires": 637391,
+    "ecp5_router2_iters": 69,
+    "ecp5_router2_time_s": 277.5,
+    "ecp5_wires": 543577,
     "ecp5_overused": 0,
-    "ecp5_cp0_ns": 20.382,
-    "ecp5_cp0_logic_ns": 1.705,
-    "ecp5_cp0_routing_ns": 18.677,
+    "ecp5_cp0_ns": 17.944,
+    "ecp5_cp0_logic_ns": 3.404,
+    "ecp5_cp0_routing_ns": 14.54,
     "ecp5_cp0_hops": 13,
-    "ecp5_cp0_path": "u_dut.u_core.u_dep.state[1] -> desc_push -> desc_wptr decoder -> 10.5 ns route -> u_dut.u_core.desc_mem[4]_TRELLIS_FF_Q_127.CE",
-    "ecp5_cross_cfg_to_clk_ns": 1.52,
-    "ecp5_cross_clk_to_cfg_ns": 1.49,
+    "ecp5_cp0_path": "u_dut.u_core.u_tcam.l2_bank_hit_TRELLIS_FF_Q_1 -> u_dut.u_core.u_tcam.offload_o_TRELLIS_FF_Q (13 routing arcs, 12 logic cells, 27 entries, +2.056 ns slack)",
+    "ecp5_cross_cfg_to_clk_ns": 1.45,
+    "ecp5_cross_clk_to_cfg_ns": 1.48,
     "sky130_blocks_closed_at_50mhz": 2
   },
   "pd": {
@@ -280,7 +308,10 @@
         "name": "netcore_parser_512b",
         "gds_path": "asic/sky130/netcore_parser_512b/runs/v5_sky130/final/gds/netcore_parser_512b.gds",
         "gds_bytes": 11709912,
-        "die_um": [560.0, 560.0],
+        "die_um": [
+          560.0,
+          560.0
+        ],
         "core_area_um2": 268395,
         "stdcell_count": 9872,
         "antenna_diode_count": 2732,
@@ -304,7 +335,10 @@
         "name": "lpm_ipv4_lookup",
         "gds_path": "asic/sky130/lpm_ipv4_lookup/runs/v5_sky130/final/gds/lpm_ipv4_lookup.gds",
         "gds_bytes": 21442108,
-        "die_um": [445.17, 455.89],
+        "die_um": [
+          445.17,
+          455.89
+        ],
         "core_area_um2": 187601,
         "stdcell_count": 14436,
         "antenna_diode_count": 4281,
@@ -327,39 +361,6 @@
     ]
   },
   "fix_requests": [
-    {
-      "id": "FR-V8-001",
-      "created_at": "2026-12-30T09:52:00Z",
-      "updated_at": "2026-12-30T09:52:00Z",
-      "created_by": "sta-orchestrator",
-      "failure_class": "timing",
-      "retry_strategy": "refine",
-      "route_to": "rtl-design",
-      "test_name": "nextpnr-ecp5 v7b post-route clk Fmax",
-      "property_or_assertion": "clk >= 50.00 MHz on LFE5U-85F-6CABGA381 (Yosys 0.33 / nextpnr 0.6)",
-      "seed": 1,
-      "waveform_path": null,
-      "log_path": "build/pnr_ecp5_report_v7b_s1_a10.json",
-      "suspected_rtl": {
-        "module": "netcore_x1_core / netcore_deparser_512b",
-        "signal": "u_dep.state[1] -> desc_push -> desc_wptr decoder -> desc_mem[4].CE",
-        "file": "rtl/netcore_x1_core.v",
-        "line_range": "325-365"
-      },
-      "summary": "After v7b eliminated u_stage2 CCU2C and u_parser length checks from cp0 (logic cut 7.748 -> 1.705 ns, 121 -> 13 hops), a 10.5 ns routing hop into async-read FF array desc_mem[4].CE sits 0.382 ns short of 50.00 MHz",
-      "expected_behavior": "Convert desc_mem (16x136b) to sync-read TRELLIS_DPR16X4 FWFT FIFO or register per-slot write strobes to clear 50.00 MHz on ECP5-85F",
-      "observed_behavior": "clk = 49.06 MHz (20.382 ns: 1.705 ns logic, 18.677 ns routing, 13 hops)",
-      "session_id": "v7b-fast-csum-parser-len-cut",
-      "status": "open",
-      "rtl_response": null,
-      "history": [
-        {
-          "from_status": null,
-          "to_status": "open",
-          "note": "Opened after v7b eliminated both u_stage2 and u_parser from cp0"
-        }
-      ]
-    },
     {
       "id": "FR-V5-002",
       "created_at": "2026-12-29T14:35:00Z",
@@ -427,12 +428,22 @@
       "rtl_response": {
         "fixed_at": "2026-12-29T12:03:00Z",
         "diff_summary": "Split cdc_async_fifo into sync-read SDP RAM + 1-word FWFT prefetch register (depth 16+1=17)",
-        "files_changed": ["rtl/cdc_async_fifo.v", "formal/formal_cdc_fifo.v", "tb/tb_cdc_async_fifo.v"],
+        "files_changed": [
+          "rtl/cdc_async_fifo.v",
+          "formal/formal_cdc_fifo.v",
+          "tb/tb_cdc_async_fifo.v"
+        ],
         "commit_ref": "5ca43e8"
       },
       "history": [
-        { "from_status": null, "to_status": "open" },
-        { "from_status": "open", "to_status": "fixed" }
+        {
+          "from_status": null,
+          "to_status": "open"
+        },
+        {
+          "from_status": "open",
+          "to_status": "fixed"
+        }
       ]
     },
     {
@@ -462,12 +473,22 @@
       "rtl_response": {
         "fixed_at": "2026-12-29T12:03:00Z",
         "diff_summary": "Pipelined lpm_ipv4_lookup to LPM_LATENCY=3 and aligned stage2 delay taps",
-        "files_changed": ["rtl/lpm_ipv4_lookup.v", "rtl/netcore_ma_stage2_lpm.v", "formal/formal_stage2_lpm.v"],
+        "files_changed": [
+          "rtl/lpm_ipv4_lookup.v",
+          "rtl/netcore_ma_stage2_lpm.v",
+          "formal/formal_stage2_lpm.v"
+        ],
         "commit_ref": "5ca43e8"
       },
       "history": [
-        { "from_status": null, "to_status": "open" },
-        { "from_status": "open", "to_status": "fixed" }
+        {
+          "from_status": null,
+          "to_status": "open"
+        },
+        {
+          "from_status": "open",
+          "to_status": "fixed"
+        }
       ]
     },
     {
@@ -497,12 +518,25 @@
       "rtl_response": {
         "fixed_at": "2026-12-29T14:35:00Z",
         "diff_summary": "2-stage p0_*_r pipeline (238 FFs), 3:2 CSA, single-fold ==17'h0FFFF, shared s_keep_cnt, formal_parser_512b Z3 BMC",
-        "files_changed": ["rtl/netcore_parser_512b.v", "rtl/netcore_x1_core.v", "formal/formal_parser_512b.v", "scripts/run_formal.py", "tb/tb_parser_512b.v", "tb/tb_netcore_x1_top.v"],
+        "files_changed": [
+          "rtl/netcore_parser_512b.v",
+          "rtl/netcore_x1_core.v",
+          "formal/formal_parser_512b.v",
+          "scripts/run_formal.py",
+          "tb/tb_parser_512b.v",
+          "tb/tb_netcore_x1_top.v"
+        ],
         "commit_ref": "b51d1a5"
       },
       "history": [
-        { "from_status": null, "to_status": "open" },
-        { "from_status": "open", "to_status": "fixed" }
+        {
+          "from_status": null,
+          "to_status": "open"
+        },
+        {
+          "from_status": "open",
+          "to_status": "fixed"
+        }
       ]
     },
     {
@@ -532,12 +566,26 @@
       "rtl_response": {
         "fixed_at": "2026-12-30T02:20:00Z",
         "diff_summary": "Split cmd_reg into predicate-gated tcam/lpm/cry registers, replaced dynamic bit-selects with explicit for-loops, replaced LPM mask loop with barrel-shift (proved by Z3 formal_lpm_mask d=7)",
-        "files_changed": ["rtl/netcore_x1_top.v", "rtl/crypto_policy_exact.v", "rtl/lpm_ipv4_lookup.v", "rtl/tcam_acl_lookup.v", "rtl/pkt_buffer_ctrl.v", "formal/formal_lpm_mask.v", "scripts/run_formal.py"],
+        "files_changed": [
+          "rtl/netcore_x1_top.v",
+          "rtl/crypto_policy_exact.v",
+          "rtl/lpm_ipv4_lookup.v",
+          "rtl/tcam_acl_lookup.v",
+          "rtl/pkt_buffer_ctrl.v",
+          "formal/formal_lpm_mask.v",
+          "scripts/run_formal.py"
+        ],
         "commit_ref": "working-tree-v5"
       },
       "history": [
-        { "from_status": null, "to_status": "open" },
-        { "from_status": "open", "to_status": "fixed" }
+        {
+          "from_status": null,
+          "to_status": "open"
+        },
+        {
+          "from_status": "open",
+          "to_status": "fixed"
+        }
       ]
     },
     {
@@ -567,12 +615,26 @@
       "rtl_response": {
         "fixed_at": "2026-12-30T07:35:00Z",
         "diff_summary": "Added per-bank (* keep = 1 *) always s0_key_r, s0_valid_r, and s0_shadow_r registers in gen_l1_bank; bumped TCAM_LATENCY 4 -> 5 (T1 16 -> 17 cyc) and updated tb/formal/run_formal",
-        "files_changed": ["rtl/tcam_acl_lookup.v", "rtl/netcore_pkg.vh", "tb/tb_tcam_banked.v", "tb/tb_stage1_acl.v", "tb/tb_netcore_x1_top.v", "formal/formal_stage1_acl.v", "scripts/run_formal.py"],
+        "files_changed": [
+          "rtl/tcam_acl_lookup.v",
+          "rtl/netcore_pkg.vh",
+          "tb/tb_tcam_banked.v",
+          "tb/tb_stage1_acl.v",
+          "tb/tb_netcore_x1_top.v",
+          "formal/formal_stage1_acl.v",
+          "scripts/run_formal.py"
+        ],
         "commit_ref": "working-tree-v6c"
       },
       "history": [
-        { "from_status": null, "to_status": "open" },
-        { "from_status": "open", "to_status": "fixed" }
+        {
+          "from_status": null,
+          "to_status": "open"
+        },
+        {
+          "from_status": "open",
+          "to_status": "fixed"
+        }
       ]
     },
     {
@@ -602,12 +664,73 @@
       "rtl_response": {
         "fixed_at": "2026-12-30T09:52:00Z",
         "diff_summary": "Parallel 8-bit TTL-1 RFC 1624 csum (proved in Z3 formal_stage2_lpm d=8), PHV_PROTO moved to [194:187] with PHV_PIPE_W=187, parser beat0_short_c/last_len_bad_c moved to stage 1",
-        "files_changed": ["rtl/netcore_ma_stage2_lpm.v", "rtl/netcore_ma_stage1_acl.v", "rtl/netcore_parser_512b.v", "rtl/netcore_pkg.vh", "rtl/netcore_x1_core.v", "formal/formal_stage1_acl.v", "formal/formal_stage2_lpm.v", "tb/tb_stage1_acl.v", "tb/tb_stage2_lpm_csum.v"],
+        "files_changed": [
+          "rtl/netcore_ma_stage2_lpm.v",
+          "rtl/netcore_ma_stage1_acl.v",
+          "rtl/netcore_parser_512b.v",
+          "rtl/netcore_pkg.vh",
+          "rtl/netcore_x1_core.v",
+          "formal/formal_stage1_acl.v",
+          "formal/formal_stage2_lpm.v",
+          "tb/tb_stage1_acl.v",
+          "tb/tb_stage2_lpm_csum.v"
+        ],
         "commit_ref": "working-tree-v7b"
       },
       "history": [
-        { "from_status": null, "to_status": "open" },
-        { "from_status": "open", "to_status": "fixed" }
+        {
+          "from_status": null,
+          "to_status": "open"
+        },
+        {
+          "from_status": "open",
+          "to_status": "fixed"
+        }
+      ]
+    },
+    {
+      "id": "FR-V8-001",
+      "created_at": "2026-12-30T09:52:00Z",
+      "updated_at": "2026-12-30T11:00:00Z",
+      "created_by": "sta-orchestrator",
+      "failure_class": "timing",
+      "retry_strategy": "refine",
+      "route_to": "rtl-design",
+      "test_name": "nextpnr-ecp5 v7b post-route clk Fmax",
+      "property_or_assertion": "clk >= 50.00 MHz on LFE5U-85F-6CABGA381 (Yosys 0.33 / nextpnr 0.6)",
+      "seed": 1,
+      "waveform_path": null,
+      "log_path": "build/pnr_ecp5_report_v8_s3_a25.json",
+      "suspected_rtl": {
+        "module": "netcore_x1_core / netcore_deparser_512b",
+        "signal": "u_dep.state[1] -> desc_push -> desc_wptr decoder -> desc_mem[4].CE",
+        "file": "rtl/netcore_x1_core.v",
+        "line_range": "325-365"
+      },
+      "summary": "After v7b eliminated u_stage2 CCU2C and u_parser length checks from cp0 (logic cut 7.748 -> 1.705 ns, 121 -> 13 hops), a 10.5 ns routing hop into async-read FF array desc_mem[4].CE sits 0.382 ns short of 50.00 MHz",
+      "expected_behavior": "Convert desc_mem (16x136b) to sync-read TRELLIS_DPR16X4 FWFT FIFO or register per-slot write strobes to clear 50.00 MHz on ECP5-85F",
+      "observed_behavior": "Resolved in v8: desc_mem mapped to 34 TRELLIS_DPR16X4 + 136b desc_head_q (0 desc_mem FFs, total DPR16X4 32->66), wrap cells cut 58,679->45,267 (-22.9%), clk jumped 49.06->55.73 MHz (PASS, +2.056 ns slack), cfg_clk jumped 102.41->150.69 MHz (PASS, +13.364 ns slack), 0 warn/0 err",
+      "session_id": "v7b-fast-csum-parser-len-cut",
+      "status": "fixed",
+      "rtl_response": {
+        "fixed_at": "2026-12-30T11:00:00Z",
+        "diff_summary": "Converted async-read FF desc_mem (16x136b) to reset-free sync-read distributed RAM (34 DPR16X4) + 136b FWFT output register desc_head_q with empty bypass (T1=17 cyc unchanged) and decoupled mem_wr_en from dep_ready",
+        "files_changed": [
+          "rtl/netcore_x1_core.v"
+        ],
+        "commit_ref": "working-tree-v8"
+      },
+      "history": [
+        {
+          "from_status": null,
+          "to_status": "open",
+          "note": "Opened after v7b eliminated both u_stage2 and u_parser from cp0"
+        },
+        {
+          "from_status": "open",
+          "to_status": "fixed",
+          "note": "Closed at 55.73 MHz clk / 150.69 MHz cfg_clk on LFE5U-85F-6CABGA381 (router2 seed=3 alpha=0.25)"
+        }
       ]
     }
   ],
@@ -701,6 +824,15 @@
       "retry_strategy": "refine",
       "suggested_next_step": "loop_back_to:rtl-design",
       "summary": "Parallel 8-bit TTL-1 RFC 1624 csum (u_stage2 CCU2C 56 -> 13, chip 524 -> 481, Z3 proved) + PHV_PIPE_W=187 (-56 FFs) + parser length-check cut into stage 1 (+25 FFs, 0 extra cyc). router2 alpha=0.1 converged in 58 iters (287.01s, 0 ov): clk=49.06 MHz (logic 7.748 -> 1.705 ns, 121 -> 13 hops; u_stage2 & u_parser eliminated from cp0), cfg_clk=102.41 MHz PASS, 841 KB .bit; new cp0 is u_dep.state[1] -> desc_mem[4].CE (10.5 ns route)"
+    },
+    {
+      "stage": "sta",
+      "run": "hardened_v8_fwft_dpram_desc_fifo",
+      "confidence": "high",
+      "failure_class": "none",
+      "retry_strategy": "none",
+      "suggested_next_step": "proceed",
+      "summary": "FWFT DPRAM desc_mem (34 TRELLIS_DPR16X4 + 136b desc_head_q, total DPR16X4=66, 0 added latency cyc, T1=17) cut core cells 47,667->44,238 (-7.2%) and wrap cells 58,679->45,267 (-22.9%). router2 seed=3 alpha=0.25 converged in 69 iters (277.50s, 543,577 wires, 0 overuse, 0 warn/0 err): clk=55.73 MHz PASS (+2.056 ns slack), cfg_clk=150.69 MHz PASS (+13.364 ns slack), 772,618 B .bit. FR-V8-001 closed; FR-V5-002 (SKY130A) remains open."
     }
   ]
 }
