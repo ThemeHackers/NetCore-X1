@@ -99,3 +99,12 @@ Macro-free core blocks signed off via `ghcr.io/librelane/librelane:2.4.2` (`sky1
 2. **`FR-V5-002` (SKY130A residual antenna & DRVs):** Clear the last `2` antenna nets on `lpm_ipv4_lookup` and close post-GRT slew/fanout/cap DRVs before MPW submission.
 3. **Full-chip SKY130A `.gds`:** Wrap `pkt_buffer_ctrl.v` `beat_mem` with `16 × sky130_sram_1kbyte_1rw1r_32x256_8` macros on a `>= 32 GB` RAM host.
 4. **Board `.lpf` & P4_16 VLAN parity:** Add devboard `.lpf` pinout before flashing `.bit`, and sync `p4/netcore_x1.p4` with `802.1Q` on a host with `p4c` / `simple_switch`.
+
+## 7. v6b Rebuild (2026-12-30, OSS CAD Suite 2026-12-29)
+
+- **RTL change:** `rtl/pkt_buffer_ctrl.v` now registers the `order_q[ord_head]` read into `ord_head_slot_q` with bypass on empty alloc and on free-with-alloc; `tb_netcore_x1_top` passes all checks (`SUMMARY beats=748 drops=9 aborts=3`).
+- **New board files:** `fpga/ulx3s_85f_top.v`, `fpga/ulx3s_pll.v` (`EHXPLLL` `25 -> 100/50 MHz`, internal feedback), and `fpga/ulx3s_85f.lpf` (sites copied from `emard/ulx3s` `ulx3s_v20.lpf`: `G2`, `D6`, `B2/C2/C1/D2/D1/E2/E1/H3`, `L4`). The top drives the core with local shift-register stimulus so synthesis keeps the full datapath.
+- **Tool versions on this host:** Yosys `0.72+148`, nextpnr-ecp5 `0.11.1-254`, Project Trellis ecppack `1.4-94`, Icarus Verilog `14.0`.
+- **`ecp5_timing_wrap` (`build/netcore_x1_v6b_ecp5_85f.bit`, `726 KB`):** `LUT4 17,732`, `TRELLIS_FF 25,294`, `CCU2C 363`, `DP16KD 15`. Post-route `clk = 58.46 MHz` (`PASS` at `50 MHz`, `cp0 = 17.107 ns`, `1.908 ns` logic, `14.674 ns` routing, `19` hops) and `cfg_clk = 126.23 MHz` (`PASS`). `0` errors.
+- **`ULX3S-85F` (`build/netcore_x1_v6b_ulx3s_85f.bit`, `720 KB`):** `LUT4 17,753`, `TRELLIS_FF 25,041`, `CCU2C 341`, `DP16KD 15`, `EHXPLLL 1`, `TRELLIS_IO 11`. Post-route `clk_100 = 114.98 MHz` (`PASS` at `100 MHz`, `cp0 = 8.697 ns`) and `clk_50 = 60.26 MHz` (`PASS` at `50 MHz`, `cp1 = 16.595 ns` from `u_buf.len_beats_mem` to `u_buf.beat_mem`, `0.236 ns` logic, `15.410 ns` routing, `5` hops). `0` errors.
+- **Note:** these Fmax numbers come from the newer OSS CAD Suite above, not from the Yosys `0.33` runs in Sections 3-4; `FR-V6-001` (TCAM key duplication) was not changed in this rebuild.
