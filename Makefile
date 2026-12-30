@@ -3,9 +3,11 @@ VVP       ?= vvp
 VERILATOR ?= verilator
 YOSYS     ?= yosys
 PYTHON    ?= python3
+V6B_TOOLS ?= /tmp/oss/oss-cad-suite/bin
+V6B_PATH  := $(if $(strip $(V6B_TOOLS)),PATH="$(V6B_TOOLS):$$PATH" ,)
 RTL       := $(sort $(wildcard rtl/*.v))
 
-.PHONY: env check-comments lint yosys synth-ecp5 pnr-ecp5 bit-ecp5 formal sim p4 verify-hdl verify clean
+.PHONY: env check-comments lint yosys synth-ecp5 pnr-ecp5 bit-ecp5 formal sim p4 verify-hdl verify clean v6b v6b-env v6b-wrap v6b-ulx3s v6b-clean
 
 env:
 	@echo "== environment check =="
@@ -44,6 +46,38 @@ pnr-ecp5: env
 
 bit-ecp5: pnr-ecp5
 	@if command -v ecppack >/dev/null 2>&1 && [ -f build/ecp5_timing_wrap.config ]; then ecppack --compress --input build/ecp5_timing_wrap.config --bit build/netcore_x1_ecp5_85f.bit && ls -lh build/netcore_x1_ecp5_85f.bit; else echo "bit-ecp5: SKIPPED (tool or config missing)"; fi
+
+v6b-env:
+	@echo "== v6b toolchain check =="
+	@echo "V6B_TOOLS: $(V6B_TOOLS)"
+	@if [ -n "$(strip $(V6B_TOOLS))" ] && [ ! -d "$(V6B_TOOLS)" ]; then echo "v6b toolchain dir MISSING: $(V6B_TOOLS)"; exit 1; fi
+	@if $(V6B_PATH) command -v $(YOSYS) >/dev/null 2>&1; then echo "yosys:         FOUND ($$($(V6B_PATH) $(YOSYS) -V 2>/dev/null)) [$$($(V6B_PATH) command -v $(YOSYS))]"; else echo "yosys:         MISSING"; exit 1; fi
+	@if $(V6B_PATH) command -v nextpnr-ecp5 >/dev/null 2>&1; then echo "nextpnr-ecp5:  FOUND ($$($(V6B_PATH) nextpnr-ecp5 --version 2>&1 | sed -n '1p')) [$$($(V6B_PATH) command -v nextpnr-ecp5)]"; else echo "nextpnr-ecp5:  MISSING"; exit 1; fi
+	@if $(V6B_PATH) command -v ecppack >/dev/null 2>&1; then echo "ecppack:       FOUND ($$($(V6B_PATH) ecppack --version 2>&1 | sed -n '1p')) [$$($(V6B_PATH) command -v ecppack)]"; else echo "ecppack:       MISSING"; exit 1; fi
+	@if command -v $(PYTHON) >/dev/null 2>&1; then echo "python:        FOUND ($$($(PYTHON) --version)) [$$(command -v $(PYTHON))]"; else echo "python:        MISSING"; exit 1; fi
+
+v6b-wrap: v6b-env
+	@mkdir -p build
+	@printf "read_verilog -Irtl $(RTL) fpga/ecp5_timing_wrap.v\nsynth_ecp5 -top ecp5_timing_wrap -json build/ecp5_v6b_wrap.json\nstat\n" > build/ys_v6b_wrap.ys
+	$(V6B_PATH) $(YOSYS) -s build/ys_v6b_wrap.ys -l build/yosys_v6b_wrap.log
+	$(PYTHON) scripts/merge_ecp5_lsr.py build/ecp5_v6b_wrap.json build/ecp5_v6b_wrap_lsr.json ecp5_timing_wrap
+	$(V6B_PATH) nextpnr-ecp5 --85k --package CABGA381 --threads 2 --seed 1 --placer-heap-alpha 0.25 --router router2 --freq 50 --timing-allow-fail --json build/ecp5_v6b_wrap_lsr.json --textcfg build/ecp5_v6b_wrap.config --report build/pnr_ecp5_report_v6b_s1_a25.json --log build/nextpnr_ecp5_v6b.log
+	$(V6B_PATH) ecppack --compress --input build/ecp5_v6b_wrap.config --bit build/netcore_x1_v6b_ecp5_85f.bit
+	@ls -lh build/netcore_x1_v6b_ecp5_85f.bit
+
+v6b-ulx3s: v6b-env
+	@mkdir -p build
+	@printf "read_verilog -Irtl $(RTL) fpga/ulx3s_pll.v fpga/ulx3s_85f_top.v\nsynth_ecp5 -top ulx3s_85f_top -json build/ulx3s_v6b_top.json\nstat\n" > build/ys_ulx3s_v6b.ys
+	$(V6B_PATH) $(YOSYS) -s build/ys_ulx3s_v6b.ys -l build/yosys_ulx3s_v6b.log
+	$(PYTHON) scripts/merge_ecp5_lsr.py build/ulx3s_v6b_top.json build/ulx3s_v6b_top_lsr.json ulx3s_85f_top
+	$(V6B_PATH) nextpnr-ecp5 --85k --package CABGA381 --threads 2 --seed 1 --placer-heap-alpha 0.25 --router router2 --freq 50 --timing-allow-fail --lpf fpga/ulx3s_85f.lpf --json build/ulx3s_v6b_top_lsr.json --textcfg build/ulx3s_v6b_top.config --report build/pnr_ulx3s_report_v6b.json --log build/nextpnr_ulx3s_v6b.log
+	$(V6B_PATH) ecppack --compress --input build/ulx3s_v6b_top.config --bit build/netcore_x1_v6b_ulx3s_85f.bit
+	@ls -lh build/netcore_x1_v6b_ulx3s_85f.bit
+
+v6b: v6b-wrap v6b-ulx3s
+
+v6b-clean:
+	rm -f build/ys_v6b_wrap.ys build/ys_ulx3s_v6b.ys build/yosys_v6b_wrap.log build/yosys_ulx3s_v6b.log build/ecp5_v6b_wrap.json build/ecp5_v6b_wrap_lsr.json build/ecp5_v6b_wrap.config build/ulx3s_v6b_top.json build/ulx3s_v6b_top_lsr.json build/ulx3s_v6b_top.config build/nextpnr_ecp5_v6b.log build/nextpnr_ulx3s_v6b.log build/pnr_ecp5_report_v6b_s1_a25.json build/pnr_ulx3s_report_v6b.json build/netcore_x1_v6b_ecp5_85f.bit build/netcore_x1_v6b_ulx3s_85f.bit
 
 formal: env
 	$(PYTHON) scripts/run_formal.py

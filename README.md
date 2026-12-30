@@ -122,6 +122,18 @@ make clean && make check-comments && make verify-hdl && make synth-ecp5
 make bit-ecp5
 ```
 
+v6b ECP5-85F builds (default toolchain is the OSS CAD Suite at `/tmp/oss/oss-cad-suite/bin`; override with `V6B_TOOLS=<bin dir>`, or set `V6B_TOOLS=` to use `PATH`):
+
+```sh
+make v6b-env
+make v6b-wrap
+make v6b-ulx3s
+make v6b
+make v6b-clean
+```
+
+Outputs: `build/netcore_x1_v6b_ecp5_85f.bit` (`ecp5_timing_wrap`) and `build/netcore_x1_v6b_ulx3s_85f.bit` (`ulx3s_85f_top` + `fpga/ulx3s_85f.lpf`). Logs: `build/yosys_v6b_wrap.log`, `build/yosys_ulx3s_v6b.log`, `build/nextpnr_ecp5_v6b.log`, `build/nextpnr_ulx3s_v6b.log`; reports: `build/pnr_ecp5_report_v6b_s1_a25.json`, `build/pnr_ulx3s_report_v6b.json`.
+
 SKY130A block `.gds` (via Docker `ghcr.io/librelane/librelane:2.4.2` with `sky130A` mounted at `/pdk`):
 
 ```sh
