@@ -26,7 +26,8 @@ def rfc1624(hc, m_old, m_new):
 
 
 def build_frame(dst_mac, src_mac, ethertype, src_ip, dst_ip, ttl, proto,
-                sport, dport, ident=0x1234, flags_frag=0x4000, payload_len=20):
+                sport, dport, ident=0x1234, flags_frag=0x4000, payload_len=20,
+                vlan_tci=None):
     dst_b = bytes.fromhex(dst_mac)
     src_b = bytes.fromhex(src_mac)
     if proto == 6:
@@ -46,7 +47,10 @@ def build_frame(dst_mac, src_mac, ethertype, src_ip, dst_ip, ttl, proto,
     ip_hdr = ip_hdr0 + bytes(src_ip) + bytes(dst_ip)
     csum = ip_checksum(ip_hdr)
     ip_hdr = ip_hdr0[:10] + struct.pack("!H", csum) + ip_hdr0[12:] + bytes(src_ip) + bytes(dst_ip)
-    eth = dst_b + src_b + struct.pack("!H", ethertype)
+    eth = dst_b + src_b
+    if vlan_tci is not None:
+        eth += struct.pack("!HH", 0x8100, vlan_tci)
+    eth += struct.pack("!H", ethertype)
     payload = bytes((0x40 + i) & 0xFF for i in range(payload_len))
     return eth + ip_hdr + l4 + payload, csum
 
@@ -54,10 +58,14 @@ def build_frame(dst_mac, src_mac, ethertype, src_ip, dst_ip, ttl, proto,
 def expected_after_forward(frame, ttl_old, proto):
     out = bytearray(frame)
     out[0:6], out[6:12] = frame[6:12], frame[0:6]
-    hc = struct.unpack("!H", frame[24:26])[0]
+    # Detect VLAN (802.1Q): ethertype at offset 12 is 0x8100
+    ip_off = 14
+    if frame[12:14] == b"\x81\x00":
+        ip_off = 18
+    hc = struct.unpack("!H", frame[ip_off + 10:ip_off + 12])[0]
     new_hc = rfc1624(hc, (ttl_old << 8) | proto, ((ttl_old - 1) << 8) | proto)
-    out[22] = ttl_old - 1
-    out[24:26] = struct.pack("!H", new_hc)
+    out[ip_off + 8] = ttl_old - 1
+    out[ip_off + 10:ip_off + 12] = struct.pack("!H", new_hc)
     return bytes(out)
 
 
@@ -96,6 +104,8 @@ CASES = [
     ("T_icmp", (10, 0, 0, 6), 0, 1, 64, 0, 0x4000, 20),
     ("T_udp_mtu_1514", (10, 0, 0, 5), 53, 17, 64, 5300, 0x4000, 1472),
     ("T_ipv4_frag", (10, 0, 0, 7), 8080, 6, 64, 2222, 0x00B9, 20),
+    ("T_vlan_tcp", (10, 0, 0, 5), 1234, 6, 64, 1111, 0x4000, 20, 0x0064),
+    ("T_vlan_anomaly", (10, 0, 0, 1), 80, 6, 64, 2222, 0x4000, 20, 0x00C8),
 ]
 
 
@@ -112,10 +122,20 @@ def main():
 
     vectors = []
     errors = 0
-    for name, dst_ip, dport, proto, ttl, sport, flags_frag, plen in CASES:
+    for case in CASES:
+        name = case[0]
+        dst_ip = case[1]
+        dport = case[2]
+        proto = case[3]
+        ttl = case[4]
+        sport = case[5]
+        flags_frag = case[6]
+        plen = case[7]
+        vlan_tci = case[8] if len(case) > 8 else None
         frame, csum = build_frame("001122334455", "66778899AABB", 0x0800,
                                   (10, 0, 0, 1), dst_ip, ttl, proto, sport, dport,
-                                  ident=0x1234, flags_frag=flags_frag, payload_len=plen)
+                                  ident=0x1234, flags_frag=flags_frag, payload_len=plen,
+                                  vlan_tci=vlan_tci)
         rec = {
             "name": name,
             "frame_hex": frame.hex(),
@@ -132,10 +152,11 @@ def main():
                 errors += 1
         if ttl > 1:
             fwd = expected_after_forward(frame, ttl, proto)
-            hdr = bytearray(fwd[14:34])
+            ip_off = 18 if frame[12:14] == b"\x81\x00" else 14
+            hdr = bytearray(fwd[ip_off:ip_off + 20])
             hdr[10:12] = b"\x00\x00"
             full = ip_checksum(bytes(hdr))
-            out_cs = struct.unpack("!H", fwd[24:26])[0]
+            out_cs = struct.unpack("!H", fwd[ip_off + 10:ip_off + 12])[0]
             match_full = (out_cs == full)
             rec["expected_csum_after_ttl_dec"] = "0x%04X" % out_cs
             rec["full_recompute_csum"] = "0x%04X" % full
