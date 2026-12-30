@@ -171,7 +171,7 @@ librelane --manual-pdk --pdk-root /pdk --pdk sky130A --run-tag v5_sky130 --overw
 | :--- | :--- |
 | ECP5-85F timing (`FR-V8-001`) | **CLOSED (`PASS`).** `clk = 55.73 MHz` (`+2.056 ns` slack; next path is `u_tcam` Stage-3 mux `17.944 ns`), `cfg_clk = 150.69 MHz` (`+13.364 ns` slack). Nominal `250 MHz` SmartNIC target still requires UltraScale+/Versal/Agilex-class silicon. |
 | SKY130A antenna &amp; DRVs (`FR-V5-002`) | Open from `v5_sky130`: `netcore_parser_512b` closed `0/0` antenna; `lpm_ipv4_lookup` has `2/2` residual antenna nets plus slew/fanout/cap DRVs. Full-chip flat GDS requires `16× sky130_sram_1kbyte_1rw1r_32x256_8` macros. |
-| `ULX3S-85F` `v8` &amp; visuals | Re-run `ULX3S-85F` P&R with `nextpnr-ecp5 0.11+` (or longer route budget) to update the `v6b` board `.bit`; `docs/assets/*.svg` still show `v5` figures (`web/` updated to `v8`). |
+| `ULX3S-85F` `v8` &amp; visuals | Re-run `ULX3S-85F` P&R with `nextpnr-ecp5 0.11+` (or longer route budget) to update the `v6b` board `.bit`; `docs/assets/*.svg` and `web/` updated to `v8`. |
 | External IP &amp; out-of-scope | CMAC/RS-FEC/SerDes, PCIe DMA/RDMA, AES-GCM/ChaCha20, CMS/INT8, VOQ/WFQ/ECN/PFC, QinQ forwarding, IPv6/VXLAN, DFT scan/BIST, and analog CDC MTBF remain out of scope. |
 
 ---
