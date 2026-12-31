@@ -76,6 +76,8 @@ module tb_netcore_x1_top;
     integer cyc = 0;
     integer in_cyc = -1;
     integer lat_obs = -1;
+    integer in_beat_cnt = 0;
+    integer s_stall_cnt = 0;
 
     integer last_tcam_idx = -1;
 
@@ -97,6 +99,10 @@ module tb_netcore_x1_top;
             abort_cnt = abort_cnt + 1;
         if (dbg_done && !dbg_drop)
             tx_pkt_cnt = tx_pkt_cnt + 1;
+        if (s_valid && s_ready)
+            in_beat_cnt = in_beat_cnt + 1;
+        if (s_valid && !s_ready)
+            s_stall_cnt = s_stall_cnt + 1;
     end
 
     task check;
@@ -906,6 +912,156 @@ module tb_netcore_x1_top;
         check(n_cap == 748 && drop_cnt == 9 && abort_cnt == 3,
               "SUMMARY exact total beats=748 drops=9 aborts=3");
         $display("SUMMARY beats=%0d drops=%0d aborts=%0d tx_pkts=%0d", n_cap, drop_cnt, abort_cnt, tx_pkt_cnt);
+
+        begin : bench_sustained_beats
+            integer bp;
+            integer bb;
+            integer bbase;
+            integer bstart;
+            integer bcycles;
+            integer gb;
+            integer b_in;
+            integer b_st;
+            integer pkt_n;
+            integer beat_n;
+            real bpc;
+            pkt_n  = 128;
+            beat_n = pkt_n * 8;
+            bbase  = n_cap;
+            b_in   = in_beat_cnt;
+            b_st   = s_stall_cnt;
+            @(negedge clk);
+            m_ready = 1'b1;
+            build_frame(48'h001122334455, 48'h66778899AABB, `ETHERTYPE_IPV4, 16'd498, 16'h4000,
+                        32'h0A000001, 32'h0A000005, 8'd64, `PROTO_TCP, 16'd1111, 16'd4321, 64);
+            s_valid = 1'b1;
+            bstart  = cyc;
+            for (bp = 0; bp < pkt_n; bp = bp + 1) begin
+                for (bb = 0; bb < 8; bb = bb + 1) begin
+                    if (bb == 0) begin
+                        s_data = fr;
+                        s_keep = fr_keep;
+                    end else begin
+                        s_data = {8{bp[7:0], bb[7:0], 48'h5A5A5A5A5A5A}};
+                        s_keep = {64{1'b1}};
+                    end
+                    s_last = (bb == 7);
+                    while (!s_ready) @(negedge clk);
+                    @(posedge clk);
+                    @(negedge clk);
+                end
+            end
+            s_valid = 1'b0;
+            s_last  = 1'b0;
+            for (gb = 0; gb < 6000 && n_cap < bbase + beat_n; gb = gb + 1)
+                @(posedge clk);
+            bcycles = cyc - bstart;
+            bpc = beat_n * 1.0 / bcycles;
+            $display("BENCH1 sustained_beats pkts=%0d beats=%0d in_beats=%0d cycles=%0d beat_per_cycle=%0.4f stalls=%0d",
+                     pkt_n, n_cap - bbase, in_beat_cnt - b_in, bcycles, bpc, s_stall_cnt - b_st);
+            check((n_cap - bbase) == beat_n && (in_beat_cnt - b_in) == beat_n,
+                  "BENCH1 sustained 8-beat packets conserve all beats");
+        end
+
+        begin : bench_worst_64b
+            integer bp;
+            integer bbase;
+            integer bstart;
+            integer bcycles;
+            integer gb;
+            integer b_in;
+            integer b_st;
+            integer pkt_n;
+            real bpc;
+            real pps;
+            real raw_gbps;
+            real line_gbps;
+            pkt_n = 512;
+            bbase = n_cap;
+            b_in  = in_beat_cnt;
+            b_st  = s_stall_cnt;
+            @(negedge clk);
+            m_ready = 1'b1;
+            build_frame(48'h001122334455, 48'h66778899AABB, `ETHERTYPE_IPV4, 16'd50, 16'h4000,
+                        32'h0A000001, 32'h0A000005, 8'd64, `PROTO_TCP, 16'd1111, 16'd4321, 64);
+            s_valid = 1'b1;
+            s_last  = 1'b1;
+            s_data  = fr;
+            s_keep  = fr_keep;
+            bstart  = cyc;
+            for (bp = 0; bp < pkt_n; bp = bp + 1) begin
+                while (!s_ready) @(negedge clk);
+                @(posedge clk);
+                @(negedge clk);
+            end
+            s_valid = 1'b0;
+            s_last  = 1'b0;
+            for (gb = 0; gb < 6000 && n_cap < bbase + pkt_n; gb = gb + 1)
+                @(posedge clk);
+            bcycles = cyc - bstart;
+            bpc = pkt_n * 1.0 / bcycles;
+            pps = bpc * 50.0;
+            raw_gbps = bpc * 512.0 * 50.0 / 1000.0;
+            line_gbps = pps * 84.0 * 8.0 / 1000.0;
+            $display("BENCH2 worst_64B pkts=%0d beats=%0d in_beats=%0d cycles=%0d pkt_per_cycle=%0.4f beat_per_cycle=%0.4f",
+                     pkt_n, n_cap - bbase, in_beat_cnt - b_in, bcycles, bpc, bpc);
+            $display("BENCH2 at_50MHz pkt_Mpps=%0.3f raw_Gbps=%0.3f line64B_Gbps=%0.3f stalls=%0d",
+                     pps, raw_gbps, line_gbps, s_stall_cnt - b_st);
+            check((n_cap - bbase) == pkt_n && (in_beat_cnt - b_in) == pkt_n,
+                  "BENCH2 64B 1-beat packets conserve all beats");
+        end
+
+        begin : bench_low_mready
+            integer bc;
+            integer bbase;
+            integer bstart;
+            integer bcycles;
+            integer gb;
+            integer b_in;
+            integer b_out;
+            integer b_drop;
+            integer b_abort;
+            integer b_st;
+            integer win_cycles;
+            real in_rate;
+            real out_rate;
+            win_cycles = 1024;
+            bbase   = n_cap;
+            b_in    = in_beat_cnt;
+            b_drop  = drop_cnt;
+            b_abort = abort_cnt;
+            b_st    = s_stall_cnt;
+            @(negedge clk);
+            build_frame(48'h001122334455, 48'h66778899AABB, `ETHERTYPE_IPV4, 16'd50, 16'h4000,
+                        32'h0A000001, 32'h0A000005, 8'd64, `PROTO_TCP, 16'd1111, 16'd4321, 64);
+            s_valid = 1'b1;
+            s_last  = 1'b1;
+            s_data  = fr;
+            s_keep  = fr_keep;
+            bstart  = cyc;
+            for (bc = 0; bc < win_cycles; bc = bc + 1) begin
+                m_ready = (bc[2:0] == 3'd0);
+                @(posedge clk);
+                @(negedge clk);
+            end
+            s_valid = 1'b0;
+            s_last  = 1'b0;
+            m_ready = 1'b1;
+            b_in = in_beat_cnt - b_in;
+            for (gb = 0; gb < 8000 && n_cap < bbase + b_in; gb = gb + 1)
+                @(posedge clk);
+            bcycles = cyc - bstart;
+            b_out = n_cap - bbase;
+            b_drop = drop_cnt - b_drop;
+            b_abort = abort_cnt - b_abort;
+            in_rate = b_in * 1.0 / win_cycles;
+            out_rate = b_in * 1.0 / bcycles;
+            $display("BENCH3 low_mready window_cycles=%0d mready_duty=1of8 accepted=%0d outputs=%0d drops=%0d aborts=%0d in_stall_cycles=%0d in_pkt_per_cycle=%0.4f out_pkt_per_cycle=%0.4f drain_cycles=%0d",
+                     win_cycles, b_in, b_out, b_drop, b_abort, s_stall_cnt - b_st, in_rate, out_rate, bcycles);
+            check(b_drop == 0 && b_abort == 0 && b_out == b_in && b_in > 0,
+                  "BENCH3 low m_tready drops zero and drains all accepted packets");
+        end
+
         if (errors == 0)
             $display("tb_netcore_x1_top: ALL PASS");
         else begin

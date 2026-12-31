@@ -164,7 +164,7 @@
     <rect x="404" y="250" width="118" height="4" fill="#d946ef"/>
     <text x="463" y="273" text-anchor="middle" class="mono" font-size="10.8" font-weight="700" fill="#fafaf9">TCAM + Stg1</text>
     <text x="463" y="289" text-anchor="middle" class="mono" font-size="9.3" fill="#e879f9">4×16 · 2 shdw</text>
-    <text x="463" y="304" text-anchor="middle" class="mono" font-size="8.8" fill="#a8a29e">3-stg tree · lat=4</text>
+    <text x="463" y="304" text-anchor="middle" class="mono" font-size="8.8" fill="#a8a29e">3-stg tree · lat=5</text>
     <text x="463" y="317" text-anchor="middle" class="mono" font-size="8.8" fill="#a8a29e">TTL≤1 · OR-mask</text>
 
     <rect x="540" y="250" width="122" height="80" fill="#1c1917" stroke="#d946ef" stroke-width="1.3"/>

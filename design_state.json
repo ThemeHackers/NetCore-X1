@@ -2,7 +2,7 @@
   "format_version": "1.5",
   "design_name": "NetCore-X1",
   "created_at": "2026-12-27T00:00:00Z",
-  "updated_at": "2026-12-30T12:10:00Z",
+  "updated_at": "2026-12-31T00:50:00Z",
   "cross_domain_iteration_count": 8,
   "arch_refinement_iteration_count": 4,
   "pipeline_session_id": "v8-fwft-dpram-desc-fifo",
@@ -229,7 +229,7 @@
     "stale_reason": null,
     "filelist": "rtl/filelist.f",
     "modules": 12,
-    "no_comment_files_checked": 40,
+    "no_comment_files_checked": 41,
     "no_comment_violations": 0,
     "verilator_warnings": 0,
     "iverilog_warnings": 0,
@@ -240,7 +240,7 @@
     "sim_signoff": true,
     "formal_signoff": true,
     "stale_reason": null,
-    "icarus_checks_passed": 106,
+    "icarus_checks_passed": 109,
     "icarus_checks_failed": 0,
     "formal_proofs_passed": 7,
     "formal_proofs_total": 7,
@@ -270,7 +270,7 @@
     "wrap_logfile_hash": "a7f7043f67",
     "bitstream_path": "build/netcore_x1_v8_s3_ecp5_85f.bit",
     "bitstream_bytes": 772618,
-    "bitstream_note": "25-pin DCCA timing wrapper bitstream (0 warn, 0 err); no board-specific .lpf pinout (ULX3S-85F last built in v6b with OSS CAD Suite 0.72)"
+    "bitstream_note": "25-pin DCCA timing wrapper bitstream (0 warn, 0 err); ULX3S-85F v8 board .bit (make ulx3s-v8) and soak wrapper .bit (make ulx3s-v8-soak) built with OSS CAD Suite 2026-12-30 (docs/board_flash.md)"
   },
   "dft": {
     "signoff": false,
@@ -859,7 +859,25 @@
       "failure_class": "timing",
       "retry_strategy": "refine",
       "suggested_next_step": "proceed",
-      "summary": "ULX3S-85F v8 synthesized cleanly (40,619 cells, 15,603 LUT4, 23,330 FF, 338 CCU2C, 66 DPR16X4, 15 DP16KD, 1 EHXPLLL, 565.22 MB RAM, hash bef73969e9). nextpnr-ecp5 0.6 router2 hit 540s timeout (s1_a25 iter=31 ov=2,141; s3_a25 iter=26 ov=2,850); v6b (nextpnr 0.11.1) remains last routed ULX3S-85F bitstream."
+      "summary": "ULX3S-85F v8 synthesized cleanly (40,619 cells, 15,603 LUT4, 23,330 FF, 338 CCU2C, 66 DPR16X4, 15 DP16KD, 1 EHXPLLL, 565.22 MB RAM, hash bef73969e9). nextpnr-ecp5 0.6 router2 hit 540s timeout (s1_a25 iter=31 ov=2,141; s3_a25 iter=26 ov=2,850); v6b (nextpnr 0.11.1) was the last routed ULX3S-85F bitstream at this step; superseded by v8_ulx3s_85f_board_closure."
+    },
+    {
+      "stage": "sta",
+      "run": "v8_ulx3s_85f_board_closure",
+      "confidence": "high",
+      "failure_class": "none",
+      "retry_strategy": "none",
+      "suggested_next_step": "proceed",
+      "summary": "ULX3S-85F v8 board build (make ulx3s-v8) with OSS CAD Suite 2026-12-30 (yosys 0.72+157, nextpnr-ecp5 0.11.1-257, ecppack 1.4-94): 41,427 cells (16,268 LUT4, 23,333 FF, 322 CCU2C, 284 L6MUX21, 1,124 PFUMX, 66 DPR16X4, 15 DP16KD, 1 EHXPLLL), 466.59 MB RAM, hash 1fcc8fa511. router2 seed=2 alpha=0.25 converged in 29 iters (130.07s, 492,013 wires, 0 overused, 0 archfail, checksum 0x3d34b0f0, 1 warning, 0 errors): clk_100=126.10 MHz PASS@100, clk_50=50.15 MHz PASS@50; 716,516 B (700 KB) bitstream build/netcore_x1_v8_ulx3s_85f.bit. Negative runs: seed=1 alpha=0.25 routed 35 iters but clk_50=44.40 MHz FAIL; seed=3 alpha=0.25 diverged (iter=82 overused=438). Board wrapper is a PRNG self-test harness; flash guide in docs/board_flash.md."
+    },
+    {
+      "stage": "sta",
+      "run": "v8_ulx3s_85f_soak_wrapper",
+      "confidence": "high",
+      "failure_class": "none",
+      "retry_strategy": "none",
+      "suggested_next_step": "proceed",
+      "summary": "Added fpga/ulx3s_85f_soak_top.v and make ulx3s-v8-soak (seed=2, alpha=0.25, router2, freq 50): 36,536 cells (15,066 LUT4, 19,358 FF, 254 CCU2C, 66 DPR16X4, 15 DP16KD, 1 EHXPLLL), 460.32 MB, hash 64b427a220. router2 23 iters (81.38s, 412,739 wires, 0 overused, 0 archfail, checksum 0xa8cbcf1f, 0 warnings, 0 errors): clk_100=118.18 MHz PASS@100, clk_50=56.58 MHz PASS@50; 657,018 B (642 KB) bitstream build/netcore_x1_v8_ulx3s_85f_soak.bit (sha256 ee679e14ffaf94f68811970249a7de1bdc6ffc45d8a6bb72b751b8376651e25d). Soak wrapper has internal 64B traffic generator, LPM config over CDC, rx/tx/drop/abort/crc counters, 32-bit output signature, 115200 8N1 UART status every 1 s, 8 LEDs. Temporary sim (12000 clk_50 cycles): rx=2961 tx=2888 drop=58 abort=12 crc=46 sig=815e0000; UART prefix SOAK rx=0000. Not flashed on hardware."
     }
   ]
 }

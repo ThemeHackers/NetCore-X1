@@ -58,7 +58,6 @@ def build_frame(dst_mac, src_mac, ethertype, src_ip, dst_ip, ttl, proto,
 def expected_after_forward(frame, ttl_old, proto):
     out = bytearray(frame)
     out[0:6], out[6:12] = frame[6:12], frame[0:6]
-    # Detect VLAN (802.1Q): ethertype at offset 12 is 0x8100
     ip_off = 14
     if frame[12:14] == b"\x81\x00":
         ip_off = 18

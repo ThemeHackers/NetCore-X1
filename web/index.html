@@ -16,7 +16,7 @@
 </head>
 <body>
   <a href="#verification" class="announce">
-    <span>Hardened v8 — 106 sim, 7/7 Z3 BMC, clk 55.73 / cfg 150.69 MHz, 487 CCU2C, ECP5 .bit (755 KB), P4 16/16, SKY130A Parser 0 ANT</span>
+    <span>Hardened v8 — 109 sim, 7/7 Z3 BMC, clk 55.73 / cfg 150.69 MHz, 487 CCU2C, ECP5 .bit (755 KB), P4 16/16, SKY130A Parser 0 ANT</span>
     <span class="announce-arrow" aria-hidden="true">→</span>
   </a>
 
@@ -53,7 +53,7 @@
         <hr class="nav-sep">
         <a href="#verification" class="star-pill" title="Verified RTL checks">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>
-          <span>106 PASS</span>
+          <span>109 PASS</span>
         </a>
         <hr class="nav-sep">
         <button class="btn-ghost btn-icon" id="themeToggle" type="button" aria-label="Toggle theme">
@@ -119,7 +119,7 @@
       </div>
 
       <div class="scroll-mouse" aria-hidden="true"><div class="scroll-dot"></div></div>
-      <div class="hero-count">12 RTL modules · 17-cycle T1 · 106 checks · 7/7 Z3 BMC · ECP5 .bit · SKY130A .gds.</div>
+      <div class="hero-count">12 RTL modules · 17-cycle T1 · 109 checks · 7/7 Z3 BMC · ECP5 .bit · SKY130A .gds.</div>
     </section>
 
     <section id="chip-xray" class="xray-section" aria-label="Scroll-driven internal chip architecture cutaway">
@@ -171,7 +171,7 @@
                       <div class="xray-lid-meta">
                         <span>LFE5U-85F-6CABGA381 (.bit)</span>
                         <span>SKY130A 130nm BLOCKS (.gds)</span>
-                        <span>106 SIM · 7/7 Z3 BMC</span>
+                        <span>109 SIM · 7/7 Z3 BMC</span>
                       </div>
                       <div class="xray-lid-cue">
                         <span>SCROLL DOWN OR TAP LID TO OPEN SILICON DIE</span>
@@ -340,15 +340,15 @@
       <div class="goal-banner">
         <div class="goal-col">
           <span class="goal-k">DESIGN TARGET</span>
-          <p>Educational &amp; reproducible SmartNIC core reference pairing RTL with a P4_16 (<code>v1model</code>) untagged baseline — managed via <code>design_state.json</code> (v1.5) &amp; <code>netcore-x1-chip-flow</code> (MIT <code>hdl-tools/digital-chip-design-agents</code>).</p>
+          <p>Educational &amp; reproducible SmartNIC core reference pairing RTL with a P4_16 (<code>v1model</code>) reference with 802.1Q VLAN parity — managed via <code>design_state.json</code> (v1.5) &amp; <code>netcore-x1-chip-flow</code> (MIT <code>hdl-tools/digital-chip-design-agents</code>).</p>
         </div>
         <div class="goal-col">
           <span class="goal-k">VERIFIED PARITY</span>
-          <p><strong>106 PASS</strong> across 6 Icarus suites (<code>tb_top=41</code>, <strong><code>7/7 Z3 BMC</code></strong>, <code>Scapy 2.8.0 7/7</code>). P4_16 BMv2 untagged baseline passed <code>11/11</code> on 2026-12-27 (<code>SKIPPED</code> on current host: no <code>p4c</code>).</p>
+          <p><strong>109 PASS</strong> across 6 Icarus suites (<code>tb_top=44</code>, <strong><code>7/7 Z3 BMC</code></strong>, <code>Scapy 7/7</code>). P4_16 BMv2 passes <strong><code>16/16</code></strong> via Docker <code>p4lang/p4c:latest</code> (9 byte-exact forwards, 7 drops suppressed, <code>errors=0</code>).</p>
         </div>
         <div class="goal-col">
           <span class="goal-k">HONEST BOUNDARY</span>
-          <p>CMAC/RS-FEC, PCIe DMA, ciphers, CMS telemetry, and VOQ sit outside the 512b AXI-S boundary. ECP5-85F post-route Fmax is <strong>150.69 MHz cfg_clk (PASS) / 55.73 MHz clk</strong> (<code>1.35 ns</code> logic, <code>phv→u_tcam</code> net); full-chip SKY130 .gds needs 16× 1 KB SRAM macros.</p>
+          <p>CMAC/RS-FEC, PCIe DMA, ciphers, CMS telemetry, and VOQ sit outside the 512b AXI-S boundary. ECP5-85F post-route Fmax is <strong>150.69 MHz cfg_clk (PASS) / 55.73 MHz clk (PASS)</strong> (next path <code>u_tcam</code> <code>17.944 ns</code>, <code>3.404 ns</code> logic); full-chip SKY130 .gds needs 16× 1 KB SRAM macros.</p>
         </div>
       </div>
     </section>
@@ -433,7 +433,7 @@
       <div class="deep-shell">
         <div class="tabs-list deep-tabs" role="tablist" id="deepTabs">
           <button class="tab-btn" role="tab" aria-selected="true" data-deep="bitfields">Bitfield Layouts</button>
-          <button class="tab-btn" role="tab" aria-selected="false" data-deep="timing">16-Cycle Timing</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-deep="timing">17-Cycle Timing</button>
           <button class="tab-btn" role="tab" aria-selected="false" data-deep="cdc">Clock &amp; CDC</button>
           <button class="tab-btn" role="tab" aria-selected="false" data-deep="boundary">External Boundary</button>
         </div>
@@ -445,7 +445,7 @@
       <hgroup class="band-header">
         <span class="eyebrow">04 · MODULE CATALOG</span>
         <h2 class="band-h2">RTL &amp; P4 building blocks.</h2>
-        <h3 class="band-h3">Zero-comment Verilog-2001/2005 modules with zero Verilator lint pragmas and an untagged BMv2 P4_16 baseline.</h3>
+        <h3 class="band-h3">Zero-comment Verilog-2001/2005 modules with zero Verilator lint pragmas and a BMv2-verified 802.1Q VLAN P4_16 reference.</h3>
       </hgroup>
       <div class="marquee-shell">
         <div class="marquee-track" id="moduleMarquee"></div>
@@ -594,7 +594,7 @@
             </div>
             <div class="tabs-list" role="tablist" id="fpgaTabs">
               <button class="tab-btn" role="tab" aria-selected="true" data-fpga="bars">Utilization Diff</button>
-              <button class="tab-btn" role="tab" aria-selected="false" data-fpga="table">6-Stage Table</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-fpga="table">Evolution Table</button>
               <button class="tab-btn" role="tab" aria-selected="false" data-fpga="pnr">STA, .bit &amp; .gds</button>
               <button class="tab-btn" role="tab" aria-selected="false" data-fpga="storage">RTL Bit Budget</button>
             </div>
@@ -628,7 +628,7 @@
         <article class="demo-stage" id="verification">
           <div class="stage-toolbar">
             <span class="stage-label">reports/verification_report.md · 2026-12-30 (v8)</span>
-            <span class="badge badge-ok">106 PASS · 7/7 Z3</span>
+            <span class="badge badge-ok">109 PASS · 7/7 Z3</span>
           </div>
           <div class="stage-body">
             <div class="stage-head">
