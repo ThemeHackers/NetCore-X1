@@ -38,7 +38,7 @@ const SEARCH_INDEX = [
   { title: "RFC 1624 Checksum Calculator", desc: "T8 edges 0xFEFF, 0xFFFF, 0x0000 verified vs RFC 791", href: "#csumDemo" },
   { title: "ECP5-85F (.bit) & SKY130A (.gds)", desc: "8-stage evolution, 755 KB .bit, cfg 150.69 MHz, Parser 0 ANT .gds", href: "#fpga" },
   { title: "CDC Command Word Encoder", desc: "126-bit async FIFO format with explicit valid bit [123]", href: "#cdcDemo" },
-  { title: "Current Proof Matrix (2026-12-30 v8)", desc: "109 sim checks, 7/7 Z3 BMC, .bit + SKY130A .gds (Parser 0 ANT)", href: "#verification" },
+  { title: "Current Proof Matrix (2026-12-30 v8)", desc: "119 sim checks, 7/7 Z3 BMC, .bit + SKY130A .gds (Parser 0 ANT)", href: "#verification" },
   { title: "Evolution Table", desc: "3c41ec4 vs BRAM v1 through v6c, v7b and Hardened v8", href: "#verification", tab: ["verifyTabs", "old"] },
   { title: "BMv2 Packet-Level Trace", desc: "Docker p4lang/p4c:latest 16/16 PASS incl. 802.1Q VLAN and QinQ drops", href: "#verification", tab: ["verifyTabs", "bmv2"] },
   { title: "Not Implemented / Out of Scope", desc: "No 5 nm / 800G / SerDes / AES-GCM / CMS / full-chip SRAM .gds", href: "#verification", tab: ["verifyTabs", "oos"] }
@@ -1090,7 +1090,7 @@ function renderVerifyTab(key) {
     panel.innerHTML = `<div class="data-table-wrap"><table class="data-table">
       <thead><tr><th>Check / Tool (2026-12-30 v8)</th><th>Status</th><th>Measured Result</th></tr></thead>
       <tbody>
-        <tr><td>No-comment policy</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">41 code files, 0 violations</td></tr>
+        <tr><td>No-comment policy</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">42 code files, 0 violations</td></tr>
         <tr><td>iverilog 12.0 &amp; Verilator 5.020</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">0 warnings, 0 errors, 0 lint_off pragmas</td></tr>
         <tr><td>Yosys 0.33 check -assert</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">3,463 RTL cells, 246.54 MB, hash 0251efbbbb</td></tr>
         <tr><td>Yosys synth_ecp5 + merge_ecp5_lsr</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">17,941 LUT4, 22,777 FF, 487 CCU2C, 794.21 MB</td></tr>
@@ -1098,7 +1098,7 @@ function renderVerifyTab(key) {
         <tr><td>ULX3S-85F board v8 (nextpnr 0.11.1)</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">seed 2 / alpha 0.25, 29 iters, 0 ov: clk_100 126.10 / clk_50 50.15 MHz PASS · 700 KB .bit</td></tr>
         <tr><td>LibreLane 2.4.2 SKY130A (.gds)</td><td><span class="badge badge-ok">2 BLOCKS</span></td><td class="mono">parser (11.2 MB, 0 ANT) &amp; lpm (20.4 MB, 2 ANT): 0 DRC, 0 LVS</td></tr>
         <tr><td>Formal BMC (Z3 4.8.12 --unroll)</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">7/7 (incl. formal_lpm_mask d=7 &amp; parser d=4)</td></tr>
-        <tr><td>Simulation (6 suites, 41 in top)</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">109 PASS (lat=17, beats=748, drops=9, aborts=3; BENCH 0.7201 beat/cyc, 64B 0.2484 pkt/cyc, 0 drop under low m_tready)</td></tr>
+        <tr><td>Simulation (7 suites, 44 in top)</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">119 PASS (lat=17, beats=748, drops=9, aborts=3; BENCH 0.7201 beat/cyc, 64B 0.2484 pkt/cyc, 0 drop under low m_tready; soak tb 10/10)</td></tr>
         <tr><td>Scapy 2.5.0 vector cross-check</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">7/7 exact byte match, errors=0</td></tr>
         <tr><td>p4c 1.2.5.20 / BMv2 1.15.9</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">Docker p4lang/p4c:latest: 16/16 PASS (9 fwd, 7 drops, errors=0); native p4c MISSING</td></tr>
       </tbody></table></div>`;
@@ -1259,7 +1259,7 @@ const XRAY_ACTS = [
     signals: [
       ["Datapath Width", "512b AXI-S + s_tuser"],
       ["T1 Latency", "17 clock cycles"],
-      ["Verification", "109 sim · 7/7 Z3 BMC"],
+      ["Verification", "119 sim · 7/7 Z3 BMC"],
       ["Physical Outputs", "ECP5 .bit · SKY130 .gds"]
     ],
     bullets: [

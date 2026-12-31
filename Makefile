@@ -113,6 +113,7 @@ sim: env
 	$(V6B_PATH) $(IVERILOG) -g2005 -Wall -I rtl -s tb_stage1_acl     -o build/tb_stage1.vvp rtl/netcore_ma_stage1_acl.v tb/tb_stage1_acl.v && $(V6B_PATH) $(VVP) build/tb_stage1.vvp
 	$(V6B_PATH) $(IVERILOG) -g2005 -Wall -I rtl -s tb_stage2_lpm_csum -o build/tb_stage2.vvp rtl/lpm_ipv4_lookup.v rtl/netcore_ma_stage2_lpm.v tb/tb_stage2_lpm_csum.v && $(V6B_PATH) $(VVP) build/tb_stage2.vvp
 	$(V6B_PATH) $(IVERILOG) -g2005 -Wall -I rtl -s tb_netcore_x1_top -o build/tb_top.vvp    $(RTL) tb/tb_netcore_x1_top.v && $(V6B_PATH) $(VVP) build/tb_top.vvp
+	$(V6B_PATH) $(IVERILOG) -g2005 -Wall -I rtl -s tb_ulx3s_85f_soak_top -o build/tb_soak.vvp $(RTL) fpga/ulx3s_85f_soak_top.v tb/tb_ulx3s_85f_soak_top.v && $(V6B_PATH) $(VVP) build/tb_soak.vvp
 
 p4: env
 	$(PYTHON) scripts/run_bmv2_check.py

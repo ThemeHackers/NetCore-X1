@@ -118,10 +118,10 @@ Result (OSS CAD Suite `2026-12-30`, `seed=2`, `alpha=0.25`, `router2`, `--freq 5
 
 | Item | Result |
 |---|---|
-| Synthesis | `36,536` cells (`15,066 LUT4`, `19,358 FF`, `254 CCU2C`, `66 DPR16X4`, `15 DP16KD`, `1 EHXPLLL`), `460.32 MB` peak RAM |
-| P&R | `23` router2 iters, `412,739` wires, `0` overused, checksum `0xa8cbcf1f`, `0` warnings / `0` errors |
-| Timing | **`clk_100 = 118.18 MHz` PASS (`@100 MHz`)**, **`clk_50 = 56.58 MHz` PASS (`@50 MHz`)** |
-| Bitstream | `build/netcore_x1_v8_ulx3s_85f_soak.bit` — `657,018 B` (`642 KB`), SHA-256 `ee679e14ffaf94f68811970249a7de1bdc6ffc45d8a6bb72b751b8376651e25d` |
+| Synthesis | `36,654` cells (`15,054 LUT4`, `19,550 FF`, `254 CCU2C`, `66 DPR16X4`, `15 DP16KD`, `1 EHXPLLL`), `454.43 MB` peak RAM |
+| P&R | `30` router2 iters, `422,343` wires, `0` overused, checksum `0x65365bda`, `0` warnings / `0` errors |
+| Timing | **`clk_100 = 102.82 MHz` PASS (`@100 MHz`)**, **`clk_50 = 60.84 MHz` PASS (`@50 MHz`)** |
+| Bitstream | `build/netcore_x1_v8_ulx3s_85f_soak.bit` — `664,405 B` (`649 KB`), SHA-256 `a54a62bf6ed616b7cbcde66103f65dc75d8721b510951b7a03994a186918dcfc` |
 
 The wrapper generates continuous 64B 1-beat IPv4/TCP frames (`10.0.0.1 → 10.0.0.5`, LPM `10.0.0.0/24 → egress 7`), injects a bad IPv4 header checksum every 64th packet and `s_tuser` abort every 128th packet, and sends a status line every 1 s on the FTDI USB-UART (`ftdi_rxd`, pin `L4`) at **115200 8N1**:
 
@@ -129,7 +129,9 @@ The wrapper generates continuous 64B 1-beat IPv4/TCP frames (`10.0.0.1 → 10.0.
 SOAK rx=00001234 tx=00001200 drop=00000004 abort=00000000 crc=00000004 sig=815e0000
 ```
 
-Counters are 32-bit hex: `rx` accepted packet starts, `tx` output packets (`tlast`), `drop` / `abort` core debug pulses, `crc` injected bad IPv4-header-checksum frames. `sig` is a 32-bit fold of output data/keep and debug fields. `drop = crc + abort` when the pipeline is drained (15–16 packets may be in flight at a snapshot). `crc_err` is **not** Ethernet FCS — the core has no L2 FCS checker.
+Counters are 32-bit hex: `rx` accepted packet starts, `tx` output packets (`tlast`), `drop` / `abort` core debug pulses, `crc` injected bad IPv4-header-checksum frames. `sig` is a 32-bit fold of output data/keep and debug fields. Counters and `sig` are frozen into snapshot registers at the start of each message. `drop = crc + abort` when the pipeline is drained (15–16 packets may be in flight at a snapshot). `crc_err` is **not** Ethernet FCS — the core has no L2 FCS checker.
+
+Permanent verification: `tb/tb_ulx3s_85f_soak_top.v` runs under `make sim` (no PLL stub); it checks the full UART message against the snapshot, counter consistency, and LEDs (`10/10` PASS). The test path uses module parameters (`PLL_SIM=1`, shorter `STATUS_DIV_MAX`/`UART_BIT_CYCLES`); hardware defaults are unchanged.
 
 LEDs: `led[0]` heartbeat, `led[1]` PLL locked, `led[2]` `s_tready`, `led[3]` `m_tvalid`, `led[4]` UART busy (short flash each second), `led[5]` drop seen, `led[6]` abort seen, `led[7]` CRC-injection seen (last three sticky until reset).
 

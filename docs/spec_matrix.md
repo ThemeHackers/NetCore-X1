@@ -29,7 +29,7 @@
 | R-BOARD-1 | ULX3S-85F board build (`fpga/ulx3s_85f_top.v`, `ulx3s_85f.lpf`) closes timing at `50 MHz` and emits `.bit` | N/A | `fpga/ulx3s_85f_top.v`, `fpga/ulx3s_pll.v`, `fpga/ulx3s_85f.lpf` | `make ulx3s-v8` (OSS CAD Suite `2026-12-30`, `seed=2`, `alpha=0.25`): `41,427` cells, `29` router2 iters, **`clk_50 = 50.15 MHz` / `clk_100 = 126.10 MHz` PASS**, `716,516 B` `.bit` ([board_flash.md](board_flash.md)) |
 | R-ASIC-1 | LibreLane v2.4.2 SKY130A RTL→GDSII (macro-free blocks, `v5_sky130`) | N/A | `asic/sky130/netcore_parser_512b/`, `asic/sky130/lpm_ipv4_lookup/` | `11.2 MB` (`0/0` ant) & `20.4 MB` (`2/2` ant) `.gds`, `0` DRC, `0` LVS, `0` setup/hold vio `@50 MHz` |
 | R-FLOW-1 | Closed-loop state tracking (`format_version: "1.5"`) + relative RTL filelist | N/A | `design_state.json`, `rtl/filelist.f` | Adapted from MIT `hdl-tools/digital-chip-design-agents` |
-| R-CODE-1 | Zero comments / docstrings / lint-off pragmas across all code files | Enforced | `scripts/check_no_comments.py` | `41` code files, `0` violations |
+| R-CODE-1 | Zero comments / docstrings / lint-off pragmas across all code files | Enforced | `scripts/check_no_comments.py` | `42` code files, `0` violations |
 
 ## Unimplemented / Removed Items (Not Claimed)
 

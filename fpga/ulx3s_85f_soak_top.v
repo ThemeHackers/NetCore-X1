@@ -1,6 +1,10 @@
 `timescale 1ns/1ps
 `include "netcore_pkg.vh"
-module ulx3s_85f_soak_top (
+module ulx3s_85f_soak_top #(
+    parameter PLL_SIM = 0,
+    parameter [25:0] STATUS_DIV_MAX = 26'd49_999_999,
+    parameter [15:0] UART_BIT_CYCLES = 16'd433
+) (
     input  wire       clk_25mhz,
     input  wire       btn_n,
     output wire [7:0] led,
@@ -10,13 +14,21 @@ module ulx3s_85f_soak_top (
     wire clk_50;
     wire pll_locked;
 
-    ulx3s_pll u_pll (
-        .reset(~btn_n),
-        .clk_25mhz(clk_25mhz),
-        .clk_100(clk_100),
-        .clk_50(clk_50),
-        .locked(pll_locked)
-    );
+    generate
+        if (PLL_SIM) begin : gen_sim_pll
+            assign clk_100 = clk_25mhz;
+            assign clk_50  = clk_25mhz;
+            assign pll_locked = 1'b1;
+        end else begin : gen_hw_pll
+            ulx3s_pll u_pll (
+                .reset(~btn_n),
+                .clk_25mhz(clk_25mhz),
+                .clk_100(clk_100),
+                .clk_50(clk_50),
+                .locked(pll_locked)
+            );
+        end
+    endgenerate
 
     wire core_rst_n = btn_n & pll_locked;
 
@@ -202,6 +214,12 @@ module ulx3s_85f_soak_top (
     reg [31:0] abort_cnt = 32'd0;
     reg [31:0] crc_cnt = 32'd0;
     reg [31:0] tx_sig = 32'd0;
+    reg [31:0] snap_rx = 32'd0;
+    reg [31:0] snap_tx = 32'd0;
+    reg [31:0] snap_drop = 32'd0;
+    reg [31:0] snap_abort = 32'd0;
+    reg [31:0] snap_crc = 32'd0;
+    reg [31:0] snap_sig = 32'd0;
 
     always @(posedge clk_50 or negedge core_rst_n) begin
         if (!core_rst_n) begin
@@ -273,7 +291,7 @@ module ulx3s_85f_soak_top (
                 7'd7:  msg_byte = "=";
                 7'd8, 7'd9, 7'd10, 7'd11, 7'd12, 7'd13, 7'd14, 7'd15: begin
                     off = idx - 7'd8;
-                    msg_byte = hex_at(rx_cnt, off[2:0]);
+                    msg_byte = hex_at(snap_rx, off[2:0]);
                 end
                 7'd16: msg_byte = " ";
                 7'd17: msg_byte = "t";
@@ -281,7 +299,7 @@ module ulx3s_85f_soak_top (
                 7'd19: msg_byte = "=";
                 7'd20, 7'd21, 7'd22, 7'd23, 7'd24, 7'd25, 7'd26, 7'd27: begin
                     off = idx - 7'd20;
-                    msg_byte = hex_at(tx_cnt, off[2:0]);
+                    msg_byte = hex_at(snap_tx, off[2:0]);
                 end
                 7'd28: msg_byte = " ";
                 7'd29: msg_byte = "d";
@@ -291,7 +309,7 @@ module ulx3s_85f_soak_top (
                 7'd33: msg_byte = "=";
                 7'd34, 7'd35, 7'd36, 7'd37, 7'd38, 7'd39, 7'd40, 7'd41: begin
                     off = idx - 7'd34;
-                    msg_byte = hex_at(drop_cnt, off[2:0]);
+                    msg_byte = hex_at(snap_drop, off[2:0]);
                 end
                 7'd42: msg_byte = " ";
                 7'd43: msg_byte = "a";
@@ -302,7 +320,7 @@ module ulx3s_85f_soak_top (
                 7'd48: msg_byte = "=";
                 7'd49, 7'd50, 7'd51, 7'd52, 7'd53, 7'd54, 7'd55, 7'd56: begin
                     off = idx - 7'd49;
-                    msg_byte = hex_at(abort_cnt, off[2:0]);
+                    msg_byte = hex_at(snap_abort, off[2:0]);
                 end
                 7'd57: msg_byte = " ";
                 7'd58: msg_byte = "c";
@@ -311,7 +329,7 @@ module ulx3s_85f_soak_top (
                 7'd61: msg_byte = "=";
                 7'd62, 7'd63, 7'd64, 7'd65, 7'd66, 7'd67, 7'd68, 7'd69: begin
                     off = idx - 7'd62;
-                    msg_byte = hex_at(crc_cnt, off[2:0]);
+                    msg_byte = hex_at(snap_crc, off[2:0]);
                 end
                 7'd70: msg_byte = " ";
                 7'd71: msg_byte = "s";
@@ -320,7 +338,7 @@ module ulx3s_85f_soak_top (
                 7'd74: msg_byte = "=";
                 7'd75, 7'd76, 7'd77, 7'd78, 7'd79, 7'd80, 7'd81, 7'd82: begin
                     off = idx - 7'd75;
-                    msg_byte = hex_at(tx_sig, off[2:0]);
+                    msg_byte = hex_at(snap_sig, off[2:0]);
                 end
                 7'd83: msg_byte = 8'h0D;
                 default: msg_byte = 8'h0A;
@@ -345,14 +363,26 @@ module ulx3s_85f_soak_top (
             ustate     <= 2'd0;
             msg_idx    <= 7'd0;
             status_div <= 26'd0;
+            snap_rx    <= 32'd0;
+            snap_tx    <= 32'd0;
+            snap_drop  <= 32'd0;
+            snap_abort <= 32'd0;
+            snap_crc   <= 32'd0;
+            snap_sig   <= 32'd0;
         end else begin
-            status_div <= (status_div == 26'd49_999_999) ? 26'd0 : status_next;
+            status_div <= (status_div == STATUS_DIV_MAX) ? 26'd0 : status_next;
             case (ustate)
                 2'd0: begin
                     uart_start <= 1'b0;
-                    if (status_div == 26'd49_999_999) begin
-                        msg_idx <= 7'd0;
-                        ustate  <= 2'd1;
+                    if (status_div == STATUS_DIV_MAX) begin
+                        snap_rx    <= rx_cnt;
+                        snap_tx    <= tx_cnt;
+                        snap_drop  <= drop_cnt;
+                        snap_abort <= abort_cnt;
+                        snap_crc   <= crc_cnt;
+                        snap_sig   <= tx_sig;
+                        msg_idx    <= 7'd0;
+                        ustate     <= 2'd1;
                     end
                 end
                 2'd1: begin
@@ -379,7 +409,9 @@ module ulx3s_85f_soak_top (
         end
     end
 
-    soak_uart_tx u_uart (
+    soak_uart_tx #(
+        .BIT_CYCLES(UART_BIT_CYCLES)
+    ) u_uart (
         .clk(clk_50),
         .rst_n(core_rst_n),
         .start(uart_start),
@@ -426,7 +458,9 @@ module ulx3s_85f_soak_top (
     assign led[7] = crc_seen;
 endmodule
 
-module soak_uart_tx (
+module soak_uart_tx #(
+    parameter [15:0] BIT_CYCLES = 16'd433
+) (
     input  wire       clk,
     input  wire       rst_n,
     input  wire       start,
@@ -434,7 +468,6 @@ module soak_uart_tx (
     output reg        busy,
     output reg        txd
 );
-    localparam [15:0] BIT_CYCLES = 16'd433;
     reg [15:0] baud_cnt;
     reg [3:0]  bit_idx;
     reg [9:0]  shreg;

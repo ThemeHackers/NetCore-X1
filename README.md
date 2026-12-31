@@ -6,8 +6,8 @@
 
 [![RTL](https://img.shields.io/badge/RTL-Verilog--2001%2F2005-0c0a09?style=flat-square&logo=verilator&logoColor=e879f9)](rtl/)
 [![P4_16](https://img.shields.io/badge/P4__16-802.1Q%20VLAN%20parity-047857?style=flat-square&logo=buffer&logoColor=38bdf8)](p4/netcore_x1.p4)
-[![No-Comment](https://img.shields.io/badge/no--comment-41%20files%20%C2%B7%200%20violations-047857?style=flat-square)](scripts/check_no_comments.py)
-[![Sim](https://img.shields.io/badge/Icarus%20Sim-109%20PASS%20(T1%3D17%20cyc)-047857?style=flat-square)](reports/verification_report.md)
+[![No-Comment](https://img.shields.io/badge/no--comment-42%20files%20%C2%B7%200%20violations-047857?style=flat-square)](scripts/check_no_comments.py)
+[![Sim](https://img.shields.io/badge/Icarus%20Sim-119%20PASS%20(T1%3D17%20cyc)-047857?style=flat-square)](reports/verification_report.md)
 [![Z3 BMC](https://img.shields.io/badge/Z3%20BMC-7%2F7%20PASS-047857?style=flat-square)](formal/)
 [![BMv2](https://img.shields.io/badge/BMv2-16%2F16%20PASS%20(Docker)-047857?style=flat-square)](p4/)
 [![ECP5 Bit](https://img.shields.io/badge/ECP5--85F%20.bit-755%20KB%20%C2%B7%2055.73%20clk%20%2F%20150.69%20cfg-047857?style=flat-square)](reports/verification_report.md)
@@ -154,14 +154,14 @@ librelane --manual-pdk --pdk-root /pdk --pdk sky130A --run-tag v5_sky130 --overw
 
 | Check | Tool / Version | Result | Measured Details |
 | :--- | :--- | :--- | :--- |
-| No-comment policy | `check_no_comments.py` | **PASS** | `41` code files scanned, `0` violations |
+| No-comment policy | `check_no_comments.py` | **PASS** | `42` code files scanned, `0` violations |
 | Verilog &amp; Verilator lint | `iverilog 12.0` / `verilator 5.020` | **PASS** | `0` warnings, `0` errors, **`0` `lint_off` pragmas** |
 | RTL elaboration | `yosys 0.33` | **PASS** | `3,463` RTL cells, `$memrd=3`, `$memwr_v2=3`, `246.54 MB`, hash `0251efbbbb` |
 | ECP5 core synth + LSR | `yosys synth_ecp5` + `merge_ecp5_lsr.py` | **PASS** | `44,238` cells (`17,941 LUT4`, `22,777 FF`, `487 CCU2C`, `66 DPR16X4`, `15 DP16KD`), `794.21 MB` |
 | Wrap P&amp;R + Bitstream | `nextpnr-ecp5 0.6` (`s3_a25`) + `ecppack 1.4` | **PASS** | `69` iters (`277.50s`), `543,577` wires, `0` ov, `0 warn/0 err`; **`clk 55.73 / cfg 150.69 MHz`**, `755 KB .bit` |
 | ULX3S-85F board (`v8`) | OSS CAD Suite `2026-12-30`: `yosys 0.72+157` / `nextpnr-ecp5 0.11.1-257` / `ecppack 1.4-94` | **PASS** | `41,427` cells (`16,268 LUT4`, `23,333 FF`, `322 CCU2C`, `66 DPR16X4`, `15 DP16KD`, `1 EHXPLLL`), `466.59 MB`; `seed=2, alpha=0.25`, `29` iters, `492,013` wires, `0` ov, `130.07s`; **`clk_100 126.10` / `clk_50 50.15 MHz` PASS**; `716,516 B` (`700 KB`) board `.bit` |
 | Formal BMC | `yosys-smtbmc -s z3 --unroll` | **PASS (7/7)** | `parser d=4`, `lpm_mask d=7`, `pkt_buffer d=20`, `stage1 d=10`, `stage2 d=8`, `cdc d=20`, `rst d=12` |
-| RTL simulations | `iverilog` + `vvp` (6 testbenches) | **PASS (109/109)** | `T1 = 17` cycles, `beats=748 drops=9 aborts=3 tx_pkts=50` |
+| RTL simulations | `iverilog` + `vvp` (7 testbenches) | **PASS (119/119)** | `T1 = 17` cycles, `beats=748 drops=9 aborts=3 tx_pkts=50`; soak tb `10/10` (UART snapshot, counters, sig, LEDs) |
 | Vector check | `/usr/bin/python3` + `Scapy 2.5.0` | **PASS** | `7/7` exact byte match, `errors=0` |
 | P4 BMv2 (`802.1Q` parity) | Docker `p4lang/p4c:latest` (`p4c 1.2.5.20`, `simple_switch 1.15.9`) | **PASS (16/16)** | `9/9` fwd byte-exact (incl. `VLAN1/VLAN2`), `7/7` drops suppressed (incl. QinQ `0x8100`/`0x88A8`, VLAN-ARP), `errors=0`; native host `p4c` `MISSING` |
 | SKY130A `.gds` | `LibreLane 2.4.2` (`sky130A`) | **NOT RE-RUN** | Not re-run in `v6c–v8`; `v5_sky130` results retained (`FR-V5-002` open) |
