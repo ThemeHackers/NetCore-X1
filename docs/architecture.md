@@ -62,13 +62,15 @@ Key invariants:
 |---|---|---|
 | `beat_mem` (`pkt_buffer_ctrl`) | `256 × 512` | `131,072` (`15 DP16KD`) |
 | `tcam_acl_lookup` (2 shadow sets) | `128 × (56 key + 56 mask + 1 vld + 2 op + 2 off)` | `14,976` |
-| `desc_mem` (`netcore_x1_core`) | `16 × 136` + `136` FWFT reg | `2,176` (`34 DPR16X4` + `136` FF) |
+| `desc_mem` (`netcore_x1_core`) | `16 × 136` + `136` FWFT reg | `2,312` (`2,176` in `34 DPR16X4` + `136` FF `desc_head_q`) |
 | `cdc_async_fifo` (`mem` + FWFT reg) | `(16 + 1) × 126` | `2,142` (`32 DPR16X4` + `126` FF) |
-| `stage1` delay registers | `4 × 195` | `780` |
+| `stage1` delay registers | `4 × 187` (`PHV_PIPE_W`) | `748` |
 | `crypto_policy_exact` | `16 × (32 + 16 + 1)` | `784` |
 | `lpm_ipv4_lookup` (+ pipeline regs) | `16 × 47` (+512 mask + `121` L1 + `60` L2) | `1,445` |
-| `stage2` delay registers | `3 × 195` | `585` |
+| `stage2` delay registers | `3 × 187` (`PHV_PIPE_W`) | `561` |
 | CSR telemetry counters (`netcore_x1_core`) | `7 × 32` (+ combinational `status_word`) | `224` |
+
+> **Current release (Hardened v8):** `TCAM_LATENCY = 5`, `LPM_LATENCY = 3`, `T1 = 17` cycles, `PHV_PIPE_W = 187` (stage1/stage2 carry PHV bits `[186:0]`; `PHV_PROTO` sits at `[194:187]`). Bitfields are defined in `rtl/netcore_pkg.vh`; historical v3–v5 upgrade notes in Sections 3, 8 and 9 are kept for traceability only.
 
 Measured Yosys 0.33 & `nextpnr-ecp5` results are recorded in [verification_report.md](../reports/verification_report.md).
 
@@ -95,8 +97,8 @@ Measured Yosys 0.33 & `nextpnr-ecp5` results are recorded in [verification_repor
 ## 7. Known Limitations & v8 Status
 
 1. **ECP5-85F `clk` timing closed (`FR-V8-001` fixed):** Under `yosys 0.33` / `nextpnr-ecp5 0.6` (`router2`, `seed=3, alpha=0.25`, `0 warn / 0 err`), `ecp5_timing_wrap` closed **`clk = 55.73 MHz` (`PASS`, `+2.056 ns` slack)** and **`cfg_clk = 150.69 MHz` (`PASS`, `+13.364 ns` slack)** in `772,618 B` (`755 KB`). Next critical path is `u_tcam.l2_bank_hit → u_tcam.offload_o` (`17.944 ns`, `3.404 ns` logic, `14.540 ns` routing). SmartNIC-class silicon (UltraScale+/Versal/Agilex) is still required for `250 MHz`.
-2. **SKY130A `.gds` antenna & DRV closure (`FR-V5-002`, open):** Not re-run in `v6c–v8` (`LibreLane` / `sky130A` absent on current VM). `v5_sky130` results remain: `netcore_parser_512b.gds` (`11.2 MB`, `0/0` antenna, `0` DRC/LVS) and `lpm_ipv4_lookup.gds` (`20.4 MB`, `2/2` antenna, `0` DRC/LVS, residual slew/fanout/cap DRVs). Full-chip `netcore_x1_top` flat std-cell GDS requires `16 × sky130_sram_1kbyte_1rw1r_32x256_8` macros.
-3. **`ULX3S-85F` & `.bit` pinout:** `build/netcore_x1_v8_s3_ecp5_85f.bit` (`755 KB`) packs `fpga/ecp5_timing_wrap.v` (`25-pin DCCA`, no board `.lpf`). `ULX3S-85F v8` synthesized cleanly (`40,619` cells, `565.22 MB` RAM), while `nextpnr-ecp5 0.6` `router2` timed out at `540s` (`v6b` from `nextpnr-ecp5 0.11.1` remains the last routed `ULX3S-85F` `.bit`).
+2. **SKY130A `.gds` antenna & DRV closure (`FR-V5-002`, open):** Not re-run in `v6c–v8` (last run was `v5_sky130` via Docker LibreLane). `v5_sky130` results remain: `netcore_parser_512b.gds` (`11.2 MB`, `0/0` antenna, `0` DRC/LVS) and `lpm_ipv4_lookup.gds` (`20.4 MB`, `2/2` antenna, `0` DRC/LVS, residual slew/fanout/cap DRVs). Full-chip `netcore_x1_top` flat std-cell GDS requires `16 × sky130_sram_1kbyte_1rw1r_32x256_8` macros.
+3. **`ULX3S-85F` board `.bit` (closed):** `build/netcore_x1_v8_s3_ecp5_85f.bit` (`755 KB`) packs `fpga/ecp5_timing_wrap.v` (`25-pin DCCA`, no board `.lpf`). The board build `make ulx3s-v8` with `fpga/ulx3s_85f_top.v` + `fpga/ulx3s_85f.lpf` closed timing under OSS CAD Suite `2026-12-30` (`yosys 0.72+157`, `nextpnr-ecp5 0.11.1-257`, `seed=2, alpha=0.25`): **`clk_50 = 50.15 MHz` PASS** and **`clk_100 = 126.10 MHz` PASS**, `29` router2 iters, `716,516 B` (`700 KB`) `.bit` (`41,427` cells, `466.59 MB` RAM). Flash steps: [board_flash.md](board_flash.md).
 4. **P4_16 VLAN parity (closed):** `p4/netcore_x1.p4` now parses single-tag `802.1Q` (`0x8100 → 0x0800`), drops QinQ (`0x8100 → 0x8100`, `0x88A8`) and VLAN-ARP, and emits `hdr.vlan` verbatim (`16/16` BMv2 PASS in Docker `p4lang/p4c:latest`, `errors=0`; native host `p4c` / `simple_switch` remain `MISSING`).
 5. **External hard IP & protocol scope:** Ethernet + untagged/single-tag `802.1Q` (`0x8100`) IPv4 (`IHL = 5`); QinQ, IPv6, VXLAN dropped safely; `>16,384 B` aborted cleanly. CMAC/RS-FEC/SerDes, PCIe DMA/RDMA, AES-GCM/ChaCha20 ciphers, CMS/INT8 anomaly engines, VOQ/WFQ/ECN/PFC, DFT scan/BIST, and analog CDC MTBF remain out of scope.
 

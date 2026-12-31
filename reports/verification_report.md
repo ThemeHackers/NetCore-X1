@@ -1,6 +1,6 @@
-# NetCore-X1 — Verification Report (v5)
+# NetCore-X1 — Verification Report (v8)
 
-All latest results below were produced by commands actually executed on the current Linux host on **2026-12-29 / 2026-12-30** (`/home/antigravity/ThemeHackers/NetCore-X1`). Prior baselines come from **Hardened v4 (`b51d1a5`)**, **Hardened v3 (`5ca43e8`)**, **Hardened v2 (`7991be4`)**, **BRAM v1 (`2026-12-27`)**, and `3c41ec4`. Machine-readable closed-loop state is tracked in [design_state.json](../design_state.json) (`format_version: "1.5"`, adapted from MIT `hdl-tools/digital-chip-design-agents`).
+**Current release: Hardened v8 (`FR-V8-001` closed).** All latest results were produced by commands actually executed on the current Linux host on **2026-12-29 / 2026-12-30**. Current v8 numbers are in Section 2 and Sections 10–12; Sections 3–6 are retained as **historical v5** records. Prior baselines come from **Hardened v7b (`9f85a07`)**, **v6c (`64f32fa`)**, **v6b (`617137a`)**, **Hardened v5**, **Hardened v4 (`b51d1a5`)**, **Hardened v3 (`5ca43e8`)**, **Hardened v2 (`7991be4`)**, **BRAM v1 (`2026-12-27`)**, and `3c41ec4`. Machine-readable closed-loop state is tracked in [design_state.json](../design_state.json) (`format_version: "1.5"`, adapted from MIT `hdl-tools/digital-chip-design-agents`).
 
 ## 1. Current Environment Check (2026-12-30, Linux VM)
 
@@ -13,11 +13,28 @@ All latest results below were produced by commands actually executed on the curr
 | `nextpnr-ecp5` / `ecppack` | **FOUND** | `nextpnr-ecp5 0.6-3build5`, `/usr/bin/ecppack` (`Project Trellis 1.4-2build4`) |
 | `docker` / LibreLane | **FOUND** | Docker `29.10.0`, `ghcr.io/librelane/librelane:2.4.2` (`OpenROAD edf00dff`, `Yosys 0.46`, `Magic`, `KLayout`, `Netgen`, `OpenSTA`, `ciel 2.0.3`) |
 | `sky130A` PDK | **FOUND** | `0fe599b2afb6708d281543108caf8310912f54af` (`sky130_fd_sc_hd`, `sky130_fd_pr`, `sky130_fd_io`, `sky130_fd_sc_hvl`, `sky130_ml_xx_hd`, `sky130_sram_macros`) |
-| `python3` / `scapy` | **FOUND** | Python `3.12.16`, Scapy `2.8.0` |
+| `python3` / `scapy` | **FOUND** | Python `3.12.16`; default `python3` Scapy `2.8.0` (v5 host run), `/usr/bin/python3` Scapy `2.5.0` (v8 vector run) |
 | `make` | **FOUND** | GNU Make |
-| `p4c` / `simple_switch` / `simple_switch_CLI` | **MISSING** | BMv2 P4 check **SKIPPED (tool not installed)** on current host |
+| `p4c` / `simple_switch` / `simple_switch_CLI` (native) | **MISSING** | Not installed natively; BMv2 runs via Docker `p4lang/p4c:latest` (Section 11) |
+| `p4lang/p4c:latest` (Docker) | **FOUND** | `p4c 1.2.5.20`, `simple_switch 1.15.9`, `simple_switch_CLI`, `scapy 2.5.0` |
 
-## 2. Current Verification Results (2026-12-30, Hardened v5)
+## 2. Current Verification Results (2026-12-30, Hardened v8)
+
+| Check | Tool / Version | Result | Measured Details |
+| :--- | :--- | :--- | :--- |
+| No-comment policy | `check_no_comments.py .` | **PASS** | `41` code files scanned, `0` violations |
+| Verilog &amp; Verilator lint | `iverilog 12.0` / `verilator 5.020` | **PASS** | `0` warnings, `0` errors, `0` `lint_off` pragmas |
+| RTL check | `yosys 0.33` | **PASS** | `3,463` RTL cells, `$memrd=3`, `$memwr_v2=3`, `246.54 MB`, hash `0251efbbbb` |
+| ECP5 core synth + LSR | `yosys 0.33 synth_ecp5` + `merge_ecp5_lsr.py` | **PASS** | `44,238` cells (`17,941 LUT4`, `22,777 FF`, `487 CCU2C`, `66 DPR16X4`, `15 DP16KD`, `0 DSP`), `794.21 MB` |
+| Wrap P&amp;R + bitstream | `nextpnr-ecp5 0.6` (`s3_a25`) + `ecppack 1.4` | **PASS** | `45,267` wrap cells, `69` iters (`277.50s`), `543,577` wires, `0` ov, `0 warn / 0 err`; **`clk 55.73 / cfg 150.69 MHz`**, `755 KB .bit` (`772,618 B`, checksum `0x93446f62`) |
+| Formal BMC | `yosys-smtbmc -s z3 --unroll` | **PASS (7/7)** | `lpm_mask d=7`, `parser d=4`, `pkt_buffer d=20`, `stage1 d=10`, `stage2 d=8`, `cdc d=20`, `rst d=12` |
+| RTL simulations | `iverilog 14.0` + `vvp` (6 testbenches) | **PASS (109/109)** | `T1 = 17` cycles, `beats=748 drops=9 aborts=3 tx_pkts=50` |
+| Vector check | `/usr/bin/python3` (Python 3.12) + Scapy `2.5.0` | **PASS** | `7/7` exact byte match, `errors=0` |
+| P4 BMv2 (`802.1Q` parity) | Docker `p4lang/p4c:latest` | **PASS (16/16)** | `9/9` fwd byte-exact (incl. `VLAN1/VLAN2`), `7/7` drops suppressed (incl. QinQ `0x8100`/`0x88A8`, VLAN-ARP), `errors=0` |
+| ULX3S-85F board (`v8`) | OSS CAD Suite `2026-12-30`: `yosys 0.72+157` / `nextpnr-ecp5 0.11.1-257` / `ecppack 1.4-94` | **PASS** | `41,427` cells (`16,268 LUT4`, `23,333 FF`, `322 CCU2C`, `66 DPR16X4`, `15 DP16KD`, `1 EHXPLLL`), `466.59 MB`; `seed=2, alpha=0.25`, `29` iters, `492,013` wires, `0` ov, `Router2 130.07s`; **`clk_100 126.10 MHz` / `clk_50 50.15 MHz` PASS**; `716,516 B` (`700 KB`) board `.bit` (Section 14) |
+| SKY130A `.gds` | `LibreLane 2.4.2` (`v5_sky130`) | **NOT RE-RUN** | `v5_sky130` results retained (`FR-V5-002` open) |
+
+## 2a. Hardened v5 Verification Results (2026-12-30, historical)
 
 | Check | Result | Measured Details |
 |---|---|---|
@@ -33,16 +50,16 @@ All latest results below were produced by commands actually executed on the curr
 | `tb_stage2_lpm_csum` | **ALL PASS** | `11` checks (`LPM_LATENCY=3`, `DESC_VLAN`, barrel-shift mask) |
 | `tb_netcore_x1_top` | **ALL PASS** | `41` checks (`T1` latency **`16` cycles**, `VLAN1/2`, `JUMBO_9K`, `JUMBO1/2`, `CSR1–4`; `beats=748, drops=9, aborts=3, tx_pkts=50`) |
 | `scripts/gen_test_vectors.py` (`Scapy 2.8.0`) | **PASS** | `7/7` exact byte match, `errors=0` |
-| `scripts/run_bmv2_check.py` (`p4c` / BMv2) | **SKIPPED** | `p4c` / `simple_switch` / `p4lang/p4c:latest` absent (`p4/netcore_x1.p4` remains untagged baseline from 2026-12-27 `11/11` PASS) |
+| `scripts/run_bmv2_check.py` (`p4c` / BMv2) | **SKIPPED (v5 host)** | Native `p4c` / `simple_switch` absent during v5; `p4/netcore_x1.p4` was the untagged baseline then. Verified later via Docker `p4lang/p4c:latest` (`16/16` incl. `802.1Q`, Section 11) |
 | `yosys synth_ecp5` (`netcore_x1_top`) | **PASS** | Raw `49,603` cells (`23,311 LUT4`, `24,475 FF`, **`524 CCU2C` `−21.6%` vs v4**, `165 L6MUX21`, `1,081 PFUMX`, `15 DP16KD`, `32 DPR16X4`, `0 DSP`, **`771.45 MB` peak `−5.3%` vs v4**, `136.23s` user, hash `c118e4824b`) |
 | `scripts/merge_ecp5_lsr.py` (core) | **PASS** | Merged `5,965` dup `LSR_LUT4`; **`43,638` cells (`−500` vs v4)**, **`17,346 LUT4` (`−375` vs v4)**, control sets `391` |
 | `nextpnr-ecp5` P&R (`router2`, `seed=1`, `alpha=0.25`) | **PASS (clk < 50 MHz)** | `LFE5U-85F-6CABGA381`, **`71` iters (`277.48s`, `−24.1%` vs v4)**, `565,327` wires (`−2,856`), `0` overuse; **`cfg_clk = 133.49 MHz` (`+23.6%` PASS)**, **`clk = 42.05 MHz`** (`cp0` logic `1.345 ns`, `13` hops) |
 | `ecppack` (`.bit` bitstream) | **PASS** | `build/netcore_x1_v5_ecp5_85f.bit` (**`780,578` B / `762 KB` compressed**, checksum `0x098d1502`). *Generic 25-pin `DCCA` timing wrapper; no devboard `.lpf`.* |
 | LibreLane v2.4.2 SKY130A (`.gds`) | **PASS (2 blocks)** | **`netcore_parser_512b.gds`** (`11.2 MB`, **`0/0` antenna!**) & **`lpm_ipv4_lookup.gds`** (`20.4 MB`, **`2/2` antenna `−90%`**): `0` Route/Magic/KLayout DRC, `0` LVS, `0` setup/hold vio `@50 MHz` |
 
-Total RTL simulation assertions: **`106` `check()` calls (`0` failures)** + **`7/7` Z3 BMC proofs**.
+Total RTL simulation assertions: **`109` `check()` calls (`0` failures)** + **`7/7` Z3 BMC proofs**.
 
-## 3. ECP5-85F 6-Stage Synthesis & STA Evolution (`yosys 0.33` + `merge_ecp5_lsr.py`)
+## 3. ECP5-85F Synthesis & STA Evolution Through v5 (historical; v6c–v8 in Sections 8–10)
 
 | Metric | Baseline (Async FF) | BRAM v1 | Hardened v2 + LSR | Hardened v3 + DPRAM | Hardened v4 (2-stg CSA) | **Hardened v5 (Split CMD + Barrel LPM)** | Δ vs Baseline |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -93,12 +110,12 @@ Macro-free core blocks signed off via `ghcr.io/librelane/librelane:2.4.2` (`sky1
   - `v5c_lpm` (`HEURISTIC_ANTENNA_THRESHOLD: 50`, `GRT_ANTENNA_MARGIN: 40`, `GRT_ANTENNA_ITERS: 15`) bloated stdcells to `18,879` (`60.59%` util) and regressed antenna `2/2 → 3/3` (`154/766/10` DRVs) — rejected; tracked [`asic/sky130/lpm_ipv4_lookup/config.json`](../asic/sky130/lpm_ipv4_lookup/config.json) matches winning `v5_sky130`.
 - **Full-chip `netcore_x1_top` `.gds` feasibility note:** Converting `16 KB` `beat_mem` (`256 × 512b = 131,072` bits) into flat `sky130_fd_sc_hd` DFFs exceeds the `15 GB` RAM host budget. Verified `sky130_sram_1kbyte_1rw1r_32x256_8.gds` exists in `sky130A/libs.ref/sky130_sram_macros/gds/` — **16 instances** match `256 × 512b` exactly.
 
-## 6. Open Items & v6 Next Steps
+## 6. Hardened v5 Open Items (superseded; current status in Section 13)
 
-1. **`FR-V6-001` (`u_parser.phv → 64× u_tcam`, `13.909 ns` single net):** Duplicate the 56-bit lookup key register per TCAM bank (`4` copies × `16` entries) to cut the high-fanout net and break `50 MHz` on ECP5-85F (SmartNIC-class FPGA still needed for `250 MHz`).
-2. **`FR-V5-002` (SKY130A residual antenna & DRVs):** Clear the last `2` antenna nets on `lpm_ipv4_lookup` and close post-GRT slew/fanout/cap DRVs before MPW submission.
-3. **Full-chip SKY130A `.gds`:** Wrap `pkt_buffer_ctrl.v` `beat_mem` with `16 × sky130_sram_1kbyte_1rw1r_32x256_8` macros on a `>= 32 GB` RAM host.
-4. **Board `.lpf` & P4_16 VLAN parity:** Add devboard `.lpf` pinout before flashing `.bit`, and sync `p4/netcore_x1.p4` with `802.1Q` on a host with `p4c` / `simple_switch`.
+1. **`FR-V6-001` (`u_parser.phv → 64× u_tcam`, `13.909 ns` single net):** Fixed in v6c (Section 8).
+2. **`FR-V5-002` (SKY130A residual antenna & DRVs):** Still open (Section 13).
+3. **Full-chip SKY130A `.gds`:** Still deferred; wrap `pkt_buffer_ctrl.v` `beat_mem` with `16 × sky130_sram_1kbyte_1rw1r_32x256_8` macros on a `>= 32 GB` RAM host.
+4. **Board `.lpf` & P4_16 VLAN parity:** P4 VLAN parity closed via Docker `p4lang/p4c:latest` (Section 11); board `.lpf` `fpga/ulx3s_85f.lpf` is in place and the v8 board build closed in Section 14.
 
 ## 7. v6b Rebuild (2026-12-30, OSS CAD Suite 2026-12-29)
 
@@ -170,7 +187,7 @@ Implemented `FR-V7-001` on top of `v6c` (`64f32fa`) using the same Ubuntu 24.04 
 
 ## 10. v8 / FR-V8-001 Timing Closure (2026-12-30, Ubuntu 24.04 Apt Toolchain)
 
-Implemented `FR-V8-001` on top of `v7b` (`9f85a07`) using the same Ubuntu 24.04 apt toolchain (`iverilog 12.0`, `verilator 5.020`, `yosys 0.33-5build2`, `z3 4.8.12`, `nextpnr-ecp5 0.6-3build5`, `ecppack 1.4-2build4`, `/usr/bin/python3` `Scapy 2.5.0`; `p4c` / `simple_switch` / `simple_switch_CLI` remain `MISSING`, BMv2 P4 `SKIPPED`).
+Implemented `FR-V8-001` on top of `v7b` (`9f85a07`) using the same Ubuntu 24.04 apt toolchain (`iverilog 12.0`, `verilator 5.020`, `yosys 0.33-5build2`, `z3 4.8.12`, `nextpnr-ecp5 0.6-3build5`, `ecppack 1.4-2build4`, `/usr/bin/python3`; native `p4c` / `simple_switch` / `simple_switch_CLI` remained `MISSING` during this stage, and BMv2 P4 was verified afterwards via Docker in Section 11).
 
 - **RTL change (`rtl/netcore_x1_core.v`):**
   - Converted async-read FF array `desc_mem` (`16 × 136b = 2,176 TRELLIS_FF` + 16:1 read mux) into a reset-free synchronous-read distributed RAM (`desc_mem`) + reset-free 1-word FWFT output register `desc_head_q` (`136b`), with `desc_valid_q` and `mem_cnt` under async `rst_n`.
@@ -195,7 +212,7 @@ Implemented `FR-V8-001` on top of `v7b` (`9f85a07`) using the same Ubuntu 24.04 
     - **`cfg_clk = 150.69 MHz` (`PASS` at `50.00 MHz`, `+13.364 ns` slack, `+47.1%` vs `v7b` `102.41 MHz`)** — `cp1 = 6.636 ns` (`0.525 ns` logic, `6.111 ns` routing; `5` path entries) from `u_dut.u_cdc.wr_bin_TRELLIS_FF_Q_2` to `u_dut.u_cdc.mem.0.28$DPRAM_COMB0`.
     - Cross-domain delays: `<async> -> cfg_clk: 13.51 ns`, `<async> -> clk: 16.76 ns`, `cfg_clk -> <async>: 3.43 ns`, `cfg_clk -> clk: 1.45 ns`, `clk -> <async>: 4.55 ns`, `clk -> cfg_clk: 1.48 ns`.
     - Bitstream: `build/netcore_x1_v8_s3_ecp5_85f.bit` (**`772,618` bytes / `755 KB`** compressed, smallest wrapper `.bit` produced to date).
-- **Honest scope caveat:** `250 MHz` remains a nominal SmartNIC target (**not closed on ECP5-85F**). `ULX3S-85F` and SKY130A blocks (`FR-V5-002`) were not re-run in `v8` (BMv2 P4 baseline was subsequently verified via Docker in Section 11).
+- **Honest scope caveat:** `250 MHz` remains a nominal SmartNIC target (**not closed on ECP5-85F**, which closes at `55.73 MHz`). `ULX3S-85F` under Yosys `0.33` / nextpnr `0.6` and SKY130A blocks (`FR-V5-002`) were not completed in this pass; BMv2 P4 (incl. `802.1Q` parity) was verified via Docker in Section 11, and the ULX3S-85F v8 board build was closed separately in Section 14.
 
 ## 11. BMv2 P4 Verification via Docker `p4lang/p4c:latest` (2026-12-30)
 
@@ -213,15 +230,48 @@ Native `p4c` / `simple_switch` / `simple_switch_CLI` remain `MISSING` on the hos
   - `check_no_comments.py .`: **PASS** (`40` files, `0` violations).
   - `python3 scripts/run_bmv2_check.py` (exit `0`): **`9/9` forwarded byte-exact**, **`7/7` drops suppressed**, BMv2 trace confirmed `meta.offload_flags` transitions on `VLAN2_8021q_full` (lines `203` & `250`), `build/bmv2/bmv2_summary.json`: `cases_total: 16, expected_forwarded: 9, got_forwarded: 9, errors: 0` (**`BMv2 DIFF: ALL PASS`**).
 
-## 12. ULX3S-85F v8 Rebuild Attempt (2026-12-30, Ubuntu 24.04 Apt Toolchain)
+## 12. ULX3S-85F v8 Rebuild Attempt (2026-12-30, Ubuntu 24.04 Apt Toolchain — superseded by Section 14)
 
-Tested `fpga/ulx3s_85f_top.v` + `fpga/ulx3s_pll.v` + `fpga/ulx3s_85f.lpf` on `v8` RTL using `yosys 0.33` + `merge_ecp5_lsr.py` + `nextpnr-ecp5 0.6`:
+Attempt with `yosys 0.33` + `nextpnr-ecp5 0.6` (`timeout 540s`): synthesis passed (`40,619` cells, `15,603 LUT4`, `23,330 FF`, `565.22 MB`, hash `bef73969e9`), but `router2` timed out on `s1_a25` (`iter=31, overused=2,141`) and `s3_a25` (`iter=26, overused=2,850`); `s2_a25` was canceled at `iter=8`. The 11 IO pins and derived `100 MHz` constraint made `router2` slow (`~17–20s/iter`). Superseded by Section 14 (`nextpnr-ecp5 0.11.1`), which closed timing at `clk_50 = 50.15 MHz`.
 
-- **Synthesis (`build/yosys_ulx3s_v8.log`, hash `bef73969e9`, `133.97s` user, `565.22 MB` peak):** **PASS** — merged **`40,619` cells** (`6,293` dup `LSR_LUT4` → `2` unique; `15,603 LUT4`, `23,330 TRELLIS_FF`, `338 CCU2C`, `112 L6MUX21`, `1,154 PFUMX`, `15 DP16KD`, `66 TRELLIS_DPR16X4`, `1 EHXPLLL`, `0 DSP`, `CTRL_SETS=378`). Netlist audit confirmed `desc_mem` (`0` FF, `34` `DPR16X4`), `desc_head_q` (`136` FF), and all 4 duplicated `u_tcam` banks (`s0_key_r: {0:56,1:56,2:56,3:56}`, `s0_valid_r: {0:1,1:1,2:1,3:1}`, `s0_shadow_r: {0:1,1:1,2:1,3:1}`).
-- **Place & Route (`nextpnr-ecp5 0.6`, `--lpf fpga/ulx3s_85f.lpf`, `alpha=0.25`, `timeout 540s`):** **NOT COMPLETED (timeout)**
-  - `s1_a25` (`HeAP 65.59s`, `SA 118.71s`, `wirelen=141,170`, post-place `clk_50 = 43.96 MHz`, `clk_100 = 47.78 MHz`): `router2` timed out at `540s` (`iter=31 overused=2,141`, exit `124`).
-  - `s3_a25` (`HeAP 61.39s`, `SA 145.10s`, `wirelen=138,132`, post-place `clk_50 = 42.87 MHz`, `clk_100 = 56.92 MHz`): `router2` timed out at `540s` (`iter=26 overused=2,850`, exit `124`).
-  - `s2_a25` (`HeAP 59.17s`, `SA 170.32s`, `wirelen=142,568`, post-place `clk_50 = 41.83 MHz`, `clk_100 = 58.11 MHz`): canceled at `iter=8 overused=9,284` to free CPU for `s3_a25`.
-- **Root-cause note & honest status:** `ulx3s_85f_top` locks `11` IO pins along `X0` (`clk_25mhz`, `led[7:0]`, `ftdi_rxd`) and drives a derived `100 MHz` constraint on `clk_100`, slowing `nextpnr-ecp5 0.6` `router2` (`~17–20s/iter` vs `4.0s/iter` on `ecp5_timing_wrap`). `v6b` (built on `OSS CAD Suite 0.72` / `nextpnr-ecp5 0.11.1`) remains the last routed `ULX3S-85F` bitstream; re-routing `v8` for `ULX3S-85F` is deferred to `nextpnr-ecp5 0.11+` or a longer route budget.
+## 13. Current Status & Open Items (Hardened v8)
 
+- **Closed:** ECP5-85F timing (`clk = 55.73 MHz`, `cfg_clk = 150.69 MHz`, both `PASS` at `50.00 MHz`, `0 warn / 0 err`); `FR-V8-001`; ULX3S-85F board build (`clk_100 = 126.10 MHz`, `clk_50 = 50.15 MHz`, `716,516 B` `.bit`, Section 14); P4_16 `802.1Q` parity (`16/16` BMv2 PASS via Docker, `errors=0`); RTL simulations (`109/109`), formal BMC (`7/7`), and vector check (`7/7`).
+- **Open (`FR-V5-002`):** `2` residual antenna nets on `lpm_ipv4_lookup` plus non-zero post-GRT slew/fanout/cap DRVs on both SKY130A blocks (`v5_sky130`, not re-run in `v6c–v8`).
+- **Deferred:** full-chip `netcore_x1_top` SKY130A `.gds` (needs `16 × sky130_sram_1kbyte_1rw1r_32x256_8` macros) and DFT scan/BIST (`dft.signoff = false`).
+- **Not claimed:** `250 MHz` timing closure on ECP5-85F, CMAC/RS-FEC/SerDes, PCIe DMA/RDMA, inline AES-GCM/ChaCha20, CMS/INT8 anomaly engines, VOQ/WFQ/ECN/PFC, QinQ forwarding, IPv6/VXLAN, and analog CDC MTBF.
 
+## 14. ULX3S-85F v8 Board Timing Closure (2026-12-30, OSS CAD Suite 2026-12-30)
+
+Built `fpga/ulx3s_85f_top.v` + `fpga/ulx3s_pll.v` + `fpga/ulx3s_85f.lpf` on the v8 RTL with OSS CAD Suite `2026-12-30`: `yosys 0.72+157` (git `fab4e8ecc`), `nextpnr-ecp5 0.11.1-257-gad890a9a`, `ecppack 1.4-94-g8e1feb3`, Python `3.12.3`.
+
+- **Build command:** `make ulx3s-v8` (equivalent to `PATH="$OSS/bin:$PATH" nextpnr-ecp5 --85k --package CABGA381 --threads 2 --seed 2 --placer-heap-alpha 0.25 --router router2 --freq 50 --timing-allow-fail --lpf fpga/ulx3s_85f.lpf ...`).
+- **Synthesis (`build/yosys_ulx3s_v8.log`, hash `1fcc8fa511`, `73.77s` total / `49.68s` user, `466.59 MB` peak):** merged `41,427` cells (`16,268 LUT4`, `23,333 TRELLIS_FF`, `322 CCU2C`, `284 L6MUX21`, `1,124 PFUMX`, `66 TRELLIS_DPR16X4`, `15 DP16KD`, `1 EHXPLLL`).
+- **Place & route (`build/nextpnr_ulx3s_v8.log`, `build/pnr_ulx3s_report_v8.json`):** `TRELLIS_COMB: 17,520 / 83,640 (21%)`, `TRELLIS_FF: 23,333 / 83,640 (28%)`, `DP16KD: 15 / 208 (7%)`, `EHXPLLL: 1 / 4 (25%)`, `TRELLIS_IO: 11 / 205 (5%)`, `TRELLIS_RAMW: 66 / 10,455 (0%)`. `HeAP 31.37s` + `SA 125.32s`, `router2` converged in **`29` iters (`130.07s`), `492,013` wires, `overused=0`, `archfail=0`, checksum `0x3d34b0f0`, `1` warning / `0` errors**.
+  - **`clk_100 = 126.10 MHz` (`PASS` at `100.00 MHz`)**
+  - **`clk_50 = 50.15 MHz` (`PASS` at `50.00 MHz`)** — critical path is the core `u_tcam.off_mem` chain (same `u_tcam` Stage-3 structure as the wrapper build); cross-domain delays `cfg_clk→clk: 1.46 ns`, `clk→cfg_clk: 1.28 ns`.
+  - Negative runs: `seed=1, alpha=0.25` routed (`35` iters, `490,800` wires, `0` ov) but missed timing at `clk_50 = 44.40 MHz` (FAIL) and `clk_100 = 117.62 MHz` (PASS); `seed=3, alpha=0.25` oscillated in `router2` (`iter=82, overused=438`) and was stopped.
+- **Bitstream:** `build/netcore_x1_v8_ulx3s_85f.bit` (**`716,516 B` / `700 KB`** compressed, SHA-256 `1c3cb65b29f61aa4d47af4f85e265832483a50f2a355db334a0694377bde2fe8`). The `make ulx3s-v8` target checks the final post-route `Max frequency` lines for `FAIL` and aborts if timing does not pass (`post-place` estimate lines are ignored).
+- **Board scope:** wrapper is a self-test harness (PRNG AXI-Stream stimulus, CSR reads, periodic CDC writes, 8 LEDs); it has no live Ethernet port because the ULX3S board has no RJ45 GbE PHY. Flash and LED verification steps are in [docs/board_flash.md](../docs/board_flash.md).
+
+## 15. Simulation Throughput Benchmarks (Icarus Verilog 14.0, 2026-12-31)
+
+`tb/tb_netcore_x1_top.v` adds three benchmark blocks after the functional checks (`make sim` with OSS CAD Suite `2026-12-30`, `iverilog 14.0 devel`, `vvp`); all six testbenches pass with **`109/109` checks**. Simulation clock is `4 ns` (`250 MHz` abstract), so results are reported first in cycles; Gbps/Mpps figures are calculated at the nominal `50 MHz` board clock.
+
+- **BENCH1 sustained 8-beat packets:** `128` packets × `8` beats = `1024` beats, `1024` input beats, **`1422` cycles** (includes pipeline fill/drain), **`0.7201` beat/cycle**, `230` input stall cycles.
+- **BENCH2 worst-case 64B (1 beat/packet):** `512` packets, `512` input/output beats, **`2061` cycles**, **`0.2484` packet/cycle** (`0.2484` beat/cycle), `1487` input stall cycles. Calculated at `50 MHz`: **`12.421 Mpps`**, **`6.360 Gbps` raw** (`512b`), **`8.347 Gbps` line-equivalent** (`(64+20) × 8` bytes/frame).
+- **BENCH3 low `m_tready`:** `1024`-cycle window with `m_tready` high `1` of every `8` cycles, continuous valid 64B packets offered: **`142` accepted**, **`142` outputs**, **`0` drops**, **`0` aborts**, `882` input stall cycles; input `0.1387` packet/cycle, drain completed in `1086` cycles total.
+- **Observation:** for this traffic mix, small 1-beat packets are limited to about `0.25` packet/cycle and 8-beat packets reach `0.72` beat/cycle; low `m_tready` causes backpressure stalls (`s_tready` low), not packets dropped. No RTL change was made for this benchmark.
+
+## 16. ULX3S-85F Soak Test Wrapper (2026-12-31, OSS CAD Suite 2026-12-30)
+
+Added `fpga/ulx3s_85f_soak_top.v` and `make ulx3s-v8-soak` (same `seed=2`, `alpha=0.25`, `router2`, `--freq 50`, `fpga/ulx3s_85f.lpf` as `ulx3s-v8`). The wrapper generates continuous 1-beat 64B IPv4/TCP frames (src `10.0.0.1`, dst `10.0.0.5`, dport `0x4321`) after writing an LPM rule (`10.0.0.0/24 → egress 7`) over CDC; every 64th packet has a deliberately bad IPv4 header checksum and every 128th packet asserts `s_tuser`. `crc_err` counts injected bad IPv4 header checksum frames (the core has no L2 FCS checker); `rx/tx/drop/abort` count packet starts/output `tlast`/`dbg_drop_pulse`/`dbg_abort_pulse`. A 32-bit signature (`sig`) folds output `m_tdata/m_tkeep` and debug fields so synthesis does not prune the datapath. Status is sent every 1 s on `ftdi_rxd` (`L4`, `115200 8N1`): `SOAK rx=........ tx=........ drop=........ abort=........ crc=........ sig=........` (hex, CRLF).
+
+- **Synthesis (`build/yosys_ulx3s_soak_v8.log`, hash `64b427a220`, `66.18s` total / `48.66s` user, `460.32 MB` peak):** `36,536` cells (`15,066 LUT4`, `19,358 TRELLIS_FF`, `254 CCU2C`, `532 L6MUX21`, `1,229 PFUMX`, `66 TRELLIS_DPR16X4`, `15 DP16KD`, `1 EHXPLLL`), `14` unique warnings / `24` total (same Yosys memory-replacement notices), `0` errors.
+- **Place & route (`build/nextpnr_ulx3s_soak_v8.log`, `build/pnr_ulx3s_soak_report_v8.json`):** `TRELLIS_COMB 16,166 / 83,640 (19%)`, `TRELLIS_FF 19,358 / 83,640 (23%)`, `DP16KD 15 / 208 (7%)`, `TRELLIS_RAMW 66 / 10,455 (0%)`, `EHXPLLL 1 / 4 (25%)`, `TRELLIS_IO 11 / 205 (5%)`, `DCCA 2 / 56 (3%)`. `HeAP 27.85s`, `SA 111.87s`; `router2` converged in **`23` iters (`81.38s`), `412,739` wires, `overused=0`, `archfail=0`, checksum `0xa8cbcf1f`, `0` warnings / `0` errors**.
+  - **`clk_100 = 118.18 MHz` (`PASS` at `100.00 MHz`)** — critical path `8.45 ns` (`1.23 ns` logic, `7.23 ns` routing).
+  - **`clk_50 = 56.58 MHz` (`PASS` at `50.00 MHz`)** — critical path `17.67 ns` (`2.46 ns` logic, `15.22 ns` routing) through `u_top.u_core.u_buf.order_q`.
+- **Bitstream:** `build/netcore_x1_v8_ulx3s_85f_soak.bit` — **`657,018 B` (`642 KB`)**, SHA-256 `ee679e14ffaf94f68811970249a7de1bdc6ffc45d8a6bb72b751b8376651e25d`.
+- **Functional sanity simulation (temporary testbench with stub PLL, not committed):** after `12,000` `clk_50` cycles: `rx=2961 tx=2888 drop=58 abort=12 crc=46` (`drop = crc + abort`; 15 packets in flight), `sig=815e0000`; UART decoded `SOAK rx=0000` at `115200 8N1`.
+- **LED map:** `led[0]` heartbeat, `led[1]` `pll_locked`, `led[2]` `s_tready`, `led[3]` `m_tvalid`, `led[4]` UART busy, `led[5]` drop seen, `led[6]` abort seen, `led[7]` crc-seen (last three sticky until reset).
+- **Scope:** wrapper is a 1-beat 64B self-load soak harness without external Ethernet; not a replacement for real traffic testing. Board flash was not run on hardware.

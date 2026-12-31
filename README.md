@@ -6,11 +6,12 @@
 
 [![RTL](https://img.shields.io/badge/RTL-Verilog--2001%2F2005-0c0a09?style=flat-square&logo=verilator&logoColor=e879f9)](rtl/)
 [![P4_16](https://img.shields.io/badge/P4__16-802.1Q%20VLAN%20parity-047857?style=flat-square&logo=buffer&logoColor=38bdf8)](p4/netcore_x1.p4)
-[![No-Comment](https://img.shields.io/badge/no--comment-40%20files%20%C2%B7%200%20violations-047857?style=flat-square)](scripts/check_no_comments.py)
-[![Sim](https://img.shields.io/badge/Icarus%20Sim-106%20PASS%20(T1%3D17%20cyc)-047857?style=flat-square)](reports/verification_report.md)
+[![No-Comment](https://img.shields.io/badge/no--comment-41%20files%20%C2%B7%200%20violations-047857?style=flat-square)](scripts/check_no_comments.py)
+[![Sim](https://img.shields.io/badge/Icarus%20Sim-109%20PASS%20(T1%3D17%20cyc)-047857?style=flat-square)](reports/verification_report.md)
 [![Z3 BMC](https://img.shields.io/badge/Z3%20BMC-7%2F7%20PASS-047857?style=flat-square)](formal/)
 [![BMv2](https://img.shields.io/badge/BMv2-16%2F16%20PASS%20(Docker)-047857?style=flat-square)](p4/)
 [![ECP5 Bit](https://img.shields.io/badge/ECP5--85F%20.bit-755%20KB%20%C2%B7%2055.73%20clk%20%2F%20150.69%20cfg-047857?style=flat-square)](reports/verification_report.md)
+[![ULX3S](https://img.shields.io/badge/ULX3S--85F%20board%20.bit-700%20KB%20%C2%B7%2050.15%20clk__50%20%2F%20126.10%20clk__100-047857?style=flat-square)](docs/board_flash.md)
 [![SKY130 GDS](https://img.shields.io/badge/SKY130A%20.gds-Parser%200%20ANT%20%C2%B7%20LPM%202%20ANT-0284c7?style=flat-square)](asic/sky130/)
 
 <p>
@@ -36,7 +37,7 @@ Synthesizable **Verilog-2001/2005** RTL and **P4_16 (`v1model`)** reference with
 ## Architecture
 
 <div align="center">
-  <img src="docs/assets/pipeline.svg" alt="NetCore-X1 Architecture Pipeline (visual SVG from v5; see tables below for v8 metrics)" width="100%"/>
+  <img src="docs/assets/pipeline.svg" alt="NetCore-X1 Architecture Pipeline (v8)" width="100%"/>
 </div>
 
 ### Key Upgrades from v5 through Hardened v8
@@ -52,7 +53,7 @@ Synthesizable **Verilog-2001/2005** RTL and **P4_16 (`v1model`)** reference with
 ## ECP5-85F (`.bit`) &amp; SKY130A (`.gds`) Evolution
 
 <div align="center">
-  <img src="docs/assets/ecp5-bram-impact.svg" alt="ECP5-85F Resource Evolution (SVG reflects v5 baseline; table below includes v6c-v8)" width="100%"/>
+  <img src="docs/assets/ecp5-bram-impact.svg" alt="ECP5-85F Resource Evolution through v8" width="100%"/>
 </div>
 
 ### FPGA Synthesis &amp; P&amp;R (`LFE5U-85F-6CABGA381`, `yosys 0.33` + `nextpnr-ecp5 0.6` unless noted)
@@ -70,7 +71,7 @@ Synthesizable **Verilog-2001/2005** RTL and **P4_16 (`v1model`)** reference with
 | Post-route `cfg_clk` (`@50 MHz`) | — | `108.03 MHz` | `133.49 MHz` | `128.70 MHz` | `102.41 MHz` | **`150.69 MHz` (PASS)** |
 | Router2 / Bitstream (`.bit`) | — | `92 it / 765 KB` | `71 it / 762 KB` | `171 it / 837 KB` | `58 it / 841 KB` | **`69 it / 755 KB`** |
 
-*Note: `ULX3S-85F` (`fpga/ulx3s_85f.lpf`) last passed P&R in **`v6b`** under `OSS CAD Suite 0.72` / `nextpnr-ecp5 0.11.1` (`clk_100 = 114.98 MHz`, `clk_50 = 60.26 MHz`, `720 KB .bit`). Under `yosys 0.33` / `nextpnr-ecp5 0.6`, `ULX3S-85F v8` synthesized cleanly (`40,619` cells, `15,603 LUT4`, `23,330 FF`, `66 DPR16X4`, `565.22 MB` RAM), while `router2` timed out at `540s` (`overused=2,141..2,850`).*
+*Note: the `ULX3S-85F` v8 board `.bit` uses a separate OSS CAD Suite `2026-12-30` build (`make ulx3s-v8`); see [docs/board_flash.md](docs/board_flash.md) and report Section 14.*
 
 ### ASIC SKY130A Block Layouts (`LibreLane v2.4.2`, `v5_sky130`, `@50 MHz`, not re-run in `v6c–v8`)
 
@@ -111,7 +112,7 @@ Adapted from MIT [`hdl-tools/digital-chip-design-agents`](https://github.com/hdl
 | [`formal/`](formal/) | `7` | `formal_lpm_mask.v`, `formal_parser_512b.v`, `formal_pkt_buffer.v`, `formal_stage1_acl.v`, `formal_stage2_lpm.v`, `formal_cdc_fifo.v`, `formal_rst_sync.v` |
 | [`scripts/`](scripts/) | `8` | `check_no_comments.py`, `gen_test_vectors.py`, `bmv2_packet_diff.py`, `run_bmv2_check.py`, `run_formal.py`, `merge_ecp5_lsr.py`, `make_icons.py`, `run_all.ps1` |
 | [`web/`](web/) | `6` | `index.html`, `styles.css`, `app.js`, icons |
-| [`docs/`](docs/) | `2 + assets` | [architecture.md](docs/architecture.md), [spec_matrix.md](docs/spec_matrix.md), animated SVGs |
+| [`docs/`](docs/) | `4 + assets` | [architecture.md](docs/architecture.md), [spec_matrix.md](docs/spec_matrix.md), [board_flash.md](docs/board_flash.md), [board_test_checklist.md](docs/board_test_checklist.md), animated SVGs |
 | [`reports/`](reports/) | `1` | [verification_report.md](reports/verification_report.md) |
 | [`design_state.json`](design_state.json) | `1` | Closed-loop pipeline state (`format_version: "1.5"`) |
 
@@ -128,15 +129,17 @@ python3 scripts/run_bmv2_check.py
 
 `run_bmv2_check.py` automatically runs `p4lang/p4c:latest` via Docker when native `p4c`/`simple_switch` are absent on the host.
 
-v6b / ULX3S-85F targets (default `V6B_TOOLS=/tmp/oss/oss-cad-suite/bin`; override with `V6B_TOOLS=` to use `PATH`):
+v8 ULX3S-85F board build (default `V6B_TOOLS=/tmp/oss/oss-cad-suite/bin`; override with `V6B_TOOLS=` to use `PATH`):
 
 ```sh
 make v6b-env
-make v6b-wrap
-make v6b-ulx3s
+make ulx3s-v8
+make ulx3s-v8-soak
 ```
 
-SKY130A block `.gds` (via Docker `ghcr.io/librelane/librelane:2.4.2` with `sky130A` mounted at `/pdk`; not installed on this VM):
+Legacy wrapper target remains available (`make v6b-wrap`). Board build, soak test (UART counters), and flash steps: [docs/board_flash.md](docs/board_flash.md).
+
+SKY130A block `.gds` (via Docker `ghcr.io/librelane/librelane:2.4.2` with `sky130A` mounted at `/pdk`; not installed natively on this VM):
 
 ```sh
 librelane --manual-pdk --pdk-root /pdk --pdk sky130A --run-tag v5_sky130 --overwrite asic/sky130/netcore_parser_512b/config.json
@@ -151,17 +154,17 @@ librelane --manual-pdk --pdk-root /pdk --pdk sky130A --run-tag v5_sky130 --overw
 
 | Check | Tool / Version | Result | Measured Details |
 | :--- | :--- | :--- | :--- |
-| No-comment policy | `check_no_comments.py` | **PASS** | `40` code files scanned, `0` violations |
+| No-comment policy | `check_no_comments.py` | **PASS** | `41` code files scanned, `0` violations |
 | Verilog &amp; Verilator lint | `iverilog 12.0` / `verilator 5.020` | **PASS** | `0` warnings, `0` errors, **`0` `lint_off` pragmas** |
 | RTL elaboration | `yosys 0.33` | **PASS** | `3,463` RTL cells, `$memrd=3`, `$memwr_v2=3`, `246.54 MB`, hash `0251efbbbb` |
 | ECP5 core synth + LSR | `yosys synth_ecp5` + `merge_ecp5_lsr.py` | **PASS** | `44,238` cells (`17,941 LUT4`, `22,777 FF`, `487 CCU2C`, `66 DPR16X4`, `15 DP16KD`), `794.21 MB` |
 | Wrap P&amp;R + Bitstream | `nextpnr-ecp5 0.6` (`s3_a25`) + `ecppack 1.4` | **PASS** | `69` iters (`277.50s`), `543,577` wires, `0` ov, `0 warn/0 err`; **`clk 55.73 / cfg 150.69 MHz`**, `755 KB .bit` |
-| ULX3S-85F (`v8`) | `yosys 0.33` / `nextpnr-ecp5 0.6` | **SYNTH PASS / P&amp;R TIMEOUT** | `40,619` cells (`565.22 MB`); `router2` hit `540s` timeout (`v6b` `.bit` remains last routed board build) |
+| ULX3S-85F board (`v8`) | OSS CAD Suite `2026-12-30`: `yosys 0.72+157` / `nextpnr-ecp5 0.11.1-257` / `ecppack 1.4-94` | **PASS** | `41,427` cells (`16,268 LUT4`, `23,333 FF`, `322 CCU2C`, `66 DPR16X4`, `15 DP16KD`, `1 EHXPLLL`), `466.59 MB`; `seed=2, alpha=0.25`, `29` iters, `492,013` wires, `0` ov, `130.07s`; **`clk_100 126.10` / `clk_50 50.15 MHz` PASS**; `716,516 B` (`700 KB`) board `.bit` |
 | Formal BMC | `yosys-smtbmc -s z3 --unroll` | **PASS (7/7)** | `parser d=4`, `lpm_mask d=7`, `pkt_buffer d=20`, `stage1 d=10`, `stage2 d=8`, `cdc d=20`, `rst d=12` |
-| RTL simulations | `iverilog` + `vvp` (6 testbenches) | **PASS (106/106)** | `T1 = 17` cycles, `beats=748 drops=9 aborts=3 tx_pkts=50` |
+| RTL simulations | `iverilog` + `vvp` (6 testbenches) | **PASS (109/109)** | `T1 = 17` cycles, `beats=748 drops=9 aborts=3 tx_pkts=50` |
 | Vector check | `/usr/bin/python3` + `Scapy 2.5.0` | **PASS** | `7/7` exact byte match, `errors=0` |
 | P4 BMv2 (`802.1Q` parity) | Docker `p4lang/p4c:latest` (`p4c 1.2.5.20`, `simple_switch 1.15.9`) | **PASS (16/16)** | `9/9` fwd byte-exact (incl. `VLAN1/VLAN2`), `7/7` drops suppressed (incl. QinQ `0x8100`/`0x88A8`, VLAN-ARP), `errors=0`; native host `p4c` `MISSING` |
-| SKY130A `.gds` | `LibreLane 2.4.2` (`sky130A`) | **NOT RE-RUN** | PDK absent on this VM; `v5_sky130` results retained (`FR-V5-002` open) |
+| SKY130A `.gds` | `LibreLane 2.4.2` (`sky130A`) | **NOT RE-RUN** | Not re-run in `v6c–v8`; `v5_sky130` results retained (`FR-V5-002` open) |
 
 ---
 
@@ -171,7 +174,7 @@ librelane --manual-pdk --pdk-root /pdk --pdk sky130A --run-tag v5_sky130 --overw
 | :--- | :--- |
 | ECP5-85F timing (`FR-V8-001`) | **CLOSED (`PASS`).** `clk = 55.73 MHz` (`+2.056 ns` slack; next path is `u_tcam` Stage-3 mux `17.944 ns`), `cfg_clk = 150.69 MHz` (`+13.364 ns` slack). Nominal `250 MHz` SmartNIC target still requires UltraScale+/Versal/Agilex-class silicon. |
 | SKY130A antenna &amp; DRVs (`FR-V5-002`) | Open from `v5_sky130`: `netcore_parser_512b` closed `0/0` antenna; `lpm_ipv4_lookup` has `2/2` residual antenna nets plus slew/fanout/cap DRVs. Full-chip flat GDS requires `16× sky130_sram_1kbyte_1rw1r_32x256_8` macros. |
-| `ULX3S-85F` `v8` &amp; visuals | Re-run `ULX3S-85F` P&R with `nextpnr-ecp5 0.11+` (or longer route budget) to update the `v6b` board `.bit`; `docs/assets/*.svg` and `web/` updated to `v8`. |
+| `ULX3S-85F` `v8` board build | **CLOSED (`PASS`).** `make ulx3s-v8` routes in `nextpnr-ecp5 0.11.1` with `clk_50 = 50.15 MHz` and `clk_100 = 126.10 MHz` (`seed=2, alpha=0.25`). The board wrapper is a self-test harness (PRNG stimulus + LEDs), not a live Ethernet port; see [docs/board_flash.md](docs/board_flash.md). |
 | External IP &amp; out-of-scope | CMAC/RS-FEC/SerDes, PCIe DMA/RDMA, AES-GCM/ChaCha20, CMS/INT8, VOQ/WFQ/ECN/PFC, QinQ forwarding, IPv6/VXLAN, DFT scan/BIST, and analog CDC MTBF remain out of scope. |
 
 ---
@@ -179,4 +182,4 @@ librelane --manual-pdk --pdk-root /pdk --pdk sky130A --run-tag v5_sky130 --overw
 ## Project Rules &amp; Documentation
 
 - [AGENTS.md](AGENTS.md) — zero comments in code, env checks, realistic hardware standards, feasibility checks, and honest reporting.
-- [design_state.json](design_state.json) · [docs/architecture.md](docs/architecture.md) · [docs/spec_matrix.md](docs/spec_matrix.md) · [reports/verification_report.md](reports/verification_report.md)
+- [design_state.json](design_state.json) · [docs/architecture.md](docs/architecture.md) · [docs/spec_matrix.md](docs/spec_matrix.md) · [docs/board_flash.md](docs/board_flash.md) · [reports/verification_report.md](reports/verification_report.md)
