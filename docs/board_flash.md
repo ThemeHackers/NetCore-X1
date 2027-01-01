@@ -14,7 +14,7 @@ Build and flash the **NetCore-X1 v8** RTL onto an **ULX3S-85F** (`LFE5U-85F-6BG3
 
 Full utilization, negative seed runs, and logs are in [reports/verification_report.md](../reports/verification_report.md) Section 14. `seed=1` failed timing (`clk_50 = 44.40 MHz`); `seed=3` diverged in `router2`; `seed=2` closed both clocks.
 
-Hardware test steps and the result record: [board_test_checklist.md](board_test_checklist.md).
+Hardware test steps and the result record: [board_test_checklist.md](board_test_checklist.md). **Status: both `.bit` files are built and timing-closed, but neither has been flashed or validated on a real board yet.** Snapshot status: [verification_report.md](../reports/verification_report.md) Section 14; next steps: [roadmap.md](roadmap.md) Idea 1.
 
 ## 2. Prerequisites
 
@@ -133,4 +133,4 @@ Counters are 32-bit hex: `rx` accepted packet starts, `tx` output packets (`tlas
 
 LEDs: `led[0]` heartbeat, `led[1]` PLL locked, `led[2]` `s_tready`, `led[3]` `m_tvalid`, `led[4]` UART busy (short flash each second), `led[5]` drop seen, `led[6]` abort seen, `led[7]` CRC-injection seen (last three sticky until reset).
 
-Scope: 1-beat 64B self-load soak harness; no external Ethernet PHY. Not flashed/validated on hardware.
+Scope: 1-beat 64B self-load soak harness; no external Ethernet PHY. Not flashed/validated on hardware. Add ``openFPGALoader -b ulx3s build/netcore_x1_v8_ulx3s_85f_soak.bit`` as the alternative flash command. Soak hardware verification steps and expected UART output are in [board_test_checklist.md](board_test_checklist.md) Section 8.

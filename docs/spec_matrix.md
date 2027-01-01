@@ -1,4 +1,6 @@
-# NetCore-X1 — Traceability Matrix (v8)
+# NetCore-X1 — Traceability Matrix (v8 + board/soak, 2027-01-01 sync)
+
+*New ideas and development direction are listed in [roadmap.md](roadmap.md); they are not requirements until implemented and verified.*
 
 | ID | Requirement | P4 (`p4/netcore_x1.p4`) | RTL Module | Test Case(s) |
 |---|---|---|---|---|
@@ -26,10 +28,13 @@
 | R-P4-1 | `p4c 1.2.5.20` compile + BMv2 `simple_switch 1.15.9` packet diff (`9` fwd, `7` drop incl. `802.1Q`/QinQ) | `p4/netcore_x1.p4`, `p4/rules_bmv2.txt` | RTL parity | Docker `p4lang/p4c:latest`: **`16/16` PASS (`errors=0`)** |
 | R-FORMAL-1 | Bounded Model Checking (`yosys-smtbmc -s z3 --unroll`) | N/A | `lpm_mask`, `parser_512b`, `pkt_buffer_ctrl`, `stage1`, `stage2`, `cdc_async_fifo`, `rst_sync` | `scripts/run_formal.py` **`7/7` PASS** |
 | R-SYNTH-1 | ECP5-85F tech map + LSR dedup + `nextpnr-ecp5 0.6` (`router2`, `seed=3`, `alpha=0.25`) + `ecppack` `.bit` | N/A | `netcore_x1_top`, `fpga/ecp5_timing_wrap.v` | `17,941` LUT4, `22,777` FF, `487` CCU2C, `66` DPR16X4, **`clk 55.73` / `cfg 150.69 MHz` (PASS)**, `755 KB .bit` |
-| R-BOARD-1 | ULX3S-85F board build (`fpga/ulx3s_85f_top.v`, `ulx3s_85f.lpf`) closes timing at `50 MHz` and emits `.bit` | N/A | `fpga/ulx3s_85f_top.v`, `fpga/ulx3s_pll.v`, `fpga/ulx3s_85f.lpf` | `make ulx3s-v8` (OSS CAD Suite `2026-12-30`, `seed=2`, `alpha=0.25`): `41,427` cells, `29` router2 iters, **`clk_50 = 50.15 MHz` / `clk_100 = 126.10 MHz` PASS**, `716,516 B` `.bit` ([board_flash.md](board_flash.md)) |
+| R-BOARD-1 | ULX3S-85F board build (`fpga/ulx3s_85f_top.v`, `ulx3s_85f.lpf`) closes timing at `50 MHz` and emits `.bit` | N/A | `fpga/ulx3s_85f_top.v`, `fpga/ulx3s_pll.v`, `fpga/ulx3s_85f.lpf` | `make ulx3s-v8` (OSS CAD Suite `2026-12-30`, `seed=2`, `alpha=0.25`): `41,427` cells, `29` router2 iters, **`clk_50 = 50.15 MHz` / `clk_100 = 126.10 MHz` PASS**, `716,516 B` `.bit` ([board_flash.md](board_flash.md)); not yet flashed on hardware |
+| R-BOARD-2 | ULX3S-85F soak harness (`fpga/ulx3s_85f_soak_top.v`) builds timing-clean `.bit` with internal traffic, counters, UART status | N/A | `fpga/ulx3s_85f_soak_top.v`, `fpga/ulx3s_pll.v`, `fpga/ulx3s_85f.lpf` | `make ulx3s-v8-soak` (OSS CAD Suite `2026-12-30`, `seed=2`, `alpha=0.25`): `36,536` cells, `23` iters, **`clk_50 = 56.58 MHz` / `clk_100 = 118.18 MHz` PASS**, `657,018 B` `.bit`; functional sanity sim `rx=2961 tx=2888 drop=58 abort=12 crc=46` (not committed); hardware checklist in [board_test_checklist.md](board_test_checklist.md) Section 8 |
+| R-BENCH-1 | Simulation throughput benchmarks (`BENCH1–BENCH3`) run after the functional checks at nominal `50 MHz` | N/A | `tb/tb_netcore_x1_top.v` | Icarus `14.0` (`2026-12-31`): 8-beat `0.7201` beat/cycle (`1,422` cycles); 1-beat 64B `0.2484` pkt/cycle (`12.421 Mpps`, `8.347 Gbps` line-equiv); low `m_tready`: `142` in/out, `0` drops, `0` aborts; all `109/109` checks PASS |
 | R-ASIC-1 | LibreLane v2.4.2 SKY130A RTL→GDSII (macro-free blocks, `v5_sky130`) | N/A | `asic/sky130/netcore_parser_512b/`, `asic/sky130/lpm_ipv4_lookup/` | `11.2 MB` (`0/0` ant) & `20.4 MB` (`2/2` ant) `.gds`, `0` DRC, `0` LVS, `0` setup/hold vio `@50 MHz` |
 | R-FLOW-1 | Closed-loop state tracking (`format_version: "1.5"`) + relative RTL filelist | N/A | `design_state.json`, `rtl/filelist.f` | Adapted from MIT `hdl-tools/digital-chip-design-agents` |
 | R-CODE-1 | Zero comments / docstrings / lint-off pragmas across all code files | Enforced | `scripts/check_no_comments.py` | `41` code files, `0` violations |
+| R-CI-1 | CI regression gate for lint, formal, simulation, vectors, and P4 (`.github/workflows/ci.yml`) | `p4` job via Docker `p4lang/p4c:latest` | `scripts/run_bmv2_check.py`, `scripts/run_formal.py`, `scripts/gen_test_vectors.py` | Local dry run 2027-01-01: lint exit `0` (`iverilog 14.0` + `verilator 5.020`), formal `7/7`, sim `109/109`, vectors `9/9` `errors=0`; P4 job not run locally (`p4c`/`docker` `MISSING`); hosted run pending |
 
 ## Unimplemented / Removed Items (Not Claimed)
 

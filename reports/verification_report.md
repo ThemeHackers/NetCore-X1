@@ -1,6 +1,6 @@
 # NetCore-X1 — Verification Report (v8)
 
-**Current release: Hardened v8 (`FR-V8-001` closed).** All latest results were produced by commands actually executed on the current Linux host on **2026-12-29 / 2026-12-30**. Current v8 numbers are in Section 2 and Sections 10–12; Sections 3–6 are retained as **historical v5** records. Prior baselines come from **Hardened v7b (`9f85a07`)**, **v6c (`64f32fa`)**, **v6b (`617137a`)**, **Hardened v5**, **Hardened v4 (`b51d1a5`)**, **Hardened v3 (`5ca43e8`)**, **Hardened v2 (`7991be4`)**, **BRAM v1 (`2026-12-27`)**, and `3c41ec4`. Machine-readable closed-loop state is tracked in [design_state.json](../design_state.json) (`format_version: "1.5"`, adapted from MIT `hdl-tools/digital-chip-design-agents`).
+**Current release: Hardened v8 (`FR-V8-001` closed) + ULX3S-85F board/soak builds (`2026-12-31`).** All RTL/synthesis/timing results below were produced by commands actually executed on the respective hosts on **2026-12-29 to 2026-12-31**. Current v8 numbers are in Section 2 and Sections 10–12, 14–16; Sections 3–6 are retained as **historical v5** records. Prior baselines come from **Hardened v7b (`9f85a07`)**, **v6c (`64f32fa`)**, **v6b (`617137a`)**, **Hardened v5**, **Hardened v4 (`b51d1a5`)**, **Hardened v3 (`5ca43e8`)**, **Hardened v2 (`7991be4`)**, **BRAM v1 (`2026-12-27`)**, and `3c41ec4`. Machine-readable closed-loop state is tracked in [design_state.json](../design_state.json) (`format_version: "1.5"`, adapted from MIT `hdl-tools/digital-chip-design-agents`). Documentation and web were synced on **2027-01-01** (Section 17), and a CI regression workflow with a local dry run was added on **2027-01-01** (Section 18); next ideas are in [docs/roadmap.md](../docs/roadmap.md).
 
 ## 1. Current Environment Check (2026-12-30, Linux VM)
 
@@ -29,7 +29,7 @@
 | Wrap P&amp;R + bitstream | `nextpnr-ecp5 0.6` (`s3_a25`) + `ecppack 1.4` | **PASS** | `45,267` wrap cells, `69` iters (`277.50s`), `543,577` wires, `0` ov, `0 warn / 0 err`; **`clk 55.73 / cfg 150.69 MHz`**, `755 KB .bit` (`772,618 B`, checksum `0x93446f62`) |
 | Formal BMC | `yosys-smtbmc -s z3 --unroll` | **PASS (7/7)** | `lpm_mask d=7`, `parser d=4`, `pkt_buffer d=20`, `stage1 d=10`, `stage2 d=8`, `cdc d=20`, `rst d=12` |
 | RTL simulations | `iverilog 14.0` + `vvp` (6 testbenches) | **PASS (109/109)** | `T1 = 17` cycles, `beats=748 drops=9 aborts=3 tx_pkts=50` |
-| Vector check | `/usr/bin/python3` (Python 3.12) + Scapy `2.5.0` | **PASS** | `7/7` exact byte match, `errors=0` |
+| Vector check | `python3` (Python 3.12.3) + Scapy `2.8.0` (re-run 2027-01-01, Section 18) | **PASS** | `9/9` exact byte match (incl. `VLAN_TCP`, `VLAN_anomaly`), `errors=0` |
 | P4 BMv2 (`802.1Q` parity) | Docker `p4lang/p4c:latest` | **PASS (16/16)** | `9/9` fwd byte-exact (incl. `VLAN1/VLAN2`), `7/7` drops suppressed (incl. QinQ `0x8100`/`0x88A8`, VLAN-ARP), `errors=0` |
 | ULX3S-85F board (`v8`) | OSS CAD Suite `2026-12-30`: `yosys 0.72+157` / `nextpnr-ecp5 0.11.1-257` / `ecppack 1.4-94` | **PASS** | `41,427` cells (`16,268 LUT4`, `23,333 FF`, `322 CCU2C`, `66 DPR16X4`, `15 DP16KD`, `1 EHXPLLL`), `466.59 MB`; `seed=2, alpha=0.25`, `29` iters, `492,013` wires, `0` ov, `Router2 130.07s`; **`clk_100 126.10 MHz` / `clk_50 50.15 MHz` PASS**; `716,516 B` (`700 KB`) board `.bit` (Section 14) |
 | SKY130A `.gds` | `LibreLane 2.4.2` (`v5_sky130`) | **NOT RE-RUN** | `v5_sky130` results retained (`FR-V5-002` open) |
@@ -236,7 +236,7 @@ Attempt with `yosys 0.33` + `nextpnr-ecp5 0.6` (`timeout 540s`): synthesis passe
 
 ## 13. Current Status & Open Items (Hardened v8)
 
-- **Closed:** ECP5-85F timing (`clk = 55.73 MHz`, `cfg_clk = 150.69 MHz`, both `PASS` at `50.00 MHz`, `0 warn / 0 err`); `FR-V8-001`; ULX3S-85F board build (`clk_100 = 126.10 MHz`, `clk_50 = 50.15 MHz`, `716,516 B` `.bit`, Section 14); P4_16 `802.1Q` parity (`16/16` BMv2 PASS via Docker, `errors=0`); RTL simulations (`109/109`), formal BMC (`7/7`), and vector check (`7/7`).
+- **Closed:** ECP5-85F timing (`clk = 55.73 MHz`, `cfg_clk = 150.69 MHz`, both `PASS` at `50.00 MHz`, `0 warn / 0 err`); `FR-V8-001`; ULX3S-85F board build (`clk_100 = 126.10 MHz`, `clk_50 = 50.15 MHz`, `716,516 B` `.bit`, Section 14); P4_16 `802.1Q` parity (`16/16` BMv2 PASS via Docker, `errors=0`); RTL simulations (`109/109`), formal BMC (`7/7`), and vector check (`9/9` in the 2027-01-01 re-run, Section 18).
 - **Open (`FR-V5-002`):** `2` residual antenna nets on `lpm_ipv4_lookup` plus non-zero post-GRT slew/fanout/cap DRVs on both SKY130A blocks (`v5_sky130`, not re-run in `v6c–v8`).
 - **Deferred:** full-chip `netcore_x1_top` SKY130A `.gds` (needs `16 × sky130_sram_1kbyte_1rw1r_32x256_8` macros) and DFT scan/BIST (`dft.signoff = false`).
 - **Not claimed:** `250 MHz` timing closure on ECP5-85F, CMAC/RS-FEC/SerDes, PCIe DMA/RDMA, inline AES-GCM/ChaCha20, CMS/INT8 anomaly engines, VOQ/WFQ/ECN/PFC, QinQ forwarding, IPv6/VXLAN, and analog CDC MTBF.
@@ -275,3 +275,38 @@ Added `fpga/ulx3s_85f_soak_top.v` and `make ulx3s-v8-soak` (same `seed=2`, `alph
 - **Functional sanity simulation (temporary testbench with stub PLL, not committed):** after `12,000` `clk_50` cycles: `rx=2961 tx=2888 drop=58 abort=12 crc=46` (`drop = crc + abort`; 15 packets in flight), `sig=815e0000`; UART decoded `SOAK rx=0000` at `115200 8N1`.
 - **LED map:** `led[0]` heartbeat, `led[1]` `pll_locked`, `led[2]` `s_tready`, `led[3]` `m_tvalid`, `led[4]` UART busy, `led[5]` drop seen, `led[6]` abort seen, `led[7]` crc-seen (last three sticky until reset).
 - **Scope:** wrapper is a 1-beat 64B self-load soak harness without external Ethernet; not a replacement for real traffic testing. Board flash was not run on hardware.
+
+## 17. Documentation & Web Sync (2027-01-01)
+
+This pass updated [README.md](../README.md), [docs/architecture.md](../docs/architecture.md), [docs/spec_matrix.md](../docs/spec_matrix.md), [docs/board_flash.md](../docs/board_flash.md), [docs/board_test_checklist.md](../docs/board_test_checklist.md), [web/](../web/), [design_state.json](../design_state.json), and added [docs/roadmap.md](../docs/roadmap.md). No RTL, testbench, formal, P4, or FPGA source changed.
+
+- **Environment check on the 2027-01-01 host (`make env`, Python 3.12.3):** `iverilog` `MISSING`, `vvp` `MISSING`, `verilator` `MISSING`, `yosys` `MISSING`, `yosys-smtbmc` `MISSING`, `z3` `MISSING`, `nextpnr-ecp5` `MISSING`, `ecppack` `MISSING`, `p4c` `MISSING`, `simple_switch` `MISSING`, `scapy` `MISSING`; `python` `FOUND`.
+- **Checks executed in this session:** `python3 scripts/check_no_comments.py .` -> **PASS** (`41` files scanned, `0` violations). Web static files were served locally and `web/app.js` passed `node --check` (Node `v24.22.1`).
+- **Not re-run in this session:** lint, simulations, formal BMC, vector check, BMv2, Yosys, nextpnr-ecp5, ecppack, LibreLane, and board flash. All rows in Sections 2, 10–16 keep the tool versions and measurement dates recorded there; no `PASS` in those sections was re-measured on 2027-01-01.
+- **Remaining hardware gap:** both ULX3S-85F `.bit` files are built and timing-closed, but no real-board flash/UART test has been recorded. Checklist: [docs/board_test_checklist.md](../docs/board_test_checklist.md) Sections 1–8.
+
+## 18. CI Regression Gate and Local Dry Run (2027-01-01)
+
+Added [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) with two jobs on `ubuntu-24.04`:
+
+- **`verify`:** `make env` (with `V6B_TOOLS=""` so apt tools on `PATH` are used), `python3 scripts/check_no_comments.py .`, `make lint`, `make formal`, `make sim`, `python3 scripts/gen_test_vectors.py`, then upload `build/test_vectors.json`.
+- **`p4`:** `docker pull p4lang/p4c:latest`, `python3 scripts/run_bmv2_check.py`, then upload `build/bmv2/bmv2_summary.json`.
+- Triggers: `push`, `pull_request`, `workflow_dispatch`; concurrency group cancels superseded runs; `contents: read` only.
+
+Fixed a real vector-check bug while preparing the gate: `scripts/gen_test_vectors.py` ignored `vlan_tci` in `scapy_cross_check`, so the two VLAN cases failed under Scapy `2.8.0`. The cross-check now inserts `Dot1Q(vlan=vlan_tci, type=0x0800)` after `Ether` and passes `vlan_tci` through; all `9/9` cases match byte-for-byte.
+
+Local dry run on the 2027-01-01 host (no root and no Docker; tools from downloaded OSS CAD Suite `2026-12-31` plus Ubuntu 24.04 `verilator 5.020` package extracted to `/tmp`):
+
+| Gate | Tool / Version | Result | Measured Details |
+| :--- | :--- | :--- | :--- |
+| Environment check | `make env` / direct checks | **FOUND / MISSING** | `iverilog 14.0 devel`, `vvp`, `verilator 5.020`, `yosys 0.72+162`, `yosys-smtbmc`, `z3 4.15.5`, `python3 3.12.3`, `scapy 2.8.0`; `p4c`, `simple_switch`, `simple_switch_CLI`, `docker` `MISSING` |
+| No-comment policy | `scripts/check_no_comments.py .` | **PASS** | `41` files scanned, `0` violations, exit `0` |
+| Lint | `iverilog 14.0` + `verilator 5.020` | **PASS** | exit `0`, `0` warnings, `0` lint_off pragmas. Note: Verilator `5.055` from OSS CAD Suite emits `Warning-SYNCASYNCNET` on `rtl/rst_sync.v`, so the lint dry run used `verilator 5.020` (same as Ubuntu 24.04 apt and CI) |
+| Formal BMC | `yosys-smtbmc -s z3 --unroll` | **PASS (7/7)** | `parser d=4`, `lpm_mask d=7`, `pkt_buffer d=20`, `stage1 d=10`, `stage2 d=8`, `cdc d=20`, `rst d=12`, exit `0` |
+| RTL simulations | `iverilog 14.0` + `vvp` | **PASS (109/109)** | `0` failures; `T1=17`, `beats=748 drops=9 aborts=3 tx_pkts=50`; benchmarks unchanged (`0.7201` beat/cycle, `0.2484` pkt/cycle, `142` in/out `0` drops), exit `0` |
+| Test vectors | `python3` + Scapy `2.8.0` | **PASS** | `9/9` cases `scapy=True`, `errors=0`, `build/test_vectors.json` written, exit `0` |
+| P4 BMv2 | Docker `p4lang/p4c:latest` (CI only) | **NOT RUN LOCALLY** | `p4c`, `simple_switch`, `docker` are `MISSING` on this host; `udocker` pull succeeded but container run timed out and `udocker create` hit a cloud resource limit. The `p4` job stays defined for GitHub Actions; no local P4 result is claimed |
+
+- **Hosted workflow:** not executed yet (no push/run link). The `p4` job and the apt-installed tool versions remain unverified on GitHub Actions.
+- **Verilator 5.055 note:** `SYNCASYNCNET` on `sync_q` in `rtl/rst_sync.v` is a new warning in newer Verilator; no `lint_off` pragma was added. CI pins the Ubuntu 24.04 apt package (`5.020`), which passes with `0` warnings.
+

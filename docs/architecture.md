@@ -1,5 +1,7 @@
 # NetCore-X1 — Architecture (Realistic 100GbE Packet-Processing Core, v8)
 
+*Documentation sync: 2027-01-01. All numeric results are from executed tools recorded in [verification_report.md](../reports/verification_report.md); the 2027-01-01 host had no HDL tools and added no new hardware number.*
+
 This repository implements a synthesizable, open-source-verifiable **Verilog-2001/2005** RTL packet-processing pipeline and matching **P4_16 (`v1model`)** reference with **802.1Q VLAN parity** targeting a **single-pipe 100GbE-class FPGA SmartNIC core** (512-bit AXI-Stream @ 250 MHz nominal internal target).
 
 ## 1. Realistic Engineering Target & Standard Math
@@ -92,6 +94,10 @@ Measured Yosys 0.33 & `nextpnr-ecp5` results are recorded in [verification_repor
 | `rtl/netcore_x1_core.v` | `netcore_x1_core` | `clk` | Single-pipe datapath, `320b` parser slice, shared `in_keep_cnt → u_parser.s_keep_cnt`, `LPM_LATENCY=3`, `>16 KB` abort drain, FWFT DPRAM `desc_mem` (`34 DPR16X4`) + `desc_head_q` (`136 FF`), `8×32b` CSR |
 | `rtl/netcore_x1_top.v` | `netcore_x1_top` | both | Dual `rst_sync`, FWFT `cdc_async_fifo`, `126b` command decoder, `netcore_x1_core`, CSR/abort outputs |
 | `fpga/ecp5_timing_wrap.v` | `ecp5_timing_wrap` | ECP5 P&R | `25`-pin `DCCA` global-clock wrapper for `nextpnr-ecp5` |
+| `fpga/ulx3s_85f_top.v` | `ulx3s_85f_top` | board `clk_100`/`clk_50` | ULX3S-85F self-test harness: PRNG AXI-Stream stimulus, CSR reads, periodic CDC writes, 8 LEDs; no live Ethernet port |
+| `fpga/ulx3s_pll.v` | `ulx3s_pll` | board clocks | `EHXPLLL` `25 MHz → 100 MHz / 50 MHz` with internal feedback |
+| `fpga/ulx3s_85f.lpf` | constraints | board pins | ULX3S-85F pin map (`G2` clock, `D6` reset, LEDs, `L4` UART) |
+| `fpga/ulx3s_85f_soak_top.v` | `ulx3s_85f_soak_top` | board `clk_100`/`clk_50` | Soak harness: internal 64B IPv4/TCP traffic, LPM config over CDC, bad-csum/`s_tuser` injection, `rx/tx/drop/abort/crc` counters, 32-bit signature, 115200 8N1 UART status every 1 s, 8 LEDs |
 | `scripts/merge_ecp5_lsr.py` | utility | ECP5 P&R | Deduplicates Yosys 0.33 `LSR_LUT4` inverters without touching `PFUMX`/`CCU2C` |
 
 ## 7. Known Limitations & v8 Status
@@ -120,5 +126,12 @@ Measured Yosys 0.33 & `nextpnr-ecp5` results are recorded in [verification_repor
 2. **v7b / `FR-V7-001` (`rtl/netcore_ma_stage2_lpm.v`, `rtl/netcore_parser_512b.v`, `rtl/netcore_pkg.vh`):** Replaced serial RFC 1624/TTL-1 carry chains with parallel 8-bit increments (`u_stage2 CCU2C 56 → 13`, Z3 proved `formal_stage2_lpm d=8`), added `PHV_PIPE_W=187` (`−56` FFs), and moved parser length checks into stage 1 (`+25` FFs, `0` extra cyc). Both `u_stage2` and `u_parser` left `cp0` (`logic 7.748 → 1.705 ns`).
 3. **v8 / `FR-V8-001` (`rtl/netcore_x1_core.v`):** Replaced async-read FF `desc_mem` (`2,176` FFs + 16:1 mux) with reset-free sync-read distributed RAM (`34 TRELLIS_DPR16X4`) + `136b` FWFT `desc_head_q` (`T1 = 17` preserved via empty bypass; `mem_wr_en` decoupled from `u_dep.state`/`dep_ready`). Core cells dropped `47,667 → 44,238` (`−7.2%`), wrap cells `58,679 → 45,267` (`−22.9%`), **`clk = 55.73 MHz` PASS (`+2.056 ns`)**, **`cfg_clk = 150.69 MHz` PASS (`+13.364 ns`)**, `755 KB .bit`.
 4. **P4_16 `802.1Q` parity (`p4/netcore_x1.p4`, `scripts/bmv2_packet_diff.py`):** Verified **`16/16` BMv2 PASS** (`9` byte-exact fwd, `7` drops suppressed, `errors=0`) via Docker `p4lang/p4c:latest`.
+
+## 11. Board Harnesses, Throughput & Roadmap (2026-12-31 / 2027-01-01)
+
+- **ULX3S-85F self-test board `.bit`:** `make ulx3s-v8` builds `fpga/ulx3s_85f_top.v` with OSS CAD Suite `2026-12-30` (`yosys 0.72+157`, `nextpnr-ecp5 0.11.1-257`): `41,427` cells, `seed=2, alpha=0.25`, `29` router2 iters, `0` overused, `clk_100 = 126.10 MHz` and `clk_50 = 50.15 MHz` (`PASS` at `50 MHz`), `716,516 B` (`700 KB`) `.bit`. It is a self-test harness with PRNG stimulus and LEDs; it has no live Ethernet port because the ULX3S board has no RJ45 GbE PHY.
+- **ULX3S-85F soak wrapper:** `make ulx3s-v8-soak` builds `fpga/ulx3s_85f_soak_top.v`: `36,536` cells, `23` iters, `clk_100 = 118.18 MHz` / `clk_50 = 56.58 MHz`, `657,018 B` (`642 KB`) `.bit`. It sends continuous 1-beat 64B IPv4/TCP frames, injects a bad IPv4 header checksum every 64th packet and `s_tuser` every 128th packet, and prints one status line per second on the FTDI USB-UART (`115200 8N1`). A temporary simulation sanity check (stub PLL, not committed) produced `rx=2961 tx=2888 drop=58 abort=12 crc=46` after `12,000` `clk_50` cycles. Neither `.bit` has been flashed on real hardware yet.
+- **Measured throughput (Icarus Verilog 14.0, `2026-12-31`):** `BENCH1` 8-beat packets: `1,024` beats in `1,422` cycles = `0.7201` beat/cycle; `BENCH2` worst-case 64B (1 beat/packet): `512` packets in `2,061` cycles = `0.2484` packet/cycle (`12.421 Mpps`, `8.347 Gbps` line-equivalent at the nominal `50 MHz` board clock); `BENCH3` low `m_tready` (high `1` of `8` cycles): `142` accepted, `142` outputs, `0` drops, `0` aborts (backpressure stalls `s_tready`, no packet loss).
+- **Development direction:** [docs/roadmap.md](roadmap.md) lists the next ideas with feasibility, risks, and verification plans (hardware bring-up, CI gate, SKY130A closure, ECP5 `u_tcam` stage split, QinQ, L2 FCS-32, `32`-entry LPM, 1-beat throughput profiling). No roadmap item is claimed until its verification plan passes on a real host.
 
 
