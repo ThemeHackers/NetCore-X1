@@ -172,10 +172,20 @@ module pkt_buffer_ctrl #(
 
 `ifdef FORMAL
     reg f_past_valid = 1'b0;
+    reg f_prev_full = 1'b0;
+    reg f_prev_wr = 1'b0;
+    reg f_prev_pop = 1'b0;
+    reg [LEN_W-1:0] f_prev_cnt = {LEN_W{1'b0}};
+    reg [BEAT_ADDR_W-1:0] f_prev_wrptr = {BEAT_ADDR_W{1'b0}};
     always @(posedge clk) begin
         f_past_valid <= 1'b1;
         if (!f_past_valid) begin
             assume(!rst_n);
+            f_prev_full  <= 1'b0;
+            f_prev_wr    <= 1'b0;
+            f_prev_pop   <= 1'b0;
+            f_prev_cnt   <= {LEN_W{1'b0}};
+            f_prev_wrptr <= {BEAT_ADDR_W{1'b0}};
         end else begin
             assume(rst_n);
             assert((free_cnt + ord_cnt) == PKT_SLOTS_C);
@@ -187,6 +197,16 @@ module pkt_buffer_ctrl #(
             assert(!rd_valid || (beat_cnt_used != {LEN_W{1'b0}}));
             assert(head_valid == (ord_cnt != {(PTR_W+1){1'b0}}));
             assert((slot_err & ~slot_committed) == {PKT_SLOTS{1'b0}});
+            assert((ord_cnt == {(PTR_W+1){1'b0}}) || (ord_head_slot_q == order_q[ord_head]));
+            if (f_prev_full && f_prev_wr) begin
+                assert(beat_cnt_used == (f_prev_pop ? (f_prev_cnt - {{(LEN_W-1){1'b0}}, 1'b1}) : f_prev_cnt));
+                assert(wr_ptr == f_prev_wrptr);
+            end
+            f_prev_full  <= beat_full;
+            f_prev_wr    <= wr_en;
+            f_prev_pop   <= do_pop;
+            f_prev_cnt   <= beat_cnt_used;
+            f_prev_wrptr <= wr_ptr;
         end
     end
 `endif

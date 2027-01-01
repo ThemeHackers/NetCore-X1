@@ -105,7 +105,7 @@ Adapted from MIT [`hdl-tools/digital-chip-design-agents`](https://github.com/hdl
 
 ## Roadmap
 
-Development ideas with feasibility, risks, and verification plans live in [docs/roadmap.md](docs/roadmap.md). Current priorities: (1) flash and validate the two ULX3S-85F `.bit` files on a real board, (2) run the new CI regression gate (`.github/workflows/ci.yml`) on GitHub and record the workflow link, (3) close SKY130A `FR-V5-002` and attempt full-chip GDS with `16 × 1 KB` SRAM macros, (4) try a `u_tcam` stage split for ECP5-85F headroom above `55.73 MHz`, (5) add QinQ forwarding with P4 parity, then (6) L2 FCS-32, `32`-entry LPM, and 1-beat throughput profiling. Explicit non-goals (`250 MHz` on ECP5, SerDes, PCIe, cipher/AI engines, VOQ/WFQ, IPv6/VXLAN) stay out of scope.
+Development ideas with feasibility, risks, and verification plans live in [docs/roadmap.md](docs/roadmap.md). Current priorities: (1) flash and validate the two ULX3S-85F `.bit` files on a real board, (2) CI regression gate is active on GitHub (PR #5 runs passed), (3) Deep Verification Phase 2 (`--cover`/induction, fuzz/scoreboard, RTL-vs-P4 differential) and `nextpnr-ecp5` STA re-run after the `2b6ff21` TCAM atomic-read fix, (4) close SKY130A `FR-V5-002` and attempt full-chip GDS with `16 × 1 KB` SRAM macros, (5) add QinQ forwarding with P4 parity, then (6) L2 FCS-32, `32`-entry LPM, and 1-beat throughput profiling. Idea 4 (`u_tcam` `l2→l3` split) was tried and reverted (report Section 19). Explicit non-goals (`250 MHz` on ECP5, SerDes, PCIe, cipher/AI engines, VOQ/WFQ, IPv6/VXLAN) stay out of scope.
 
 ---
 
@@ -118,7 +118,7 @@ Development ideas with feasibility, risks, and verification plans live in [docs/
 | [`fpga/`](fpga/) | `5` | `ecp5_timing_wrap.v` (25-pin `DCCA`), `ulx3s_85f_top.v`, `ulx3s_85f_soak_top.v`, `ulx3s_pll.v`, `ulx3s_85f.lpf` |
 | [`p4/`](p4/) | `2` | `netcore_x1.p4` (`802.1Q` VLAN parity), `rules_bmv2.txt` |
 | [`tb/`](tb/) | `6` | `tb_parser_512b.v`, `tb_cdc_async_fifo.v`, `tb_tcam_banked.v`, `tb_stage1_acl.v`, `tb_stage2_lpm_csum.v`, `tb_netcore_x1_top.v` |
-| [`formal/`](formal/) | `7` | `formal_lpm_mask.v`, `formal_parser_512b.v`, `formal_pkt_buffer.v`, `formal_stage1_acl.v`, `formal_stage2_lpm.v`, `formal_cdc_fifo.v`, `formal_rst_sync.v` |
+| [`formal/`](formal/) | `9` | `formal_lpm_mask.v`, `formal_parser_512b.v`, `formal_pkt_buffer.v`, `formal_stage1_acl.v`, `formal_stage2_lpm.v`, `formal_tcam_acl.v`, `formal_deparser.v`, `formal_cdc_fifo.v`, `formal_rst_sync.v` |
 | [`scripts/`](scripts/) | `8` | `check_no_comments.py`, `gen_test_vectors.py`, `bmv2_packet_diff.py`, `run_bmv2_check.py`, `run_formal.py`, `merge_ecp5_lsr.py`, `make_icons.py`, `run_all.ps1` |
 | [`web/`](web/) | `6` | `index.html`, `styles.css`, `app.js`, icons (static showcase, includes Roadmap section) |
 | [`docs/`](docs/) | `5 + assets` | [architecture.md](docs/architecture.md), [spec_matrix.md](docs/spec_matrix.md), [board_flash.md](docs/board_flash.md), [board_test_checklist.md](docs/board_test_checklist.md), [roadmap.md](docs/roadmap.md), animated SVGs |
@@ -162,26 +162,26 @@ librelane --manual-pdk --pdk-root /pdk --pdk sky130A --run-tag v5_sky130 --overw
 
 ## Verification Status
 
-### Current Host Run (2026-12-30, Hardened v8, Ubuntu 24.04 Apt + Docker; board/soak/benchmarks added 2026-12-31)
+### Current Host Run (2026-12-30, Hardened v8, Ubuntu 24.04 Apt + Docker; Phase 1 audit 2027-01-01)
 
 | Check | Tool / Version | Result | Measured Details |
 | :--- | :--- | :--- | :--- |
-| No-comment policy | `check_no_comments.py` | **PASS** | `41` code files scanned, `0` violations |
-| Verilog &amp; Verilator lint | `iverilog 12.0` / `verilator 5.020` | **PASS** | `0` warnings, `0` errors, **`0` `lint_off` pragmas** |
-| RTL elaboration | `yosys 0.33` | **PASS** | `3,463` RTL cells, `$memrd=3`, `$memwr_v2=3`, `246.54 MB`, hash `0251efbbbb` |
-| ECP5 core synth + LSR | `yosys synth_ecp5` + `merge_ecp5_lsr.py` | **PASS** | `44,238` cells (`17,941 LUT4`, `22,777 FF`, `487 CCU2C`, `66 DPR16X4`, `15 DP16KD`), `794.21 MB` |
-| Wrap P&amp;R + Bitstream | `nextpnr-ecp5 0.6` (`s3_a25`) + `ecppack 1.4` | **PASS** | `69` iters (`277.50s`), `543,577` wires, `0` ov, `0 warn/0 err`; **`clk 55.73 / cfg 150.69 MHz`**, `755 KB .bit` |
-| ULX3S-85F board (`v8`) | OSS CAD Suite `2026-12-30`: `yosys 0.72+157` / `nextpnr-ecp5 0.11.1-257` / `ecppack 1.4-94` | **PASS** | `41,427` cells (`16,268 LUT4`, `23,333 FF`, `322 CCU2C`, `66 DPR16X4`, `15 DP16KD`, `1 EHXPLLL`), `466.59 MB`; `seed=2, alpha=0.25`, `29` iters, `492,013` wires, `0` ov, `130.07s`; **`clk_100 126.10` / `clk_50 50.15 MHz` PASS**; `716,516 B` (`700 KB`) board `.bit` |
-| Formal BMC | `yosys-smtbmc -s z3 --unroll` | **PASS (7/7)** | `parser d=4`, `lpm_mask d=7`, `pkt_buffer d=20`, `stage1 d=10`, `stage2 d=8`, `cdc d=20`, `rst d=12` |
-| RTL simulations | `iverilog 14.0` + `vvp` (6 testbenches, 2026-12-30/31) | **PASS (109/109)** | `T1 = 17` cycles, `beats=748 drops=9 aborts=3 tx_pkts=50` |
-| Throughput benchmarks (`tb_netcore_x1_top`) | `iverilog 14.0` + `vvp` (2026-12-31) | **MEASURED** | 8-beat `0.7201` beat/cycle; 1-beat 64B `0.2484` pkt/cycle (`12.421 Mpps` / `8.347 Gbps` line-equiv @ `50 MHz`); low `m_tready`: `142` in/out, `0` drops |
+| No-comment policy | `check_no_comments.py` | **PASS** | `43` code files scanned, `0` violations (re-run 2027-01-01) |
+| Verilog &amp; Verilator lint | `iverilog 12.0` / `verilator 5.020` | **PASS** | `0` warnings, `0` errors, **`0` `lint_off` pragmas** (re-run 2027-01-01) |
+| RTL elaboration | `yosys 0.33` | **PASS** | `3,540` RTL cells, `$memrd=3`, `$memwr_v2=3`, `248.53 MB`, hash `259f0bb412` (re-run 2027-01-01) |
+| ECP5 core synth + LSR | `yosys 0.33 synth_ecp5` + `merge_ecp5_lsr.py` | **PASS** | `43,627` cells (`−611` vs v8; `17,722 LUT4`, `22,855 FF`, `487 CCU2C`, `623 L6MUX21`, `1,859 PFUMX`, `66 DPR16X4`, `15 DP16KD`), `770.88 MB` (re-run 2027-01-01) |
+| Wrap P&amp;R + Bitstream | `nextpnr-ecp5 0.6` (`s3_a25`) + `ecppack 1.4` | **PASS (pre-`2b6ff21`)** | `69` iters (`277.50s`), `543,577` wires, `0` ov, `0 warn/0 err`; **`clk 55.73 / cfg 150.69 MHz`**, `755 KB .bit`; re-run **SKIPPED** on 2027-01-01 host (`nextpnr-ecp5` missing) |
+| ULX3S-85F board (`v8`) | OSS CAD Suite `2026-12-30`: `yosys 0.72+157` / `nextpnr-ecp5 0.11.1-257` / `ecppack 1.4-94` | **PASS (pre-`2b6ff21`)** | `41,427` cells (`16,268 LUT4`, `23,333 FF`, `322 CCU2C`, `66 DPR16X4`, `15 DP16KD`, `1 EHXPLLL`), `466.59 MB`; `seed=2, alpha=0.25`, `29` iters, `492,013` wires, `0` ov, `130.07s`; **`clk_100 126.10` / `clk_50 50.15 MHz` PASS**; `716,516 B` (`700 KB`) board `.bit` |
+| Formal BMC | `yosys-smtbmc -s z3 --unroll` (`yosys 0.33`, `z3 4.8.12`) | **PASS (9/9)** | `parser d=4`, `lpm_mask d=6`, `pkt_buffer d=8`, `stage1 d=10`, `stage2 d=8`, `tcam_acl d=5`, `deparser d=6`, `cdc_fifo d=12` (multiclock), `rst_sync d=12` (2027-01-01) |
+| RTL simulations | `iverilog 12.0` + `vvp` (6 testbenches, 2027-01-01) | **PASS (111/111)** | `T1 = 17` cycles, `T13` TCAM atomic snapshot PASS (failed on pre-fix `main`), `beats=748 drops=9 aborts=3 tx_pkts=50` |
+| Throughput benchmarks (`tb_netcore_x1_top`) | `iverilog 12.0` + `vvp` (re-run 2027-01-01) | **MEASURED** | 8-beat `0.7201` beat/cycle; 1-beat 64B `0.2484` pkt/cycle (`12.421 Mpps` / `8.347 Gbps` line-equiv @ `50 MHz`); low `m_tready`: `142` in/out, `0` drops |
 | ULX3S-85F board (`.bit`) | OSS CAD Suite `2026-12-30` | **PASS (build)** | `41,427` cells, `seed=2, alpha=0.25`, `29` iters, `0` ov; `clk_100 126.10` / `clk_50 50.15 MHz` PASS; `716,516 B` (`.bit`) |
 | ULX3S-85F soak (`.bit`) | OSS CAD Suite `2026-12-30` | **PASS (build)** | `36,536` cells, `23` iters, `0` ov; `clk_100 118.18` / `clk_50 56.58 MHz` PASS; `657,018 B` (`.bit`); functional sanity sim `rx=2961 tx=2888 drop=58 abort=12 crc=46`; not flashed on hardware |
-| Vector check | `python3` + `Scapy 2.8.0` (re-run 2027-01-01) | **PASS** | `9/9` exact byte match (incl. `VLAN_TCP` and `VLAN_anomaly`), `errors=0` |
+| Vector check | `/usr/bin/python3` + `Scapy 2.5.0` (re-run 2027-01-01) | **PASS** | `9/9` exact byte match (incl. `VLAN_TCP` and `VLAN_anomaly`), `errors=0` |
 | P4 BMv2 (`802.1Q` parity) | Docker `p4lang/p4c:latest` (`p4c 1.2.5.20`, `simple_switch 1.15.9`) | **PASS (16/16)** | `9/9` fwd byte-exact (incl. `VLAN1/VLAN2`), `7/7` drops suppressed (incl. QinQ `0x8100`/`0x88A8`, VLAN-ARP), `errors=0`; native host `p4c` `MISSING` |
 | SKY130A `.gds` | `LibreLane 2.4.2` (`sky130A`) | **NOT RE-RUN** | Not re-run in `v6c–v8`; `v5_sky130` results retained (`FR-V5-002` open) |
-| Docs & web sync (2027-01-01) | `check_no_comments.py` | **PASS** | `41` files, `0` violations; HDL tools `MISSING` on this host, so no new hardware run (report Section 17) |
-| CI regression gate (`.github/workflows/ci.yml`, 2027-01-01) | GitHub Actions `ubuntu-24.04` + `p4lang/p4c:latest`; local dry run | **PASS (local) / NOT RUN (hosted)** | Local 2027-01-01: no-comment `41/0`, lint exit `0` (`iverilog 14.0` + `verilator 5.020`), formal `7/7`, sim `109/109`, vectors `9/9` `errors=0`; P4 BMv2 `p4c`/`simple_switch` `MISSING` on this host, so the P4 job did not run locally (report Section 18) |
+| Docs & web sync (2027-01-01) | `check_no_comments.py` | **PASS** | `41` files, `0` violations; HDL tools `MISSING` on that host, so no new hardware run (report Section 17) |
+| CI regression gate (`.github/workflows/ci.yml`, 2027-01-01) | GitHub Actions `ubuntu-24.04` + `p4lang/p4c:latest` | **PASS** | PR #5 runs `53075926749` (`push`), `53075934789` (`pull_request`), and `53076181391` (`main` merge), plus `2b6ff21` push `53113445217`: both `verify` and `p4` jobs green (report Sections 18, 20) |
 
 ---
 
@@ -189,7 +189,7 @@ librelane --manual-pdk --pdk-root /pdk --pdk sky130A --run-tag v5_sky130 --overw
 
 | Item | Current Status |
 | :--- | :--- |
-| ECP5-85F timing (`FR-V8-001`) | **CLOSED (`PASS`).** `clk = 55.73 MHz` (`+2.056 ns` slack; next path is `u_tcam` Stage-3 mux `17.944 ns`), `cfg_clk = 150.69 MHz` (`+13.364 ns` slack). Nominal `250 MHz` SmartNIC target still requires UltraScale+/Versal/Agilex-class silicon. |
+| ECP5-85F timing (`FR-V8-001`) | **CLOSED pre-`2b6ff21` / STA re-run pending.** v8 closed at `clk = 55.73 MHz` (`+2.056 ns`), `cfg_clk = 150.69 MHz` (`+13.364 ns`) under `yosys 0.33`/`nextpnr 0.6`. Commit `2b6ff21` fixed the `tcam_acl_lookup.v` torn-read bug (`−611` core cells in `yosys 0.33`), so `nextpnr-ecp5` must be re-run before claiming post-fix STA (`sta.signoff = false`). Nominal `250 MHz` still requires UltraScale+/Versal/Agilex-class silicon. |
 | SKY130A antenna &amp; DRVs (`FR-V5-002`) | Open from `v5_sky130`: `netcore_parser_512b` closed `0/0` antenna; `lpm_ipv4_lookup` has `2/2` residual antenna nets plus slew/fanout/cap DRVs. Full-chip flat GDS requires `16× sky130_sram_1kbyte_1rw1r_32x256_8` macros. |
 | `ULX3S-85F` `v8` board build | **CLOSED (`PASS`).** `make ulx3s-v8` routes in `nextpnr-ecp5 0.11.1` with `clk_50 = 50.15 MHz` and `clk_100 = 126.10 MHz` (`seed=2, alpha=0.25`). The board wrapper is a self-test harness (PRNG stimulus + LEDs), not a live Ethernet port; see [docs/board_flash.md](docs/board_flash.md). Both board `.bit` files are built but **not yet flashed/validated on real hardware**; use [docs/board_test_checklist.md](docs/board_test_checklist.md). |
 | Throughput & soak wrapper | **MEASURED (sim) / BUILT (bitstream).** `BENCH1–3` measured `0.7201` beat/cycle (8-beat) and `0.2484` pkt/cycle (1-beat 64B, `12.421 Mpps` @ `50 MHz`). `make ulx3s-v8-soak` builds a `642 KB` `.bit` with `clk_50 = 56.58 MHz`; a temporary simulation sanity-check matched `drop = crc + abort`. Not replaced by live traffic tests. |

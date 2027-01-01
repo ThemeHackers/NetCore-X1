@@ -1,8 +1,8 @@
 `include "netcore_pkg.vh"
 module formal_stage1_acl (
-    input wire              clk,
-    input wire              rst_n,
-    input wire              in_valid,
+    input wire                   clk,
+    input wire                   rst_n,
+    input wire                   in_valid,
     input wire [`PHV_PIPE_W-1:0] in_phv,
     input wire                   tcam_valid,
     input wire                   tcam_hit,
@@ -25,46 +25,64 @@ module formal_stage1_acl (
         .out_phv(out_phv)
     );
 
-    wire in_bad = in_phv[`PHV_DROP] | in_phv[`PHV_PDROP] | !in_phv[`PHV_ISIPV4] | (in_phv[`PHV_TTL +: 8] <= 8'd1);
+    reg                   f_past_valid = 1'b0;
+    reg [`PHV_PIPE_W-1:0] r_dly0;
+    reg [`PHV_PIPE_W-1:0] r_dly1;
+    reg [`PHV_PIPE_W-1:0] r_dly2;
+    reg [`PHV_PIPE_W-1:0] r_dly3;
+    reg                   r_w0;
+    reg                   r_w1;
+    reg                   r_w2;
+    reg                   r_w3;
+    reg                   r_out_valid;
+    reg [`PHV_PIPE_W-1:0] r_out_phv;
 
-    reg       f_past_valid = 1'b0;
-    reg [4:0] bad_pipe;
-    reg [4:0] vld_pipe;
-    reg [1:0] off_p0, off_p1, off_p2, off_p3, off_p4;
+    wire [`PHV_PIPE_W-1:0] r_tap = r_dly3;
+    wire                   r_tap_v = r_w3;
+    wire r_already_dropped = r_tap[`PHV_DROP] | r_tap[`PHV_PDROP] | !r_tap[`PHV_ISIPV4];
+    wire r_ttl_expired = r_tap[`PHV_ISIPV4] && (r_tap[`PHV_TTL +: 8] <= 8'd1);
+    wire r_drop = r_already_dropped || r_ttl_expired;
 
     always @(posedge clk) begin
         f_past_valid <= 1'b1;
         if (!f_past_valid) begin
             assume(!rst_n);
-            bad_pipe <= 5'd0;
-            vld_pipe <= 5'd0;
-            off_p0   <= 2'd0;
-            off_p1   <= 2'd0;
-            off_p2   <= 2'd0;
-            off_p3   <= 2'd0;
-            off_p4   <= 2'd0;
+            r_dly0      <= {`PHV_PIPE_W{1'b0}};
+            r_dly1      <= {`PHV_PIPE_W{1'b0}};
+            r_dly2      <= {`PHV_PIPE_W{1'b0}};
+            r_dly3      <= {`PHV_PIPE_W{1'b0}};
+            r_w0        <= 1'b0;
+            r_w1        <= 1'b0;
+            r_w2        <= 1'b0;
+            r_w3        <= 1'b0;
+            r_out_valid <= 1'b0;
+            r_out_phv   <= {`PHV_PIPE_W{1'b0}};
         end else begin
             assume(rst_n);
-            bad_pipe <= {bad_pipe[3:0], in_bad};
-            vld_pipe <= {vld_pipe[3:0], in_valid};
-            off_p0   <= in_phv[`PHV_OFFLOAD +: 2];
-            off_p1   <= off_p0;
-            off_p2   <= off_p1;
-            off_p3   <= off_p2;
-            off_p4   <= off_p3;
-
-            assert(out_valid == vld_pipe[4]);
-            if (out_valid) begin
-                assert((out_phv[`PHV_OFFLOAD +: 2] & off_p4) == off_p4);
-                if (bad_pipe[4]) begin
-                    assert(out_phv[`PHV_DROP] == 1'b1);
-                    assert(out_phv[`PHV_EGRESS +: 8] == 8'd0);
-                    assert(out_phv[`PHV_OFFLOAD +: 2] == off_p4);
-                end else if ($past(tcam_valid) && $past(tcam_hit) && ($past(tcam_op) == `OP_DROP)) begin
-                    assert(out_phv[`PHV_DROP] == 1'b1);
-                    assert(out_phv[`PHV_EGRESS +: 8] == 8'd0);
+            r_dly0 <= in_phv;
+            r_w0   <= in_valid;
+            r_dly1 <= r_dly0;
+            r_w1   <= r_w0;
+            r_dly2 <= r_dly1;
+            r_w2   <= r_w1;
+            r_dly3 <= r_dly2;
+            r_w3   <= r_w2;
+            r_out_valid <= r_tap_v;
+            r_out_phv   <= r_tap;
+            if (r_tap_v) begin
+                if (r_drop) begin
+                    r_out_phv[`PHV_DROP]        <= 1'b1;
+                    r_out_phv[`PHV_EGRESS +: 8] <= 8'd0;
+                end else if (tcam_valid && tcam_hit && (tcam_op == `OP_DROP)) begin
+                    r_out_phv[`PHV_DROP]        <= 1'b1;
+                    r_out_phv[`PHV_EGRESS +: 8] <= 8'd0;
+                end else if (tcam_valid && tcam_hit && (tcam_op == `OP_OFFLOAD)) begin
+                    r_out_phv[`PHV_OFFLOAD +: 2] <= r_tap[`PHV_OFFLOAD +: 2] | tcam_offload;
                 end
             end
+            assert(out_valid == r_out_valid);
+            if (out_valid)
+                assert(out_phv == r_out_phv);
         end
     end
 endmodule
