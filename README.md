@@ -105,7 +105,7 @@ Adapted from MIT [`hdl-tools/digital-chip-design-agents`](https://github.com/hdl
 
 ## Roadmap
 
-Development ideas with feasibility, risks, and verification plans live in [docs/roadmap.md](docs/roadmap.md). Current priorities: (1) flash and validate the two ULX3S-85F `.bit` files on a real board, (2) run the new CI regression gate (`.github/workflows/ci.yml`) on GitHub and record the workflow link, (3) close SKY130A `FR-V5-002` and attempt full-chip GDS with `16 × 1 KB` SRAM macros, (4) try a `u_tcam` stage split for ECP5-85F headroom above `55.73 MHz`, (5) add QinQ forwarding with P4 parity, then (6) L2 FCS-32, `32`-entry LPM, and 1-beat throughput profiling. Explicit non-goals (`250 MHz` on ECP5, SerDes, PCIe, cipher/AI engines, VOQ/WFQ, IPv6/VXLAN) stay out of scope.
+Development ideas with feasibility, risks, and verification plans live in [docs/roadmap.md](docs/roadmap.md). Current priorities: (1) flash and validate the two ULX3S-85F `.bit` files on a real board, (2) CI regression gate is active on GitHub (PR #5 runs passed), (3) close SKY130A `FR-V5-002` and attempt full-chip GDS with `16 × 1 KB` SRAM macros, (4) try a `u_tcam` stage split for ECP5-85F headroom above `55.73 MHz`, (5) add QinQ forwarding with P4 parity, then (6) L2 FCS-32, `32`-entry LPM, and 1-beat throughput profiling. Explicit non-goals (`250 MHz` on ECP5, SerDes, PCIe, cipher/AI engines, VOQ/WFQ, IPv6/VXLAN) stay out of scope.
 
 ---
 
@@ -181,7 +181,7 @@ librelane --manual-pdk --pdk-root /pdk --pdk sky130A --run-tag v5_sky130 --overw
 | P4 BMv2 (`802.1Q` parity) | Docker `p4lang/p4c:latest` (`p4c 1.2.5.20`, `simple_switch 1.15.9`) | **PASS (16/16)** | `9/9` fwd byte-exact (incl. `VLAN1/VLAN2`), `7/7` drops suppressed (incl. QinQ `0x8100`/`0x88A8`, VLAN-ARP), `errors=0`; native host `p4c` `MISSING` |
 | SKY130A `.gds` | `LibreLane 2.4.2` (`sky130A`) | **NOT RE-RUN** | Not re-run in `v6c–v8`; `v5_sky130` results retained (`FR-V5-002` open) |
 | Docs & web sync (2027-01-01) | `check_no_comments.py` | **PASS** | `41` files, `0` violations; HDL tools `MISSING` on this host, so no new hardware run (report Section 17) |
-| CI regression gate (`.github/workflows/ci.yml`, 2027-01-01) | GitHub Actions `ubuntu-24.04` + `p4lang/p4c:latest`; local dry run | **PASS (local) / NOT RUN (hosted)** | Local 2027-01-01: no-comment `41/0`, lint exit `0` (`iverilog 14.0` + `verilator 5.020`), formal `7/7`, sim `109/109`, vectors `9/9` `errors=0`; P4 BMv2 `p4c`/`simple_switch` `MISSING` on this host, so the P4 job did not run locally (report Section 18) |
+| CI regression gate (`.github/workflows/ci.yml`, 2027-01-01) | GitHub Actions `ubuntu-24.04` + `p4lang/p4c:latest` | **PASS** | PR #5 runs `53075934789` and `53075926749`: both `verify` and `p4` jobs green. Local dry run: no-comment `41/0`, lint exit `0` (`iverilog 14.0` + `verilator 5.020`), formal `7/7`, sim `109/109`, vectors `9/9` `errors=0`; P4 `MISSING` on the local host only (report Section 18) |
 
 ---
 

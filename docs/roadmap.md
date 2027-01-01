@@ -22,9 +22,9 @@ On 2027-01-01 the documentation host had **no** HDL tools (`iverilog`, `verilato
 | # | Idea | Priority | Feasibility | Main Risk |
 | ---: | :--- | :--- | :--- | :--- |
 | 1 | Flash and validate the two ULX3S-85F `.bit` files on real hardware | Now | High | Board/USB issues; no automatic capture |
-| 2 | CI regression gate for lint, formal, simulation, vectors, and P4 | Now (added) | High | P&R too slow for a hosted CI runner; hosted run pending |
+| 2 | CI regression gate for lint, formal, simulation, vectors, and P4 | Done | High | P&R too slow for a hosted CI runner |
 | 3 | Close SKY130A `FR-V5-002` (antenna + DRVs) and build full-chip GDS with SRAM macros | Next | Medium | Macro wrapper work; host RAM and license-free tool runtime |
-| 4 | Push ECP5-85F `clk` past `55.73 MHz` by splitting the `u_tcam` stage | Next | Medium | Routing-dominated path; gain is not guaranteed |
+| 4 | Push ECP5-85F `clk` past `55.73 MHz` by splitting the `u_tcam` stage | Tried (not adopted) | Medium | Split passed `55.73 MHz` on all 3 seeds but same-toolchain baseline also faster; reverted |
 | 5 | QinQ (double 802.1Q) forwarding with P4 parity | Next | Medium | Wider PHV/DESC and parser/deparser timing |
 | 6 | L2 FCS-32 check on store-and-forward commit | Later | Medium | Full-frame CRC timing and error semantics |
 | 7 | LPM table `16 → 32` entries | Later | Medium | Extra registers and comparator area |
@@ -39,13 +39,13 @@ On 2027-01-01 the documentation host had **no** HDL tools (`iverilog`, `verilato
 - **Challenges & risks:** The boards and flash tool are outside the cloud VM. A charge-only USB cable, a 12F/25F board, or an old SPI flash image can confuse the result. `clk_50 = 50.15 MHz` on the self-test `.bit` has only `+0.15 MHz` margin; the soak `.bit` has `+6.58 MHz`.
 - **Verification plan:** Follow the checklist sections 1–7 (self-test) and 8 (soak). PASS requires: flash tool success, `led[1]` steady ON (PLL lock), `led[0]` blinking, UART status lines once per second, and `drop = crc + abort` within in-flight tolerance. Save outputs and photos under `reports/`.
 
-### Idea 2 — CI Regression Gate (Added 2027-01-01; hosted run pending)
+### Idea 2 — CI Regression Gate (Done 2027-01-01)
 
 - **What:** A hosted CI workflow (`.github/workflows/ci.yml`) runs on `push`, `pull_request`, and `workflow_dispatch`. The `verify` job runs `make env` (with `V6B_TOOLS=""`), `scripts/check_no_comments.py .`, `make lint` (`iverilog -g2005 -Wall` and `verilator --lint-only`), `make formal` (`7` Z3 proofs), `make sim` (`109` checks), `scripts/gen_test_vectors.py`, and uploads `build/test_vectors.json`. The `p4` job pulls `p4lang/p4c:latest` and runs `scripts/run_bmv2_check.py`, then uploads `build/bmv2/bmv2_summary.json`. Full `nextpnr-ecp5` P&R stays out of hosted CI because one run takes about `278 s` and routing seeds are fragile.
 - **Feasibility:** High. All tools are open source. Ubuntu apt provides `iverilog`, `verilator`, `yosys`, `z3`, `python3-scapy`; the P4 container is public. Full P&R can run on a self-hosted runner or a release job.
 - **Challenges & risks:** Tool versions on the runner must match the expected behavior (for example `yosys 0.33` `LSR_LUT4` merging); Verilator `5.055` adds a `SYNCASYNCNET` warning on `rtl/rst_sync.v` that Ubuntu 24.04 apt `5.020` does not emit. A cached P4 image is about `4.24 GB` on disk.
 - **Local dry-run evidence (2027-01-01, report Section 18):** `gen_test_vectors.py` bug fixed (`Dot1Q(vlan=vlan_tci)` in Scapy cross-check); `check_no_comments.py .` `41/0`; `make lint` exit `0` (`iverilog 14.0` + `verilator 5.020`); `make formal` `7/7`; `make sim` `109/109`; vectors `9/9` `errors=0`. The `p4` job could not run locally because `p4c`, `simple_switch`, and `docker` are absent on this host (`udocker` pull worked but `run` timed out and `create` hit a cloud resource limit).
-- **Verification plan (remaining):** Push a branch and confirm both jobs are green on GitHub Actions; then break one check on purpose (for example add a comment to a Verilog file) and confirm the job fails. Record the workflow run link in the report.
+- **Hosted verification:** PR #5 (`92525fc`) push run `53075934789` and pull-request run `53075926749` both completed with the `verify` and `p4` jobs green. Not yet done: an intentional break test to confirm a failing job blocks the PR.
 
 ### Idea 3 — SKY130A Closure (`FR-V5-002`) and Full-Chip GDS (Next)
 
@@ -54,12 +54,11 @@ On 2027-01-01 the documentation host had **no** HDL tools (`iverilog`, `verilato
 - **Challenges & risks:** Flat std-cell mapping of `131,072` bits exceeded the `15 GB` RAM host earlier; the full-chip run needs a host with `>= 32 GB` RAM and a long LibreLane runtime. A macro wrapper changes the buffer read path, so RTL simulation and formal proofs must be re-run on the FPGA branch and a macro-aware testbench is needed for the ASIC branch. `max_slew`/`max_fanout`/`max_cap` DRVs are still non-zero.
 - **Verification plan:** LibreLane metrics must show `antenna__violating__nets = 0`, Route/Magic/KLayout DRC = `0`, Netgen LVS = `0`, OpenSTA setup/hold WNS `>= 0` at `50 MHz`, and `0` DRVs. RTL side: `make sim`, `make formal`, `make verify-hdl` unchanged on the default branch.
 
-### Idea 4 — ECP5-85F Headroom Above `55.73 MHz` (Next)
+### Idea 4 — ECP5-85F Headroom Above `55.73 MHz` (Tried 2027-01-01; not adopted)
 
-- **What:** Register-split the current `clk` critical path `u_tcam.l2_bank_hit → u_tcam.offload_o` (`17.944 ns`, only `3.404 ns` logic, `14.540 ns` routing). The TCAM priority tree already has stages `s0 → l1 → l2 → l3`; adding one pipeline register between `l2` and the final select raises `TCAM_LATENCY` from `5` to `6` and `T1` from `17` to `18` cycles.
-- **Feasibility:** Medium. Per-period math: `55.73 MHz` is `17.944 ns`; `75 MHz` needs `<= 13.33 ns` per period, `100 MHz` needs `<= 10.0 ns`. Splitting one stage removes part of the `14.540 ns` routing, but the new register boundary adds its own clock-to-out and setup. No gain is guaranteed until `nextpnr-ecp5` measures it.
-- **Challenges & risks:** Costs `+1` cycle latency and extra FFs; every consumer of `TCAM_LATENCY` must change (`netcore_pkg.vh`, `tb_tcam_banked.v`, `tb_stage1_acl.v`, `tb_netcore_x1_core.v`/`tb_netcore_x1_top.v`, `formal/formal_stage1_acl.v`, `scripts/run_formal.py`). Routing congestion may move the critical path to another net, as happened in v5 → v6c → v7b → v8.
-- **Verification plan:** Run `make sim` (expected `T1 = 18`), `make formal` (`formal_stage1_acl` depth updated), `make lint`, `make synth-ecp5`, then `nextpnr-ecp5` with at least three seeds (`seed=1/2/3`, `alpha=0.25`) and record every run, including failures. Claim a new Fmax only from a `PASS` `Max frequency` line with `0 warn / 0 err`.
+- **What:** Register-split the `u_tcam` stage `l2 → l3` by adding `l3_hit/l3_phys/l3_valid` registers, raising `TCAM_LATENCY` from `5` to `6` and `T1` from `17` to `18` cycles.
+- **Result (2027-01-01, report Section 19):** Sim `109/109`, formal `7/7`, lint exit `0`; synthesis `42,591` cells vs baseline `43,872` with the same toolchain. With `nextpnr-ecp5 0.11.1` (`alpha=0.25`), split seeds `1/2/3` gave `clk = 59.56 / 60.00 / 67.28 MHz` (all PASS), while same-toolchain v8 baseline gave `65.35 / 55.36 / 59.49 MHz`; `cfg_clk` regressed to `80.39–125.14 MHz` and seed 1 was slower. The RTL change was reverted; v8 stays the checked-in design.
+- **Lesson:** The old `55.73 MHz` baseline was measured with `yosys 0.33` + `nextpnr 0.6`. With `yosys 0.72+162` + `nextpnr-ecp5 0.11.1`, the baseline already reaches `65.35 MHz` on seed 1 and `u_tcam` is no longer the critical path, so future Fmax work must first fix the toolchain and target the new `u_buf`/`m_tready → desc_mem` paths.
 
 ### Idea 5 — QinQ (Double 802.1Q) Forwarding with P4 Parity (Next)
 

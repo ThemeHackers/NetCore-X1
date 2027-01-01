@@ -307,6 +307,35 @@ Local dry run on the 2027-01-01 host (no root and no Docker; tools from download
 | Test vectors | `python3` + Scapy `2.8.0` | **PASS** | `9/9` cases `scapy=True`, `errors=0`, `build/test_vectors.json` written, exit `0` |
 | P4 BMv2 | Docker `p4lang/p4c:latest` (CI only) | **NOT RUN LOCALLY** | `p4c`, `simple_switch`, `docker` are `MISSING` on this host; `udocker` pull succeeded but container run timed out and `udocker create` hit a cloud resource limit. The `p4` job stays defined for GitHub Actions; no local P4 result is claimed |
 
-- **Hosted workflow:** not executed yet (no push/run link). The `p4` job and the apt-installed tool versions remain unverified on GitHub Actions.
+- **Hosted workflow:** passed on PR #5 (`92525fc`): push run `53075934789` and pull-request run `53075926749` both completed with `verify` and `p4` jobs green.
 - **Verilator 5.055 note:** `SYNCASYNCNET` on `sync_q` in `rtl/rst_sync.v` is a new warning in newer Verilator; no `lint_off` pragma was added. CI pins the Ubuntu 24.04 apt package (`5.020`), which passes with `0` warnings.
+
+## 19. `u_tcam` Stage-Split Experiment (2027-01-01, not adopted)
+
+Tried the Idea 4 split: registered `l3_hit`/`l3_phys`/`l3_valid` inside `tcam_acl_lookup.v`, raised `TCAM_LATENCY` `5 → 6`, added `dly4`/`w4` to `netcore_ma_stage1_acl.v`, and updated the TB/formal latency expectations (`T1 17 → 18`). Tools: `iverilog 14.0`, `verilator 5.020`, `yosys 0.72+162`, `nextpnr-ecp5 0.11.1-263`, `ecppack 1.4-94`, `z3 4.15.5` (the old v8 `55.73 MHz` baseline used `yosys 0.33` + `nextpnr-ecp5 0.6`, so both branches were also rebuilt with the new toolchain for a fair comparison).
+
+- **Simulation:** `109/109` PASS, `T1 = 18` cycles, `beats=748 drops=9 aborts=3`; BENCH1 `0.7196` beat/cycle (`1423` cycles), BENCH2 `0.2483` pkt/cycle (`12.415 Mpps` @ 50 MHz), BENCH3 `141` in/out `0` drops.
+- **Formal:** `7/7` PASS (`formal_stage1_acl` depth updated to `TCAM_LATENCY=6`). **Lint:** exit `0` (`0` warnings). **No-comment:** `41` files, `0` violations.
+- **Synthesis (`ecp5_timing_wrap`, Yosys `0.72+162`):** split wrapper `42,591` cells (`16,862 LUT4`, `23,778 TRELLIS_FF`, `345 CCU2C`, `245 L6MUX21`, `1,267 PFUMX`, `66 DPR16X4`, `15 DP16KD`, `498.07 MB` peak, hash `cb7e7b1da0`); v8 baseline with the same toolchain `43,872` cells (`17,538 LUT4`, `23,592 TRELLIS_FF`, `333 CCU2C`, `573 L6MUX21`, `1,742 PFUMX`, `66 DPR16X4`, `15 DP16KD`, `513.32 MB` peak, hash `254058d908`).
+- **Place and route (`nextpnr-ecp5 0.11.1-263`, `router2`, `alpha=0.25`, `--freq 50 --timing-allow-fail`):**
+
+| Seed | v8 baseline `clk` / `cfg_clk` (MHz) | Split `clk` / `cfg_clk` (MHz) | Split router2 | Split result |
+| ---: | :--- | :--- | :--- | :--- |
+| 1 | `65.35` / `134.12` | `59.56` / `80.39` | `18` iters, `493,398` wires, `101.64 s`, checksum `0x525c7302` | PASS |
+| 2 | `55.36` / `155.84` | `60.00` / `87.34` | `19` iters, `491,967` wires, `83.07 s`, checksum `0x8ab5cf08` | PASS |
+| 3 | `59.49` / `132.91` | `67.28` / `125.14` | `21` iters, `486,222` wires, `80.92 s`, checksum `0xd8a85309` | PASS |
+
+- **Bitstream:** `build/netcore_x1_v9_split_s3_ecp5_85f.bit` (`715,198 B`, `ecppack` exit `0`, seed `3`).
+- **Critical path:** under the new toolchain, neither baseline nor split has `u_tcam` in `cp0`; baseline paths are `u_buf.len_keep_mem` / `u_buf.beat_mem`, and split paths are `u_buf.beat_mem` / `len_keep_mem` / `m_tready_i → desc_mem`. All three split seeds pass `50 MHz` and exceed `55.73 MHz`, but the same-toolchain baseline reaches `65.35 MHz` on seed 1 and has higher `cfg_clk` on every seed.
+- **Decision:** clk median improves slightly (`60.00` vs `59.49 MHz`), mean `62.28` vs `60.07 MHz`, max `67.28` vs `65.35 MHz`; however seed 1 regresses (`59.56` vs `65.35`), `cfg_clk` drops to `80.39–125.14 MHz` (still PASS at 50 MHz), and latency increases by one cycle (`T1 17 → 18`). The gain is not consistent enough to attribute to the split (toolchain change alone lifts the old `55.73 MHz` baseline). The RTL/TB/formal changes were **reverted**; v8 remains the checked-in design.
+
+## 20. Deep Verification Phase 1 (L1 Formal Upgrade, 2027-01-01)
+
+Started Phase 1 of the deep test plan. Non-`FORMAL` RTL was not changed; only `ifdef FORMAL` property blocks in `rtl/pkt_buffer_ctrl.v` and `rtl/cdc_async_fifo.v` were extended.
+
+- **Formal harnesses:** rewrote `formal_pkt_buffer.v` (allocation/free shadow tracking, FIFO head order, commit/err metadata, full/write block), `formal_cdc_fifo.v` (two independent clocks via `clk2fflogic`, golden data scoreboard, occupancy <= `8`, no read when empty), `formal_lpm_mask.v` (all `16` entries, longest-prefix tie-break, config write versus lookup snapshot), `formal_parser_512b.v` (full accepted/drop field checks), and `formal_stage1_acl.v` (full reference PHV for drop, egress, forward and offload masks). Added `formal_tcam_acl.v` (priority tree, mask match, shadow selection) and `formal_deparser.v` (header patch, VLAN `+4 B` offset, keep/last, pop count, drop/abort/done pulses). `scripts/run_formal.py` now selects `clk2fflogic` for multi-clock targets, adds the two new targets, and prints the mode per target.
+- **Environment (current host):** `iverilog 14.0`, `vvp`, `verilator 5.020` wrapper for lint (`5.055` in OSS suite reports `SYNCASYNCNET` on `rst_sync`), `yosys 0.72+162`, `yosys-smtbmc`, `z3 4.15.5`, `python 3.12.3`, `scapy 2.8.0`; `p4c`/`simple_switch` `MISSING`.
+- **Checks executed:** no-comment `43` files `0` violations; `make lint` exit `0`; `make sim` `109/109` PASS with `T1=17`, `beats=748 drops=9 aborts=3 tx_pkts=50`; `scripts/run_formal.py` **PASS 9/9** BMC (`parser d=4`, `lpm d=6`, `pkt_buffer d=8`, `stage1 d=10`, `stage2 d=8`, `tcam d=5`, `deparser d=6`, `cdc d=12` multiclock, `rst d=12`), exit `0`.
+- **Solver limits found:** `formal_pkt_buffer` passes at depth `8` in about `4 s`; depth `10+` exceeded the short test budget with the new shadow/FIFO assertions, so it stays at depth `8` (down from the old vacuous `d=20`). `formal_tcam_acl` and `formal_deparser` pass at depth `5`/`6` (`~13 s`/`~24 s`); deeper runs exceeded the budget. These are BMC results only.
+- **Not done yet in this phase:** induction/cover mode and JSON summary (L2), fuzz generator and scoreboard (L3), coverage/mutation (L4), RTL-versus-P4 differential (L5), post-synthesis/netlist simulation and multi-seed STA (L6), long soak (L7), `formal_core_slots` harness, D1–D7. No synthesis, nextpnr, P4, vector, or board test was re-run in this phase.
 
