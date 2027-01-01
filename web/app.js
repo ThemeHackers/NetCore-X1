@@ -25,6 +25,17 @@ const FPGA_METRICS = [
   { label: "Peak RAM (MB)", before: 4045.76, after: 794.21, max: 4500, delta: "−80.4%" }
 ];
 
+const ROADMAP = [
+  { n: 1, idea: "Flash v8 and soak bitstreams on a real ULX3S-85F", title: "Hardware bring-up (v8 + soak .bit)", phase: "NOW", kind: "ok", feasibility: "High", risk: "Board/USB/flash-tool issues; no automatic capture", verify: "Checklist Sections 1–8: PLL lock LED, heartbeat LED, UART SOAK rx=... line once/s, drop = crc + abort within in-flight tolerance" },
+  { n: 2, idea: "CI regression gate", title: "Lint + formal + sim + vectors + P4 on every push", phase: "DONE (local) / RUN PENDING", kind: "ok", feasibility: "High", risk: "Hosted runner tool versions may change synthesis counts; P4 image is ~4.24 GB; P4 job not run locally (no Docker/p4c)", verify: "Workflow .github/workflows/ci.yml: check_no_comments, iverilog/verilator lint, run_formal.py 7/7, make sim 109/109, gen_test_vectors.py 9/9, run_bmv2_check.py; local dry run 2027-01-01 PASS for verify gates; break one check on GitHub to prove failure" },
+  { n: 3, idea: "Close SKY130A FR-V5-002 + full-chip GDS", title: "2/2 LPM antenna to 0, DRVs, and 16× 1 KB SRAM macros", phase: "NEXT", kind: "warn", feasibility: "Medium", risk: "Macro wrapper needs 1-cycle SRAM; full-chip needs ≥32 GB RAM host; DRVs still non-zero", verify: "LibreLane metrics: antenna 0, DRC 0, LVS 0, OpenSTA WNS ≥ 0 @50 MHz, 0 DRVs; RTL/formal unchanged on default branch" },
+  { n: 4, idea: "ECP5-85F headroom above 55.73 MHz", title: "Register-split u_tcam.l2_bank_hit → offload_o", phase: "NEXT", kind: "warn", feasibility: "Medium", risk: "Routing-dominated path (14.54 ns); +1 cycle T1 17→18, +FFs; gain not guaranteed", verify: "Update TCAM_LATENCY=6 across RTL/TB/formal, run sim + Z3 + synth + nextpnr-ecp5 at seed 1/2/3 and keep only measured PASS" },
+  { n: 5, idea: "QinQ (double 802.1Q) forwarding", title: "S-tag + C-tag parse/patch with P4 parity", phase: "NEXT", kind: "warn", feasibility: "Medium", risk: "Wider PHV/DESC (~+34b each) and delay FFs (+238); parser/deparser timing risk", verify: "Parser/top VLAN2 tests at +8 B, drop rules for malformed tags, BMv2 byte-exact cases, parser formal, synth + STA" },
+  { n: 6, idea: "L2 FCS-32 check at commit", title: "IEEE 802.3 CRC-32 over every beat before forward", phase: "LATER", kind: "warn", feasibility: "Medium", risk: "FCS is in last beat; new drop source in drop-lock; soak frames need FCS or config gate", verify: "Known CRC vectors (123456789 → 0xCBF43926), Scapy good/bad FCS, tb_top drop-lock, formal_pkt_buffer, synth + STA" },
+  { n: 7, idea: "LPM table 16 → 32 entries", title: "Double LPM size and widen CMD index field", phase: "LATER", kind: "warn", feasibility: "Medium", risk: "≈+752 bits + tree; CMD index is 4b so CMD_W/CDC width changes", verify: "Update stage2/top tests, formal_lpm_mask, CMD decode, P4 ipv4_lpm size, Scapy vectors, synth + STA" },
+  { n: 8, idea: "Profile 1-beat 64B throughput", title: "Explain 0.2484 pkt/cycle before promising line rate", phase: "LATER", kind: "warn", feasibility: "Unknown", risk: "Single 1W1R BRAM port and per-packet FSM; 50 MHz board clock caps 50 Mpps even with zero stalls", verify: "Add stall-cause counters to a testbench, rerun BENCH1–3, keep 109 checks passing and prove no STA regression" }
+];
+
 const SEARCH_INDEX = [
   { title: "Silicon Die X-Ray (Scroll Cutaway)", desc: "Scroll-animated package peel-away, 15 DP16KD BRAM, 2-stg CSA parser, shadow TCAM & GDS", href: "#chip-xray" },
   { title: "Concept & Engineering Philosophy", desc: "100GbE 148.81 Mpps math, split CMD + barrel LPM, design_state.json v1.5", href: "#concept" },
@@ -38,10 +49,12 @@ const SEARCH_INDEX = [
   { title: "RFC 1624 Checksum Calculator", desc: "T8 edges 0xFEFF, 0xFFFF, 0x0000 verified vs RFC 791", href: "#csumDemo" },
   { title: "ECP5-85F (.bit) & SKY130A (.gds)", desc: "8-stage evolution, 755 KB .bit, cfg 150.69 MHz, Parser 0 ANT .gds", href: "#fpga" },
   { title: "CDC Command Word Encoder", desc: "126-bit async FIFO format with explicit valid bit [123]", href: "#cdcDemo" },
-  { title: "Current Proof Matrix (2026-12-30 v8)", desc: "109 sim checks, 7/7 Z3 BMC, .bit + SKY130A .gds (Parser 0 ANT)", href: "#verification" },
+  { title: "Current Proof Matrix (2026-12-30/31 v8)", desc: "109 sim checks, 7/7 Z3 BMC, .bit + ULX3S board/soak builds, SKY130A .gds", href: "#verification" },
   { title: "Evolution Table", desc: "3c41ec4 vs BRAM v1 through v6c, v7b and Hardened v8", href: "#verification", tab: ["verifyTabs", "old"] },
   { title: "BMv2 Packet-Level Trace", desc: "Docker p4lang/p4c:latest 16/16 PASS incl. 802.1Q VLAN and QinQ drops", href: "#verification", tab: ["verifyTabs", "bmv2"] },
-  { title: "Not Implemented / Out of Scope", desc: "No 5 nm / 800G / SerDes / AES-GCM / CMS / full-chip SRAM .gds", href: "#verification", tab: ["verifyTabs", "oos"] }
+  { title: "Not Implemented / Out of Scope", desc: "No 5 nm / 800G / SerDes / AES-GCM / CMS / full-chip SRAM .gds", href: "#verification", tab: ["verifyTabs", "oos"] },
+  { title: "Development Roadmap & Ideas", desc: "Board bring-up, CI gate, SKY130A closure, ECP5 headroom, QinQ, FCS-32, LPM-32, throughput profiling", href: "#roadmap" },
+  { title: "Roadmap Feasibility Table", desc: "Priority, feasibility, risks, and verification plan for 8 ideas (docs/roadmap.md)", href: "#roadmap" }
 ];
 
 const NODE_ICONS = {
@@ -234,6 +247,24 @@ function parseIpv4(str) {
 
 function hex4(v) {
   return "0x" + (v & 0xFFFF).toString(16).toUpperCase().padStart(4, "0");
+}
+
+function renderRoadmap() {
+  const panel = document.getElementById("roadmapPanel");
+  if (!panel) return;
+  panel.innerHTML = `<div class="data-table-wrap"><table class="data-table">
+    <thead><tr><th>#</th><th>Idea</th><th>Priority</th><th>Feasibility</th><th>Challenges &amp; Risks</th><th>Verification Plan</th></tr></thead>
+    <tbody>
+      ${ROADMAP.map(r => `<tr>
+        <td class="mono">${r.n}</td>
+        <td><strong>${r.title}</strong><br><span class="card-desc">${r.idea}</span></td>
+        <td><span class="badge badge-${r.kind}">${r.phase}</span></td>
+        <td class="mono">${r.feasibility}</td>
+        <td>${r.risk}</td>
+        <td>${r.verify}</td>
+      </tr>`).join("")}
+    </tbody></table></div>
+    <p class="card-desc" style="margin-top:0.75rem;">Full text with math, file references, and explicit non-goals: <code>docs/roadmap.md</code>. Suggested order: Ideas 1 → 2 → 3a → 3b → 4 → 5 → 8, then 6 / 7 based on measured bottlenecks.</p>`;
 }
 
 function initMarquee() {
@@ -987,13 +1018,14 @@ function renderFpgaTab(key) {
         <tr><td>ECP5 Bitstream (.bit)</td><td class="mono">—</td><td class="mono">—</td><td class="mono">764 KB / 765 KB</td><td class="mono">762 / 837 / 841 KB</td><td class="mono"><strong>755 KB (772,618 B)</strong></td></tr>
       </tbody></table></div>`;
   } else if (key === "pnr") {
-    panel.innerHTML = `<div class="metric-row" id="pnrMetrics">
+    panel.innerHTML = `    <div class="metric-row" id="pnrMetrics">
       <div class="metric-box"><span class="metric-label">ECP5-85F .bit</span><span class="metric-val">755 KB</span><span class="metric-note">45,267 wrap cells · 0x93446f62</span></div>
       <div class="metric-box"><span class="metric-label">Route (router2, s3 a25)</span><span class="metric-val">69 iters</span><span class="metric-note">543,577 wires · 0 ov · 277.50s</span></div>
       <div class="metric-box"><span class="metric-label">Post-Route cfg / clk</span><span class="metric-val">150.69 / 55.73</span><span class="metric-note">MHz: cfg PASS · clk PASS</span></div>
-      <div class="metric-box"><span class="metric-label">SKY130A Block .gds</span><span class="metric-val">Parser 0 ANT</span><span class="metric-note">0 DRC · 0 LVS · 0 setup vio @50</span></div>
+      <div class="metric-box"><span class="metric-label">ULX3S-85F board .bit</span><span class="metric-val">700 KB</span><span class="metric-note">clk_100 126.10 / clk_50 50.15 MHz PASS</span></div>
     </div>
     <p class="card-desc"><strong>v8 timing closure (<code>FR-V8-001</code> fixed):</strong> FWFT DPRAM <code>desc_mem</code> (<code>34 DPR16X4</code> + <code>136b</code> <code>desc_head_q</code>) cut core cells <code>47,667 → 44,238</code> and wrap cells <code>58,679 → 45,267</code>. <code>nextpnr-ecp5 0.6</code> <code>router2</code> (<code>seed=3, alpha=0.25</code>, <code>0 warn / 0 err</code>) closed <strong><code>clk = 55.73 MHz</code></strong> (<code>+2.056 ns</code> slack) and <strong><code>cfg_clk = 150.69 MHz</code></strong> (<code>+13.364 ns</code> slack). Next path is <code>u_tcam.l2_bank_hit → offload_o</code> (<code>17.944 ns</code>, <code>3.404 ns</code> logic).</p>
+    <p class="card-desc"><strong>Board &amp; soak builds (OSS CAD Suite 2026-12-30):</strong> <code>make ulx3s-v8</code> <code>41,427</code> cells, <code>29</code> iters, <code>0</code> ov, <code>700 KB</code> <code>.bit</code>, <code>clk_100 = 126.10</code> / <code>clk_50 = 50.15 MHz</code> PASS. <code>make ulx3s-v8-soak</code> <code>36,536</code> cells, <code>23</code> iters, <code>0</code> ov, <code>642 KB</code> <code>.bit</code>, <code>clk_100 = 118.18</code> / <code>clk_50 = 56.58 MHz</code> PASS, UART status at <code>115200 8N1</code>. Neither <code>.bit</code> is flashed on hardware yet; test steps are in <code>docs/board_test_checklist.md</code>.</p>
     <div class="data-table-wrap" style="margin-top:0.75rem;"><table class="data-table">
       <thead><tr><th>SKY130A Block (v5_sky130)</th><th>.gds Size</th><th>Die (µm) / Cells</th><th>DRC / LVS</th><th>WNS @50 MHz (SS)</th><th>Antenna / Power</th></tr></thead>
       <tbody>
@@ -1088,30 +1120,32 @@ function renderVerifyTab(key) {
   const panel = document.getElementById("verifyPanel");
   if (key === "current") {
     panel.innerHTML = `<div class="data-table-wrap"><table class="data-table">
-      <thead><tr><th>Check / Tool (2026-12-30 v8)</th><th>Status</th><th>Measured Result</th></tr></thead>
+      <thead><tr><th>Check / Tool (2026-12-30/31 v8)</th><th>Status</th><th>Measured Result</th></tr></thead>
       <tbody>
         <tr><td>No-comment policy</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">41 code files, 0 violations</td></tr>
         <tr><td>iverilog 12.0 &amp; Verilator 5.020</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">0 warnings, 0 errors, 0 lint_off pragmas</td></tr>
         <tr><td>Yosys 0.33 check -assert</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">3,463 RTL cells, 246.54 MB, hash 0251efbbbb</td></tr>
         <tr><td>Yosys synth_ecp5 + merge_ecp5_lsr</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">17,941 LUT4, 22,777 FF, 487 CCU2C, 794.21 MB</td></tr>
         <tr><td>nextpnr-ecp5 0.6 + ecppack (.bit)</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">0 ov / 0 warn (69 iters, s3 a25): cfg 150.69 / clk 55.73 MHz · 755 KB .bit</td></tr>
-        <tr><td>ULX3S-85F board v8 (nextpnr 0.11.1)</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">seed 2 / alpha 0.25, 29 iters, 0 ov: clk_100 126.10 / clk_50 50.15 MHz PASS · 700 KB .bit</td></tr>
+        <tr><td>ULX3S-85F board v8 (nextpnr 0.11.1)</td><td><span class="badge badge-ok">PASS (build)</span></td><td class="mono">seed 2 / alpha 0.25, 29 iters, 0 ov: clk_100 126.10 / clk_50 50.15 MHz PASS · 700 KB .bit; not flashed on hardware yet</td></tr>
+        <tr><td>ULX3S-85F soak wrapper</td><td><span class="badge badge-ok">PASS (build)</span></td><td class="mono">23 iters, 0 ov: clk_100 118.18 / clk_50 56.58 MHz PASS · 642 KB .bit; sanity sim rx=2961 tx=2888 drop=58 abort=12 crc=46</td></tr>
         <tr><td>LibreLane 2.4.2 SKY130A (.gds)</td><td><span class="badge badge-ok">2 BLOCKS</span></td><td class="mono">parser (11.2 MB, 0 ANT) &amp; lpm (20.4 MB, 2 ANT): 0 DRC, 0 LVS</td></tr>
         <tr><td>Formal BMC (Z3 4.8.12 --unroll)</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">7/7 (incl. formal_lpm_mask d=7 &amp; parser d=4)</td></tr>
-        <tr><td>Simulation (6 suites, 41 in top)</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">109 PASS (lat=17, beats=748, drops=9, aborts=3; BENCH 0.7201 beat/cyc, 64B 0.2484 pkt/cyc, 0 drop under low m_tready)</td></tr>
-        <tr><td>Scapy 2.5.0 vector cross-check</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">7/7 exact byte match, errors=0</td></tr>
+        <tr><td>Simulation (6 suites, 44 in top)</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">109 PASS (lat=17, beats=748, drops=9, aborts=3; BENCH 0.7201 beat/cyc, 64B 0.2484 pkt/cyc = 12.421 Mpps @50 MHz, 0 drop under low m_tready)</td></tr>
+        <tr><td>Scapy 2.8.0 vector cross-check</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">9/9 exact byte match (incl. 2 VLAN), errors=0</td></tr>
         <tr><td>p4c 1.2.5.20 / BMv2 1.15.9</td><td><span class="badge badge-ok">PASS</span></td><td class="mono">Docker p4lang/p4c:latest: 16/16 PASS (9 fwd, 7 drops, errors=0); native p4c MISSING</td></tr>
       </tbody></table></div>`;
   } else if (key === "old") {
     panel.innerHTML = `<div class="data-table-wrap"><table class="data-table">
       <thead><tr><th>Area</th><th>3c41ec4 / v1</th><th>v2 / v3</th><th>Hardened v4</th><th>v5 (2026-12-30)</th><th>Hardened v8 (2026-12-30)</th></tr></thead>
       <tbody>
-        <tr><td>Sim checks</td><td>104 / 88</td><td>96 / 105</td><td>106</td><td>106 (T1=16 cyc)</td><td><strong>106 (T1=17 cyc, 6 suites)</strong></td></tr>
+        <tr><td>Sim checks</td><td>104 / 88</td><td>96 / 105</td><td>106</td><td>106 (T1=16 cyc)</td><td><strong>109 (T1=17 cyc, 6 suites, BENCH1–3)</strong></td></tr>
         <tr><td>Core ECP5 cells</td><td>bad_alloc / 58,660</td><td>47,814 / 44,803</td><td>44,138 (668 CCU2C)</td><td>43,638 (524 CCU2C, 771 MB)</td><td><strong>44,238 (487 CCU2C, 794 MB)</strong></td></tr>
         <tr><td>nextpnr-ecp5</td><td>Not run / Inc.</td><td>31.4/59.7 · 30.2/151.2</td><td>42.94 / 108.03 (92 it)</td><td>42.05 / 133.49 MHz (71 it)</td><td><strong>55.73 / 150.69 MHz PASS (69 it)</strong></td></tr>
         <tr><td>.bit / .gds</td><td>None</td><td>None / 764 KB</td><td>765 KB + 2 .gds (13/20 ANT)</td><td>762 KB + Parser 0 ANT / LPM 2 ANT</td><td><strong>755 KB + Parser 0 ANT / LPM 2 ANT</strong></td></tr>
         <tr><td>Formal BMC (Z3)</td><td>None / 4/4</td><td>5/5 PASS</td><td>6/6 PASS</td><td>7/7 PASS (+lpm_mask d=7)</td><td><strong>7/7 PASS</strong></td></tr>
         <tr><td>P4 / BMv2</td><td>SKIP / 11/11</td><td>SKIPPED</td><td>SKIPPED</td><td>SKIPPED (native)</td><td><strong>16/16 PASS (Docker, 802.1Q parity)</strong></td></tr>
+        <tr><td>Board .bit</td><td>—</td><td>—</td><td>—</td><td>v6b 720 KB (board)</td><td><strong>700 KB self-test + 642 KB soak, <code>clk_50</code> PASS; not flashed yet</strong></td></tr>
       </tbody></table></div>`;
   } else if (key === "bmv2") {
     panel.innerHTML = `<pre class="code-block">2026-12-30 run: Docker p4lang/p4c:latest (p4c 1.2.5.20, simple_switch 1.15.9, scapy 2.5.0)
@@ -2026,6 +2060,7 @@ function initChipXray() {
 
 initChipXray();
 initMarquee();
+renderRoadmap();
 initTheme();
 initPalette();
 initScrollReveal();

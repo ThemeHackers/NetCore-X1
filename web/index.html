@@ -12,11 +12,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
   <a href="#verification" class="announce">
-    <span>Hardened v8 — 109 sim, 7/7 Z3 BMC, clk 55.73 / cfg 150.69 MHz, 487 CCU2C, ECP5 .bit (755 KB), P4 16/16, SKY130A Parser 0 ANT</span>
+    <span>Hardened v8 — 109 sim, 7/7 Z3 BMC, clk 55.73 / cfg 150.69 MHz, ECP5 .bit (755 KB), ULX3S board + soak .bit, P4 16/16, SKY130A Parser 0 ANT, Roadmap</span>
     <span class="announce-arrow" aria-hidden="true">→</span>
   </a>
 
@@ -41,6 +41,7 @@
           <li><a href="#deep-dive" class="btn-ghost">Deep Dive</a></li>
           <li><a href="#playground" class="btn-ghost">Demos</a></li>
           <li><a href="#verification" class="btn-ghost">Proofs</a></li>
+          <li><a href="#roadmap" class="btn-ghost">Roadmap</a></li>
         </ul>
       </div>
 
@@ -71,6 +72,7 @@
       <a href="#playground">Live Demos</a>
       <a href="#fpga">ECP5 Synth &amp; P&amp;R</a>
       <a href="#verification">Proofs</a>
+      <a href="#roadmap">Development Roadmap</a>
       <button class="btn btn-secondary" id="mobileSearchBtn" type="button">Search documentation (⌘ K)</button>
     </nav>
   </header>
@@ -119,7 +121,7 @@
       </div>
 
       <div class="scroll-mouse" aria-hidden="true"><div class="scroll-dot"></div></div>
-      <div class="hero-count">12 RTL modules · 17-cycle T1 · 109 checks · 7/7 Z3 BMC · ECP5 .bit · SKY130A .gds.</div>
+      <div class="hero-count">12 RTL modules · 17-cycle T1 · 109 checks · 7/7 Z3 BMC · ECP5 + ULX3S board/soak .bit · SKY130A .gds · Roadmap.</div>
     </section>
 
     <section id="chip-xray" class="xray-section" aria-label="Scroll-driven internal chip architecture cutaway">
@@ -344,7 +346,7 @@
         </div>
         <div class="goal-col">
           <span class="goal-k">VERIFIED PARITY</span>
-          <p><strong>109 PASS</strong> across 6 Icarus suites (<code>tb_top=44</code>, <strong><code>7/7 Z3 BMC</code></strong>, <code>Scapy 7/7</code>). P4_16 BMv2 passes <strong><code>16/16</code></strong> via Docker <code>p4lang/p4c:latest</code> (9 byte-exact forwards, 7 drops suppressed, <code>errors=0</code>).</p>
+          <p><strong>109 PASS</strong> across 6 Icarus suites (<code>tb_top=44</code>, <strong><code>7/7 Z3 BMC</code></strong>, <code>Scapy 9/9</code>). P4_16 BMv2 passes <strong><code>16/16</code></strong> via Docker <code>p4lang/p4c:latest</code> (9 byte-exact forwards, 7 drops suppressed, <code>errors=0</code>). CI workflow <code>.github/workflows/ci.yml</code> gates lint, formal, sim, vectors, and P4 (local dry run 2027-01-01: lint/formal/sim/vectors PASS, P4 not run locally).</p>
         </div>
         <div class="goal-col">
           <span class="goal-k">HONEST BOUNDARY</span>
@@ -627,13 +629,13 @@
 
         <article class="demo-stage" id="verification">
           <div class="stage-toolbar">
-            <span class="stage-label">reports/verification_report.md · 2026-12-30 (v8)</span>
+            <span class="stage-label">reports/verification_report.md · 2026-12-30/31 (v8 + board/soak)</span>
             <span class="badge badge-ok">109 PASS · 7/7 Z3</span>
           </div>
           <div class="stage-body">
             <div class="stage-head">
               <h3 class="stage-title">Verification &amp; Proof Matrix</h3>
-              <p class="stage-sub">Honest comparison across <code>3c41ec4</code>, BRAM v1, v2, v3, v4, and 2026-12-30 Hardened v8 — tracked in <code>design_state.json</code> (v1.5) with every number from executed tools.</p>
+              <p class="stage-sub">Honest comparison across <code>3c41ec4</code>, BRAM v1, v2, v3, v4, and 2026-12-30/31 Hardened v8 plus ULX3S board/soak builds — tracked in <code>design_state.json</code> (v1.5) with every number from executed tools. The 2027-01-01 doc/web sync host had no HDL tools and added no new hardware number.</p>
             </div>
             <div class="tabs-list" role="tablist" id="verifyTabs">
               <button class="tab-btn" role="tab" aria-selected="true" data-verify="current">Current Proofs</button>
@@ -645,6 +647,39 @@
           </div>
         </article>
       </div>
+    </section>
+
+    <section id="roadmap" class="band band-ruled">
+      <hgroup class="band-header">
+        <span class="eyebrow">06 · DEVELOPMENT ROADMAP &amp; IDEAS</span>
+        <h2 class="band-h2">Next ideas, with honest feasibility.</h2>
+        <h3 class="band-h3">Each item states feasibility, challenges and risks, and a verification plan (<code>docs/roadmap.md</code>). Nothing here is claimed until its verification plan passes on a real host.</h3>
+      </hgroup>
+
+      <div class="kpi-strip">
+        <div class="kpi-card">
+          <span class="kpi-label">Now</span>
+          <span class="kpi-val">Board + CI</span>
+          <span class="kpi-formula">Flash v8 &amp; soak <code>.bit</code> on ULX3S-85F; CI gate <code>ci.yml</code> added, hosted run pending</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Next</span>
+          <span class="kpi-val">ASIC + Fmax</span>
+          <span class="kpi-formula">Close SKY130A <code>FR-V5-002</code>; try <code>u_tcam</code> stage split; QinQ parity</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Later</span>
+          <span class="kpi-val">FCS · LPM-32</span>
+          <span class="kpi-formula">L2 FCS-32 at commit; LPM 16→32; profile 1-beat throughput</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Not Claimed</span>
+          <span class="kpi-val">Out of Scope</span>
+          <span class="kpi-formula">250 MHz on ECP5, SerDes, PCIe DMA, cipher/AI engines, VOQ/WFQ</span>
+        </div>
+      </div>
+
+      <div class="inner-card" id="roadmapPanel"></div>
     </section>
   </main>
 
@@ -662,6 +697,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=6" defer></script>
+  <script src="app.js?v=7" defer></script>
 </body>
 </html>

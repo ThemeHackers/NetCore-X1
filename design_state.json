@@ -2,7 +2,8 @@
   "format_version": "1.5",
   "design_name": "NetCore-X1",
   "created_at": "2026-12-27T00:00:00Z",
-  "updated_at": "2026-12-31T00:50:00Z",
+  "updated_at": "2027-01-01T00:00:00Z",
+  "roadmap_doc": "docs/roadmap.md",
   "cross_domain_iteration_count": 8,
   "arch_refinement_iteration_count": 4,
   "pipeline_session_id": "v8-fwft-dpram-desc-fifo",
@@ -244,8 +245,8 @@
     "icarus_checks_failed": 0,
     "formal_proofs_passed": 7,
     "formal_proofs_total": 7,
-    "scapy_vectors_passed": 7,
-    "scapy_vectors_total": 7,
+    "scapy_vectors_passed": 9,
+    "scapy_vectors_total": 9,
     "t1_latency_cycles": 17,
     "bmv2_p4_status": "PASS (16/16 incl. 802.1Q/QinQ/VLAN-ARP parity, 9/9 fwd byte-exact, 7/7 drops suppressed, errors=0) via Docker p4lang/p4c:latest (p4c 1.2.5.20, simple_switch 1.15.9, scapy 2.5.0); native p4c/simple_switch MISSING"
   },
@@ -878,6 +879,15 @@
       "retry_strategy": "none",
       "suggested_next_step": "proceed",
       "summary": "Added fpga/ulx3s_85f_soak_top.v and make ulx3s-v8-soak (seed=2, alpha=0.25, router2, freq 50): 36,536 cells (15,066 LUT4, 19,358 FF, 254 CCU2C, 66 DPR16X4, 15 DP16KD, 1 EHXPLLL), 460.32 MB, hash 64b427a220. router2 23 iters (81.38s, 412,739 wires, 0 overused, 0 archfail, checksum 0xa8cbcf1f, 0 warnings, 0 errors): clk_100=118.18 MHz PASS@100, clk_50=56.58 MHz PASS@50; 657,018 B (642 KB) bitstream build/netcore_x1_v8_ulx3s_85f_soak.bit (sha256 ee679e14ffaf94f68811970249a7de1bdc6ffc45d8a6bb72b751b8376651e25d). Soak wrapper has internal 64B traffic generator, LPM config over CDC, rx/tx/drop/abort/crc counters, 32-bit output signature, 115200 8N1 UART status every 1 s, 8 LEDs. Temporary sim (12000 clk_50 cycles): rx=2961 tx=2888 drop=58 abort=12 crc=46 sig=815e0000; UART prefix SOAK rx=0000. Not flashed on hardware."
+    },
+    {
+      "stage": "verification",
+      "run": "ci_regression_gate_local_dry_run",
+      "confidence": "high",
+      "failure_class": "none",
+      "retry_strategy": "none",
+      "suggested_next_step": "push_and_run_hosted_workflow",
+      "summary": "Added .github/workflows/ci.yml (verify job: env, no-comment, lint, formal, sim, vectors; p4 job: Docker p4lang/p4c:latest). Local dry run 2027-01-01: no-comment 41/0, lint exit 0 (iverilog 14.0 + verilator 5.020), formal 7/7, sim 109/109, vectors 9/9 errors=0 after fixing Dot1Q(vlan_tci) in gen_test_vectors.py. p4c/simple_switch/docker MISSING on this host, so the P4 job did not run locally; hosted workflow not yet run."
     }
   ]
 }

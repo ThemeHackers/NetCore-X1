@@ -1,0 +1,75 @@
+name: CI Regression Gate
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, formal, simulation, vectors
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      V6B_TOOLS: ""
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install HDL tools and Scapy
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog verilator yosys z3 python3-scapy
+
+      - name: Environment check
+        run: make env
+
+      - name: No-comment policy
+        run: python3 scripts/check_no_comments.py .
+
+      - name: Verilog and Verilator lint
+        run: make lint
+
+      - name: Formal BMC (Z3)
+        run: make formal
+
+      - name: RTL simulations and benchmarks
+        run: make sim
+
+      - name: Test vectors
+        run: python3 scripts/gen_test_vectors.py
+
+      - name: Upload test vectors
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-vectors
+          path: build/test_vectors.json
+          if-no-files-found: error
+
+  p4:
+    name: P4 compile and BMv2 packet diff
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Pull p4lang/p4c image
+        run: docker pull p4lang/p4c:latest
+
+      - name: Compile P4 and run BMv2 packet diff
+        run: python3 scripts/run_bmv2_check.py
+
+      - name: Upload BMv2 summary
+        uses: actions/upload-artifact@v4
+        with:
+          name: bmv2-summary
+          path: build/bmv2/bmv2_summary.json
+          if-no-files-found: error

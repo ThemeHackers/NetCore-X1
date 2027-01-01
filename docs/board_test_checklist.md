@@ -9,7 +9,9 @@ Use this checklist on a **real ULX3S-85F board**. A cloud VM cannot run this tes
 - [ ] Host PC with `fujprog` (recommended) or `openFPGALoader`, OSS CAD Suite, and the repo checked out.
 - [ ] Power source for the board (USB power is enough for this test; no external PHY or network cable is needed).
 
-No additional hardware is required for this `.bit`: the wrapper is a self-test (PRNG stimulus + LEDs), not a live Ethernet port. An Ethernet cable, PHY, or UART terminal will not add useful checks.
+No additional hardware is required for this `.bit`: the wrapper is a self-test (PRNG stimulus + LEDs), not a live Ethernet port. An Ethernet cable or PHY will not add useful checks. For the **soak `.bit`** (Section 8), a serial terminal on the FTDI USB-UART (`115200 8N1`) is needed to read the status line.
+
+**Current status (2027-01-01):** the v8 self-test `.bit` and the soak `.bit` are both built and timing-closed, but no hardware test has been recorded yet. Fill this checklist on a real board and save the result under `reports/`.
 
 ## 1. Pre-Flash Checks (Host PC)
 
@@ -130,8 +132,32 @@ Copy this table into the test record (or a new report file):
 - `led[0]`/`led[1]` work but `led[2]`/`led[3]` stay off: core traffic is stalled.
 - Any LED behavior differs between SRAM and SPI boot: re-check SPI flash write/verify and cold boot.
 
-## 8. After the Test
+## 8. Soak Bitstream Test (`build/netcore_x1_v8_ulx3s_85f_soak.bit`)
 
-- [ ] Save the filled record, flash tool outputs, and optional photo under `reports/` or attach to the test issue.
+Run this after Section 2–5 pass. This bitstream uses `fpga/ulx3s_85f_soak_top.v` and prints a UART status line instead of only driving LEDs.
+
+- [ ] Confirm the bitstream exists and matches the measured build:
+  ```sh
+  sha256sum build/netcore_x1_v8_ulx3s_85f_soak.bit
+  stat -c %s build/netcore_x1_v8_ulx3s_85f_soak.bit
+  ```
+  Expected: size `657018` bytes and SHA-256 `ee679e14ffaf94f68811970249a7de1bdc6ffc45d8a6bb72b751b8376651e25d`. Rebuild with `make ulx3s-v8-soak` if missing (expect `clk_100 = 118.18 MHz`, `clk_50 = 56.58 MHz`, `TIMING PASS`).
+- [ ] Open the board's FTDI USB-UART at **115200 8N1** (the ULX3S has two USB ports; use the one that exposes the FTDI interface; the core sends on `ftdi_rxd`, pin `L4`).
+- [ ] Flash SRAM: `fujprog build/netcore_x1_v8_ulx3s_85f_soak.bit` (or `openFPGALoader -b ulx3s build/netcore_x1_v8_ulx3s_85f_soak.bit`).
+- [ ] Observe one status line per second of this form (counters are 32-bit hex):
+  ```
+  SOAK rx=00001234 tx=00001200 drop=00000004 abort=00000000 crc=00000004 sig=815e0000
+  ```
+- [ ] Check `rx` and `tx` increase every second; `drop` and `abort` increase slowly (one injected bad IPv4 header checksum every 64th packet, one `s_tuser` abort every 128th packet); `crc > 0`; `sig` changes. In a drained pipeline, `drop = crc + abort` within about `15–16` in-flight packets.
+- [ ] Expected LEDs: `led[0]` heartbeat, `led[1]` PLL locked (steady ON), `led[2]` `s_tready`, `led[3]` `m_tvalid`, `led[4]` UART busy (short flash each second), `led[5]` drop seen, `led[6]` abort seen, `led[7]` CRC-injection seen (last three sticky until reset).
+- [ ] Press `btn_n` (`D6`) and release: counters and sticky LEDs restart from zero/off, then traffic resumes.
+- [ ] Optional: flash to SPI (`fujprog -j flash ...`), power-cycle, and confirm the soak status resumes after cold boot.
+- [ ] Record: the first three UART lines (copy/paste), observed LED states, reset behavior, and whether `drop ≈ crc + abort`.
+
+**Soak PASS:** bitstream flashes, `led[1]` is ON, UART prints `SOAK rx=...` once per second with `tx` close to `rx`, `crc` and `abort` grow at the expected 1/64 and 1/128 rates, `drop` tracks `crc + abort`, and the board does not disconnect or overheat. **Note:** `crc` counts injected bad IPv4 *header checksum* frames; the core has no Ethernet FCS checker.
+
+## 9. After the Test
+
+- [ ] Save the filled record, flash tool outputs, UART log, and optional photo under `reports/` or attach to the test issue.
 - [ ] Report the result honestly: what was seen, not just "flashed OK".
-- [ ] Do **not** claim the board test passed until the real board shows the LED/reset behavior above.
+- [ ] Do **not** claim the board test passed until the real board shows the LED/reset/UART behavior above.

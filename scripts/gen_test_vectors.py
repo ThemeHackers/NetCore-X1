@@ -69,9 +69,9 @@ def expected_after_forward(frame, ttl_old, proto):
 
 
 def scapy_cross_check(dst_mac, src_mac, src_ip, dst_ip, ttl, proto, sport, dport,
-                      ident, flags_frag, payload_len, expected_frame):
+                      ident, flags_frag, payload_len, expected_frame, vlan_tci=None):
     from scapy.layers.inet import ICMP, IP, TCP, UDP
-    from scapy.layers.l2 import Ether
+    from scapy.layers.l2 import Dot1Q, Ether
     from scapy.packet import Raw
 
     sip = ".".join(str(x) for x in src_ip)
@@ -81,8 +81,11 @@ def scapy_cross_check(dst_mac, src_mac, src_ip, dst_ip, ttl, proto, sport, dport
     flags_val = (flags_frag >> 13) & 0x7
     frag_val = flags_frag & 0x1FFF
     payload = bytes((0x40 + i) & 0xFF for i in range(payload_len))
-    pkt = Ether(dst=dm, src=sm) / IP(src=sip, dst=dip, ttl=ttl, proto=proto,
-                                      id=ident, flags=flags_val, frag=frag_val)
+    pkt = Ether(dst=dm, src=sm)
+    if vlan_tci is not None:
+        pkt = pkt / Dot1Q(vlan=vlan_tci, type=0x0800)
+    pkt = pkt / IP(src=sip, dst=dip, ttl=ttl, proto=proto,
+                   id=ident, flags=flags_val, frag=frag_val)
     if proto == 6:
         pkt = pkt / TCP(sport=sport, dport=dport, seq=0, ack=0, dataofs=5, flags=0, window=0x2000, chksum=0) / Raw(load=payload)
     elif proto == 17:
@@ -145,7 +148,8 @@ def main():
         if scapy_ok:
             match_scapy = scapy_cross_check("001122334455", "66778899AABB",
                                             (10, 0, 0, 1), dst_ip, ttl, proto,
-                                            sport, dport, 0x1234, flags_frag, plen, frame)
+                                            sport, dport, 0x1234, flags_frag, plen, frame,
+                                            vlan_tci=vlan_tci)
             rec["scapy_exact_match"] = match_scapy
             if not match_scapy:
                 errors += 1
