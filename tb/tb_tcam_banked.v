@@ -166,6 +166,34 @@ module tb_tcam_banked;
         lookup(32'h0A000002, 16'd443, 8'd6, lat);
         check(hit_o === 1'b0, "T12 post-swap shadow0-only rule absent");
 
+        @(negedge clk);
+        lookup_key   = {32'h0A000001, 16'd80, 8'd6};
+        lookup_valid = 1'b1;
+        @(posedge clk);
+        @(negedge clk);
+        lookup_valid = 1'b0;
+        cfg_shadow   = 1'b1;
+        cfg_bank     = 2'd0;
+        cfg_entry    = 4'd5;
+        cfg_key      = {32'h0A000001, 16'd80, 8'd6};
+        cfg_mask     = {`TCAM_KEY_W{1'b1}};
+        cfg_valid_i  = 1'b1;
+        cfg_op       = `OP_DROP;
+        cfg_offload  = 2'b11;
+        cfg_we       = 1'b1;
+        @(posedge clk);
+        @(negedge clk);
+        cfg_we       = 1'b0;
+        @(posedge clk);
+        @(posedge clk);
+        #1;
+        check(valid_o === 1'b1 && hit_o === 1'b1 && op_o === `OP_PASS && offload_o === 2'b00,
+              "T13 mid-pipeline cfg_we does not tear op/off");
+
+        lookup(32'h0A000001, 16'd80, 8'd6, lat);
+        check(hit_o === 1'b1 && op_o === `OP_DROP && offload_o === 2'b11,
+              "T13 subsequent lookup sees updated op/off");
+
         if (errors == 0)
             $display("tb_tcam_banked: ALL PASS");
         else begin

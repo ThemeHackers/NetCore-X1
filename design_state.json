@@ -230,7 +230,7 @@
     "stale_reason": null,
     "filelist": "rtl/filelist.f",
     "modules": 12,
-    "no_comment_files_checked": 41,
+    "no_comment_files_checked": 43,
     "no_comment_violations": 0,
     "verilator_warnings": 0,
     "iverilog_warnings": 0,
@@ -241,37 +241,37 @@
     "sim_signoff": true,
     "formal_signoff": true,
     "stale_reason": null,
-    "icarus_checks_passed": 109,
+    "icarus_checks_passed": 111,
     "icarus_checks_failed": 0,
-    "formal_proofs_passed": 7,
-    "formal_proofs_total": 7,
+    "formal_proofs_passed": 9,
+    "formal_proofs_total": 9,
     "scapy_vectors_passed": 9,
     "scapy_vectors_total": 9,
     "t1_latency_cycles": 17,
-    "bmv2_p4_status": "PASS (16/16 incl. 802.1Q/QinQ/VLAN-ARP parity, 9/9 fwd byte-exact, 7/7 drops suppressed, errors=0) via Docker p4lang/p4c:latest (p4c 1.2.5.20, simple_switch 1.15.9, scapy 2.5.0); native p4c/simple_switch MISSING"
+    "bmv2_p4_status": "PASS (16/16 incl. 802.1Q/QinQ/VLAN-ARP parity, 9/9 fwd byte-exact, 7/7 drops suppressed, errors=0) via Docker p4lang/p4c:latest (CI PR #5 runs 53075926749/53075934789/53076181391 and 2b6ff21 run 53113445217); native p4c/simple_switch MISSING"
   },
   "synthesis": {
     "signoff": true,
-    "stale_reason": null,
+    "stale_reason": "wrap_total_cells and bitstream_path remain pre-2b6ff21 v8 artifacts; core netcore_x1_top re-synthesized cleanly on 2027-01-01 (43,627 cells)",
     "tool": "Yosys 0.33 synth_ecp5 + merge_ecp5_lsr.py",
-    "core_total_cells": 44238,
-    "core_lut4": 17941,
-    "core_trellis_ff": 22777,
-    "core_l6mux21": 733,
-    "core_pfumx": 2219,
+    "core_total_cells": 43627,
+    "core_lut4": 17722,
+    "core_trellis_ff": 22855,
+    "core_l6mux21": 623,
+    "core_pfumx": 1859,
     "core_ccu2c": 487,
     "core_dp16kd": 15,
     "core_dpr16x4": 66,
     "core_dsp": 0,
     "core_ctrl_sets": 380,
-    "core_lsr_merged": 6307,
-    "core_peak_ram_mb": 794.21,
-    "core_logfile_hash": "f39bcba7ac",
+    "core_lsr_merged": 6385,
+    "core_peak_ram_mb": 770.88,
+    "core_logfile_hash": "4ffad1a8a6",
     "wrap_total_cells": 45267,
     "wrap_logfile_hash": "a7f7043f67",
     "bitstream_path": "build/netcore_x1_v8_s3_ecp5_85f.bit",
     "bitstream_bytes": 772618,
-    "bitstream_note": "25-pin DCCA timing wrapper bitstream (0 warn, 0 err); ULX3S-85F v8 board .bit (make ulx3s-v8) and soak wrapper .bit (make ulx3s-v8-soak) built with OSS CAD Suite 2026-12-30 (docs/board_flash.md)"
+    "bitstream_note": "Pre-2b6ff21 25-pin DCCA timing wrapper bitstream (0 warn, 0 err); ULX3S-85F v8 board .bit and soak wrapper .bit built pre-2b6ff21 with OSS CAD Suite 2026-12-30 (docs/board_flash.md)"
   },
   "dft": {
     "signoff": false,
@@ -279,8 +279,8 @@
     "note": "No scan chain / BIST inserted; FPGA timing wrapper and academic SKY130A block runs only"
   },
   "sta": {
-    "signoff": true,
-    "stale_reason": null,
+    "signoff": false,
+    "stale_reason": "rtl/tcam_acl_lookup.v updated in 2b6ff21 (atomic l1/l2 op/off capture); nextpnr-ecp5 not re-run on 2027-01-01 host (tool missing). Metrics below are pre-2b6ff21 v8 baseline.",
     "tool": "nextpnr-ecp5 0.6 router2 (seed=3, placer-heap-alpha=0.25)",
     "ecp5_clk_mhz": 55.73,
     "ecp5_cfg_clk_mhz": 150.69,
@@ -733,6 +733,51 @@
           "note": "Closed at 55.73 MHz clk / 150.69 MHz cfg_clk on LFE5U-85F-6CABGA381 (router2 seed=3 alpha=0.25)"
         }
       ]
+    },
+    {
+      "id": "FR-V8-002",
+      "created_at": "2027-01-01T08:30:44Z",
+      "updated_at": "2027-01-01T08:51:00Z",
+      "created_by": "formal-orchestrator",
+      "failure_class": "functional",
+      "retry_strategy": "refine",
+      "route_to": "rtl-design",
+      "test_name": "formal_tcam_acl & tb_tcam_banked T13",
+      "property_or_assertion": "op_o and offload_o match atomic snapshot captured with key/mask/valid at l1",
+      "seed": null,
+      "waveform_path": null,
+      "log_path": "reports/verification_report.md",
+      "suspected_rtl": {
+        "module": "tcam_acl_lookup",
+        "signal": "op_mem[l3_phys_c] / off_mem[l3_phys_c]",
+        "file": "rtl/tcam_acl_lookup.v",
+        "line_range": "81-198"
+      },
+      "summary": "Mid-pipeline cfg_we could update op_mem/off_mem between l1 match and l3 read, causing torn (op, off) results",
+      "expected_behavior": "Lookup returns op/off corresponding to the rule snapshot matched in l1",
+      "observed_behavior": "Fixed in 2b6ff21 by reading op_mem/off_mem in gen_l1_grp and pipelining l1_grp_op/off and l2_bank_op/off; T13 failed on pre-fix main and passed on 2b6ff21; core synth fell 44,238->43,627 cells (-611); nextpnr-ecp5 STA re-run pending",
+      "session_id": "audit-2b6ff21-formal9",
+      "status": "fixed",
+      "rtl_response": {
+        "fixed_at": "2027-01-01T08:30:44Z",
+        "diff_summary": "Captured op_mem[l1_phys]/off_mem[l1_phys] in gen_l1_grp, pipelined through l1/l2, removed l1_shadow/l2_shadow, added T13 regression test",
+        "files_changed": [
+          "rtl/tcam_acl_lookup.v",
+          "formal/formal_tcam_acl.v",
+          "tb/tb_tcam_banked.v"
+        ],
+        "commit_ref": "2b6ff21"
+      },
+      "history": [
+        {
+          "from_status": null,
+          "to_status": "open"
+        },
+        {
+          "from_status": "open",
+          "to_status": "fixed"
+        }
+      ]
     }
   ],
   "history": [
@@ -886,8 +931,26 @@
       "confidence": "high",
       "failure_class": "none",
       "retry_strategy": "none",
-      "suggested_next_step": "push_and_run_hosted_workflow",
-      "summary": "Added .github/workflows/ci.yml (verify job: env, no-comment, lint, formal, sim, vectors; p4 job: Docker p4lang/p4c:latest). Local dry run 2027-01-01: no-comment 41/0, lint exit 0 (iverilog 14.0 + verilator 5.020), formal 7/7, sim 109/109, vectors 9/9 errors=0 after fixing Dot1Q(vlan_tci) in gen_test_vectors.py. p4c/simple_switch/docker MISSING on this host, so the P4 job did not run locally; hosted workflow not yet run."
+      "suggested_next_step": "proceed",
+      "summary": "Added .github/workflows/ci.yml (verify job: env, no-comment, lint, formal, sim, vectors; p4 job: Docker p4lang/p4c:latest). Local dry run 2027-01-01: no-comment 41/0, lint exit 0, formal 7/7, sim 109/109, vectors 9/9 errors=0. Hosted PR #5 runs 53075926749 (push), 53075934789 (pull_request), and 53076181391 (main merge) all green."
+    },
+    {
+      "stage": "sta",
+      "run": "idea4_tcam_l2_l3_split_reverted",
+      "confidence": "high",
+      "failure_class": "timing",
+      "retry_strategy": "refine",
+      "suggested_next_step": "proceed",
+      "summary": "Tried registering l3_hit/l3_phys/l3_valid in tcam_acl_lookup.v (TCAM_LATENCY 5->6, T1 17->18) on yosys 0.72+162 / nextpnr-ecp5 0.11.1-263: split clk 59.56/60.00/67.28 MHz vs same-toolchain v8 baseline 65.35/55.36/59.49 MHz; cfg_clk regressed (80.39-125.14 MHz) and u_tcam was no longer cp0 (new paths: u_buf/m_tready->desc_mem). Reverted."
+    },
+    {
+      "stage": "verification",
+      "run": "audit_2b6ff21_formal9_tcam_atomic",
+      "confidence": "high",
+      "failure_class": "none",
+      "retry_strategy": "none",
+      "suggested_next_step": "rerun_nextpnr_sta_and_phase2",
+      "summary": "Audited 2b6ff21 (CI run 53113445217 green) and added tb_tcam_banked T13 mid-pipeline cfg_we test (failed on pre-fix main, passed on 2b6ff21). Kept rtl/tcam_acl_lookup.v atomic l1/l2 op/off capture (standalone synth 37,685->29,140 cells, -22.7%; core 44,238->43,627 cells, -611, +78 FF, 770.88 MB RAM, hash 4ffad1a8a6). Verified on Ubuntu 24.04 apt (iverilog 12.0, verilator 5.020, yosys 0.33, z3 4.8.12, Scapy 2.5.0): no-comment 43/0, lint 0 warn, formal 9/9 BMC, sim 111/111, vectors 9/9. nextpnr-ecp5/ecppack/native p4c MISSING (sta.signoff=false until P&R re-run)."
     }
   ]
 }
