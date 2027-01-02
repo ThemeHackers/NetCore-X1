@@ -6,12 +6,12 @@ This document lists the next development ideas for NetCore-X1. Each item gives *
 
 | Item | Measured value | Source |
 | :--- | :--- | :--- |
-| RTL simulations | `111/111` PASS (`T1 = 17` cycles, incl. `T13` TCAM atomic snapshot) | `reports/verification_report.md` Sections 15, 20 |
-| Formal BMC | `9/9` PASS (`yosys-smtbmc -s z3`, incl. `tcam_acl`, `deparser`, multiclock `cdc_fifo`) | Section 20 |
+| RTL simulations | `111/111` PASS (`T1 = 17` cycles, incl. `T13` TCAM atomic snapshot) | `reports/verification_report.md` Sections 15, 20–21 |
+| Formal BMC + COVER | `12/12` PASS (`9/9` non-vacuous BMC + `3/3` COVER, `15/15` covers reached, `z3 4.8.12`) | Section 21a |
 | P4_16 BMv2 | `16/16` PASS (Docker `p4lang/p4c:latest`) | Section 11 |
-| ECP5-85F timing wrapper | `clk = 55.73 MHz` (`+2.056 ns`), `cfg_clk = 150.69 MHz`, `755 KB` `.bit` *(pre-`2b6ff21` v8; re-run pending)* | Section 10 |
-| ULX3S-85F board `.bit` | `clk_50 = 50.15 MHz`, `clk_100 = 126.10 MHz`, `716,516 B` | Section 14 |
-| ULX3S-85F soak `.bit` | `clk_50 = 56.58 MHz`, `clk_100 = 118.18 MHz`, `657,018 B` | Section 16 |
+| ECP5-85F timing wrapper | Pre-`2b6ff21` v8: `clk = 55.73 MHz`, `cfg_clk = 150.69 MHz`; post-`2b6ff21` (`s2_a025`): **`clk = 41.54 MHz` (FAIL@50, `FR-V9-001`)**, `cfg_clk = 120.02 MHz`, `750 KB` `.bit` | Sections 10, 21b |
+| ULX3S-85F board `.bit` | `clk_50 = 50.15 MHz`, `clk_100 = 126.10 MHz`, `716,516 B` *(pre-`2b6ff21`)* | Section 14 |
+| ULX3S-85F soak `.bit` | `clk_50 = 56.58 MHz`, `clk_100 = 118.18 MHz`, `657,018 B` *(pre-`2b6ff21`)* | Section 16 |
 | Throughput | 8-beat packets `0.7201` beat/cycle; 1-beat 64B packets `0.2484` pkt/cycle (`12.421 Mpps` at `50 MHz`) | Section 15 |
 | SKY130A block `.gds` | Parser `0/0` antenna; LPM `2/2` antenna (`FR-V5-002` open) | Section 5 |
 
@@ -101,8 +101,8 @@ On 2027-01-01 the documentation host had **no** HDL tools (`iverilog`, `verilato
 ## 4. Suggested Order of Work
 
 1. Flash both ULX3S-85F bitstreams and fill the board test record (Idea 1).
-2. CI regression gate (Idea 2) is active and green on PR #5; optionally run an intentional break test once.
-3. Re-run `nextpnr-ecp5` STA after the `2b6ff21` TCAM atomic-read fix, then continue Deep Verification Phase 2 (`--cover`/induction, fuzz/scoreboard, RTL-vs-P4 differential).
-4. Close `FR-V5-002` on the two SKY130A blocks (Idea 3a), then attempt full-chip GDS with SRAM macros (Idea 3b).
-5. Idea 4 (`u_tcam` `l2→l3` split) was tried and reverted; future Fmax work should pin the toolchain and target `u_buf`/`m_tready → desc_mem`.
-6. Add QinQ forwarding with P4 parity (Idea 5), profile 1-beat throughput (Idea 8), then decide between FCS-32 (Idea 6) and LPM-32 (Idea 7).
+2. CI regression gate (Idea 2) is active and green on PR #5 and PR #6; optionally run an intentional break test once.
+3. Fix open `FR-V9-001` in `tcam_acl_lookup.v` (move `op_mem`/`off_mem` select off the `l1` compare critical path while keeping atomic snapshot semantics) and re-run `nextpnr-ecp5` STA to recover `>= 50 MHz`.
+4. Continue Deep Verification Phase 2–3 (`formal` BMC+COVER is now `12/12 PASS`, `15/15` covers; next: induction, fuzz/scoreboard, RTL-vs-P4 differential).
+5. Close `FR-V5-002` on the two SKY130A blocks (Idea 3a), then attempt full-chip GDS with SRAM macros (Idea 3b).
+6. Add QinQ forwarding with P4 parity (Idea 5), profile 1-beat throughput (Idea 8), then decide between FCS-32 (Idea 6) and LPM-32 (Idea 7). Idea 4 (`u_tcam` `l2→l3` split) was tried and reverted.

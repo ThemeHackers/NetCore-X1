@@ -252,7 +252,7 @@
   },
   "synthesis": {
     "signoff": true,
-    "stale_reason": "wrap_total_cells and bitstream_path remain pre-2b6ff21 v8 artifacts; core netcore_x1_top re-synthesized cleanly on 2027-01-01 (43,627 cells)",
+    "stale_reason": "ULX3S-85F board/soak .bit remain pre-2b6ff21; core and ecp5_timing_wrap re-synthesized cleanly under Yosys 0.33",
     "tool": "Yosys 0.33 synth_ecp5 + merge_ecp5_lsr.py",
     "core_total_cells": 43627,
     "core_lut4": 17722,
@@ -267,11 +267,11 @@
     "core_lsr_merged": 6385,
     "core_peak_ram_mb": 770.88,
     "core_logfile_hash": "4ffad1a8a6",
-    "wrap_total_cells": 45267,
-    "wrap_logfile_hash": "a7f7043f67",
-    "bitstream_path": "build/netcore_x1_v8_s3_ecp5_85f.bit",
-    "bitstream_bytes": 772618,
-    "bitstream_note": "Pre-2b6ff21 25-pin DCCA timing wrapper bitstream (0 warn, 0 err); ULX3S-85F v8 board .bit and soak wrapper .bit built pre-2b6ff21 with OSS CAD Suite 2026-12-30 (docs/board_flash.md)"
+    "wrap_total_cells": 44647,
+    "wrap_logfile_hash": "28c98df3c1",
+    "bitstream_path": "build/netcore_x1_p2_s2_a025_ecp5_85f.bit",
+    "bitstream_bytes": 767060,
+    "bitstream_note": "Post-2b6ff21 25-pin DCCA timing wrapper bitstream (0 err, clk 41.54 MHz FAIL@50, cfg_clk 120.02 MHz PASS@50); ULX3S-85F v8 board/soak .bit remain pre-2b6ff21 artifacts (docs/board_flash.md)"
   },
   "dft": {
     "signoff": false,
@@ -280,21 +280,21 @@
   },
   "sta": {
     "signoff": false,
-    "stale_reason": "rtl/tcam_acl_lookup.v updated in 2b6ff21 (atomic l1/l2 op/off capture); nextpnr-ecp5 not re-run on 2027-01-01 host (tool missing). Metrics below are pre-2b6ff21 v8 baseline.",
-    "tool": "nextpnr-ecp5 0.6 router2 (seed=3, placer-heap-alpha=0.25)",
-    "ecp5_clk_mhz": 55.73,
-    "ecp5_cfg_clk_mhz": 150.69,
+    "stale_reason": "Post-2b6ff21 clk=41.54 MHz fails 50.00 MHz target (-4.072 ns slack); tracked as open FR-V9-001",
+    "tool": "nextpnr-ecp5 0.6 router2 (seed=2, placer-heap-alpha=0.25)",
+    "ecp5_clk_mhz": 41.54,
+    "ecp5_cfg_clk_mhz": 120.02,
     "ecp5_constraint_mhz": 50.0,
-    "ecp5_router2_iters": 69,
-    "ecp5_router2_time_s": 277.5,
-    "ecp5_wires": 543577,
+    "ecp5_router2_iters": 90,
+    "ecp5_router2_time_s": 365.61,
+    "ecp5_wires": 545244,
     "ecp5_overused": 0,
-    "ecp5_cp0_ns": 17.944,
-    "ecp5_cp0_logic_ns": 3.404,
-    "ecp5_cp0_routing_ns": 14.54,
-    "ecp5_cp0_hops": 13,
-    "ecp5_cp0_path": "u_dut.u_core.u_tcam.l2_bank_hit_TRELLIS_FF_Q_1 -> u_dut.u_core.u_tcam.offload_o_TRELLIS_FF_Q (13 routing arcs, 12 logic cells, 27 entries, +2.056 ns slack)",
-    "ecp5_cross_cfg_to_clk_ns": 1.45,
+    "ecp5_cp0_ns": 24.072,
+    "ecp5_cp0_logic_ns": 3.1,
+    "ecp5_cp0_routing_ns": 21.0,
+    "ecp5_cp0_hops": 11,
+    "ecp5_cp0_path": "u_dut.u_core.u_tcam.gen_l1_bank[2].s0_key_r_TRELLIS_FF_Q_37.Q -> 10.6 ns net -> off_mem[106] -> u_dut.u_core.u_tcam.l1_grp_off_TRELLIS_FF_Q_11.M (-4.072 ns slack)",
+    "ecp5_cross_cfg_to_clk_ns": 1.48,
     "ecp5_cross_clk_to_cfg_ns": 1.48,
     "sky130_blocks_closed_at_50mhz": 2
   },
@@ -397,6 +397,39 @@
           "from_status": "open",
           "to_status": "open",
           "note": "Partially closed in v5_sky130: parser 0/0 antenna, lpm 2/2 antenna; v5c threshold=50 tested and regressed to 3/3"
+        }
+      ]
+    },
+    {
+      "id": "FR-V9-001",
+      "created_at": "2027-01-02T02:07:24Z",
+      "updated_at": "2027-01-02T02:15:00Z",
+      "created_by": "sta-orchestrator",
+      "failure_class": "timing",
+      "retry_strategy": "refine",
+      "route_to": "rtl-design",
+      "test_name": "nextpnr-ecp5 post-2b6ff21 clk Fmax",
+      "property_or_assertion": "clk >= 50.00 MHz on LFE5U-85F-6CABGA381 (yosys 0.33 / nextpnr-ecp5 0.6)",
+      "seed": 2,
+      "waveform_path": null,
+      "log_path": "build/pnr_p2_s2_a025.json",
+      "suspected_rtl": {
+        "module": "tcam_acl_lookup",
+        "signal": "gen_l1_bank[2].s0_key_r -> l1_slot -> off_mem[106] -> l1_grp_off",
+        "file": "rtl/tcam_acl_lookup.v",
+        "line_range": "75-95"
+      },
+      "summary": "2b6ff21 fixed the torn-read bug and cut wrap cells 45,267->44,647, but chaining the 56-bit TCAM compare serially with the 8:1 op_mem/off_mem mux in gen_l1_grp dropped clk from 55.73 MHz to 41.54 MHz (-4.072 ns slack)",
+      "expected_behavior": "clk >= 50.00 MHz while preserving atomic rule-snapshot semantics proved by formal_tcam_acl and tb_tcam_banked T13",
+      "observed_behavior": "s2_a025 routed cleanly (90 iters, 365.61s, 545,244 wires, 0 overuse, 767,060 B .bit): clk=41.54 MHz FAIL (cp0=24.072 ns: 3.1 ns logic, 21.0 ns routing, 10.6 ns net), cfg_clk=120.02 MHz PASS",
+      "session_id": "phase2-formal-cover-and-sta",
+      "status": "open",
+      "rtl_response": null,
+      "history": [
+        {
+          "from_status": null,
+          "to_status": "open",
+          "note": "Opened after post-2b6ff21 nextpnr-ecp5 0.6 s2_a025 STA run measured 41.54 MHz"
         }
       ]
     }
@@ -950,7 +983,25 @@
       "failure_class": "none",
       "retry_strategy": "none",
       "suggested_next_step": "rerun_nextpnr_sta_and_phase2",
-      "summary": "Audited 2b6ff21 (CI run 53113445217 green) and added tb_tcam_banked T13 mid-pipeline cfg_we test (failed on pre-fix main, passed on 2b6ff21). Kept rtl/tcam_acl_lookup.v atomic l1/l2 op/off capture (standalone synth 37,685->29,140 cells, -22.7%; core 44,238->43,627 cells, -611, +78 FF, 770.88 MB RAM, hash 4ffad1a8a6). Verified on Ubuntu 24.04 apt (iverilog 12.0, verilator 5.020, yosys 0.33, z3 4.8.12, Scapy 2.5.0): no-comment 43/0, lint 0 warn, formal 9/9 BMC, sim 111/111, vectors 9/9. nextpnr-ecp5/ecppack/native p4c MISSING (sta.signoff=false until P&R re-run)."
+      "summary": "Audited 2b6ff21 (CI run 53113445217 green) and added tb_tcam_banked T13 mid-pipeline cfg_we test (failed on pre-fix main, passed on 2b6ff21). Kept rtl/tcam_acl_lookup.v atomic l1/l2 op/off capture (standalone synth 37,685->29,140 cells, -22.7%; core 44,238->43,627 cells, -611, +78 FF, 770.88 MB RAM, hash 4ffad1a8a6). Verified on Ubuntu 24.04 apt (iverilog 12.0, verilator 5.020, yosys 0.33, z3 4.8.12, Scapy 2.5.0): no-comment 43/0, lint 0 warn, formal 9/9 BMC, sim 111/111, vectors 9/9. PR #6 merged 2027-01-01T08:57:35Z."
+    },
+    {
+      "stage": "formal",
+      "run": "phase2_formal_cover_nonvacuous",
+      "confidence": "high",
+      "failure_class": "none",
+      "retry_strategy": "none",
+      "suggested_next_step": "proceed",
+      "summary": "Added --mode bmc|cover|all, --solver, --timeout, --target, --json summary, and os.killpg timeout cleanup to scripts/run_formal.py (+ Makefile formal-cover). Cover checks caught a 1-cycle registered CHECK/EN lag in Yosys 0.33 making formal_parser_512b d=4 and formal_tcam_acl d=5 vacuous. Fixed formal_parser_512b.v (always @* assumes/asserts/covers + balanced r_sum20 -> 15.45s), bumped formal_lpm_mask d=6->7, and rewrote formal_tcam_acl.v with 3 symbolic addresses (c_a, c_b, c_c -> BMC d=6 14.51s, COVER 4/4 17.17s; old tcam_acl_lookup failed in 8s). Full --mode all: 12/12 PASS (9/9 BMC + 3/3 COVER, 15/15 covers reached, 95.80s)."
+    },
+    {
+      "stage": "sta",
+      "run": "phase2_ecp5_sta_post_2b6ff21",
+      "confidence": "high",
+      "failure_class": "timing",
+      "retry_strategy": "refine",
+      "suggested_next_step": "loop_back_to:rtl-design",
+      "summary": "Synthesized post-2b6ff21 ecp5_timing_wrap (yosys 0.33 + merge_ecp5_lsr.py: 44,647 cells, -620 vs v8, 700.98 MB, hash 28c98df3c1). Screened 5 seeds (alpha=0.25); s3/s1/s5 congested/timed out. s2_a025 routed cleanly (nextpnr-ecp5 0.6 router2, 90 iters, 365.61s, 545,244 wires, 0 overuse, 767,060 B .bit): cfg_clk=120.02 MHz PASS, clk=41.54 MHz FAIL (-4.072 ns slack, cp0=24.072 ns from s0_key_r -> 10.6 ns net -> off_mem[106] -> l1_grp_off). Opened FR-V9-001; sta.signoff=false."
     }
   ]
 }
