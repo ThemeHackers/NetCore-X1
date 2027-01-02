@@ -37,11 +37,12 @@ module formal_parser_512b (
     wire [15:0] r_totlen       = r_ip[143 -: 16];
     wire [12:0] r_frag         = r_ip[108 -: 13];
     wire [7:0]  r_proto        = r_ip[87 -: 8];
-    wire [19:0] r_sum20        = {4'd0, r_ip[159 -: 16]} + {4'd0, r_ip[143 -: 16]} +
-                                 {4'd0, r_ip[127 -: 16]} + {4'd0, r_ip[111 -: 16]} +
-                                 {4'd0, r_ip[95 -: 16]}  + {4'd0, r_ip[79 -: 16]}  +
-                                 {4'd0, r_ip[63 -: 16]}  + {4'd0, r_ip[47 -: 16]}  +
-                                 {4'd0, r_ip[31 -: 16]}  + {4'd0, r_ip[15 -: 16]};
+    wire [17:0] r_s03          = ({2'd0, r_ip[159 -: 16]} + {2'd0, r_ip[143 -: 16]}) +
+                                 ({2'd0, r_ip[127 -: 16]} + {2'd0, r_ip[111 -: 16]});
+    wire [17:0] r_s47          = ({2'd0, r_ip[95 -: 16]}  + {2'd0, r_ip[79 -: 16]})  +
+                                 ({2'd0, r_ip[63 -: 16]}  + {2'd0, r_ip[47 -: 16]});
+    wire [16:0] r_s89          = {1'd0, r_ip[31 -: 16]}   + {1'd0, r_ip[15 -: 16]};
+    wire [19:0] r_sum20        = ({2'd0, r_s03} + {2'd0, r_s47}) + {3'd0, r_s89};
     wire [16:0] r_fold1        = {1'b0, r_sum20[15:0]} + {13'd0, r_sum20[19:16]};
     wire        r_is_l4        = (r_proto == `PROTO_TCP) || (r_proto == `PROTO_UDP);
     wire [16:0] r_l2_len       = r_vlan_ipv4 ? 17'd18 : 17'd14;
@@ -91,7 +92,6 @@ module formal_parser_512b (
     always @(posedge clk) begin
         f_past_valid <= 1'b1;
         if (!f_past_valid) begin
-            assume(!rst_n);
             vld_p    <= 2'd0;
             p0_drop  <= 1'b0;
             p0_vlan  <= 1'b0;
@@ -116,7 +116,6 @@ module formal_parser_512b (
             p1_csum  <= 16'd0;
             p1_dport <= 16'd0;
         end else begin
-            assume(rst_n);
             vld_p <= {vld_p[0], r_accept};
             if (r_accept) begin
                 p0_drop  <= r_drop;
@@ -142,7 +141,14 @@ module formal_parser_512b (
             p1_proto <= p0_proto;
             p1_csum  <= p0_csum;
             p1_dport <= p0_dport;
+        end
+    end
 
+    always @* begin
+        if (!f_past_valid) begin
+            assume(!rst_n);
+        end else begin
+            assume(rst_n);
             assert(phv_valid == vld_p[1]);
             if (phv_valid) begin
                 assert(phv[`PHV_DROP] == p1_drop);
@@ -172,6 +178,9 @@ module formal_parser_512b (
                         assert(phv[`PHV_DPORT +: 16] == 16'd0);
                 end
             end
+            cover(phv_valid && !phv[`PHV_DROP]);
+            cover(phv_valid && phv[`PHV_DROP]);
+            cover(phv_valid && !phv[`PHV_DROP] && phv[`PHV_VLAN]);
         end
     end
 endmodule

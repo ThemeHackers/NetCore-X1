@@ -9,7 +9,7 @@ ULX3S_SEED  ?= 2
 ULX3S_ALPHA ?= 0.25
 RTL       := $(sort $(wildcard rtl/*.v))
 
-.PHONY: env check-comments lint yosys synth-ecp5 pnr-ecp5 bit-ecp5 formal sim p4 verify-hdl verify clean v6b v6b-env v6b-wrap v6b-clean ulx3s-v8 ulx3s-v8-clean ulx3s-v8-soak ulx3s-v8-soak-clean
+.PHONY: env check-comments lint yosys synth-ecp5 pnr-ecp5 bit-ecp5 formal formal-cover sim p4 verify-hdl verify clean v6b v6b-env v6b-wrap v6b-clean ulx3s-v8 ulx3s-v8-clean ulx3s-v8-soak ulx3s-v8-soak-clean
 
 env:
 	@echo "== environment check =="
@@ -104,6 +104,9 @@ ulx3s-v8-soak-clean:
 
 formal: env
 	$(PYTHON) scripts/run_formal.py
+
+formal-cover: env
+	$(PYTHON) scripts/run_formal.py --mode cover --timeout 180 --json build/formal/formal_cover_summary.json
 
 sim: env
 	@mkdir -p build

@@ -346,6 +346,49 @@ Started Phase 1 of the deep test plan (commit `2b6ff21`, CI push run `5311344521
   - Standalone `tcam_acl_lookup` `yosys 0.33 synth_ecp5` (`main` vs `2b6ff21`): cells `37,685 → 29,140` (`−8,545` / `−22.7%`), `LUT4` `15,786 → 12,065` (`−23.6%`), `TRELLIS_FF` `15,293 → 15,371` (`+78`), `L6MUX21` `2,288 → 524` (`−77.1%`), `PFUMX` `4,318 → 1,180` (`−72.7%`), peak RAM `403.09 → 380.36 MB`.
   - Core `netcore_x1_top` `synth_ecp5` + `merge_ecp5_lsr.py` (`yosys 0.33`): raw `50,012` → merged **`43,627` cells (`−611` vs v8 `44,238`)**, `17,722 LUT4` (`−219`), `22,855 TRELLIS_FF` (`+78`), `487 CCU2C`, `623 L6MUX21` (`−110`), `1,859 PFUMX` (`−360`), `15 DP16KD`, `66 TRELLIS_DPR16X4`, `0 DSP`, `CTRL_SETS=380`, `6,385` LSR merged → `2` unique, `770.88 MB` peak (`−23.33 MB`), `61.50s` user, hash `4ffad1a8a6`, `0` problems.
   - `nextpnr-ecp5` / `ecppack` / local `p4c` & `simple_switch`: **SKIPPED (tool not installed)**; post-route STA (`55.73 / 150.69 MHz`) remains the prior v8 measurement and must be re-run after this RTL change (`sta.signoff` marked `false` in `design_state.json`). The `p4` job runs in GitHub Actions on the PR.
-- **Not done yet in this phase:** `--cover`/induction mode and solver fallback / JSON summary in `scripts/run_formal.py` (L2), fuzz generator and scoreboard (L3), coverage/mutation (L4), RTL-versus-P4 differential (L5), post-synthesis/netlist simulation and multi-seed STA (L6), long soak (L7), `formal_core_slots` harness, D1–D7, and ULX3S-85F rebuild/flash.
+- **Not done yet in this phase:** induction mode and fuzz generator / scoreboard (L3), coverage/mutation (L4), RTL-versus-P4 differential (L5), post-synthesis/netlist simulation and multi-seed STA on `nextpnr-ecp5 0.11.1` (L6), long soak (L7), `formal_core_slots` harness, D1–D7, and ULX3S-85F rebuild/flash.
+
+## 21. Deep Verification Phase 2: Formal Cover, Non-Vacuous Depths & Post-`2b6ff21` ECP5 STA (2027-01-02)
+
+PR #6 (`audit/formal-phase1-tcam-fix`) passed all checks (including GitHub Actions `verify` + `p4`) and merged into `main` on `2027-01-01T08:57:35Z`. Installed `nextpnr-ecp5 0.6-3build5` and `fpga-trellis` (`ecppack 1.4-2build4`) from Ubuntu 24.04 apt so synthesis/P&R matches the exact v8 toolchain (`yosys 0.33`, `nextpnr-ecp5 0.6`, `ecppack 1.4`).
+
+### 21a. Formal Cover Mode, Non-Vacuous Depth Fixes & Symbolic TCAM Proof
+
+- **`scripts/run_formal.py` & `Makefile` (`formal-cover`):** added `--mode bmc|cover|all`, `--solver auto|z3|bitwuzla`, `--timeout`, `--target`, and `--json` summary output (`build/formal/formal_summary.json`). Fixed timeout cleanup to launch `yosys-smtbmc` with `start_new_session=True` and terminate via `os.killpg` so timed-out runs leave zero orphan `z3` processes.
+- **Hidden 1-cycle reset/check lag discovered via `--mode cover`:** inspecting Yosys `0.33` SMT2 showed that placing `assume(!rst_n) / assume(rst_n)`, `assert(...)`, and `cover(...)` inside `always @(posedge clk)` creates registered `$formal$..._CHECK` / `_EN` flip-flops, delaying checks by 1 step and allowing `rst_n` to drop on the final step under `async2sync`. Previously `formal_parser_512b` (`d=4`) and `formal_tcam_acl` (`d=5`) were vacuous for `phv_valid=1` and `valid_o=1`, respectively.
+  - **`formal/formal_parser_512b.v`:** moved `rst_n` assumes, assertions, and 3 new `cover(...)` properties (accepted, dropped, VLAN) into `always @*` gated by `f_past_valid`, and balanced the 10-word reference `r_sum20` tree (`r_s03/r_s47/r_s89`, identical arithmetic) so `z3 4.8.12` solves non-vacuous step-3 CSA checksum equivalence in `15.45s` (down from `>90s` timeout).
+  - **`formal/formal_lpm_mask.v`:** bumped BMC depth `6 → 7` (`16.44s`) to cover write-before-lookup across all `16` entries.
+  - **`formal/formal_tcam_acl.v`:** replaced the duplicate 128-entry reference array (which timed out at `depth=6` on `z3 4.8.12`) with 3 unconstrained symbolic addresses (`c_a`, `c_b`, `c_c` ranging over all `0..127`), moved `rst_n` assumes/asserts/covers into `always @*` gated by `f_past_valid`, and bumped BMC depth `5 → 6` (`14.51s`, `COVER` `4/4` in `17.17s`). **Negative check** against pre-fix `main:rtl/tcam_acl_lookup.v` failed on `op_o`/`offload_o` in `8s` (confirming the torn-read bug).
+- **Full `python3 -u scripts/run_formal.py --mode all --timeout 90` (`yosys 0.33`, `z3 4.8.12`):** **`12/12 PASS`** (`9/9` non-vacuous BMC + `3/3` COVER suites = `15/15` covers reached; `95.80s` total solve time):
+  - `formal_parser_512b`: BMC `d=4` (`15.45s`), COVER `d=4` `3/3` (`0.42s`)
+  - `formal_lpm_mask`: BMC `d=7` (`16.44s`)
+  - `formal_pkt_buffer`: BMC `d=8` (`5.11s`), COVER `d=12` `8/8` (`2.12s`)
+  - `formal_stage1_acl`: BMC `d=10` (`0.80s`)
+  - `formal_stage2_lpm`: BMC `d=8` (`1.16s`)
+  - `formal_tcam_acl`: BMC `d=6` (`14.51s`), COVER `d=6` `4/4` (`17.17s`)
+  - `formal_deparser`: BMC `d=6` (`16.48s`)
+  - `formal_cdc_fifo`: BMC `d=12` multiclock (`6.01s`)
+  - `formal_rst_sync`: BMC `d=12` (`0.14s`)
+
+### 21b. Post-`2b6ff21` ECP5-85F Wrapper Synthesis, P&R & STA (`yosys 0.33` / `nextpnr-ecp5 0.6`)
+
+- **Synthesis (`ecp5_timing_wrap`, `yosys 0.33` + `merge_ecp5_lsr.py`):** raw `51,846` cells → merged **`44,647` cells (`−620` vs v8 `45,267`)**, `17,774 LUT4` (`−217`), `23,667 TRELLIS_FF` (`+78`), `487 CCU2C`, `639 L6MUX21` (`−98`), `1,999 PFUMX` (`−383`), `66 TRELLIS_DPR16X4`, `15 DP16KD`, `0 DSP`, `700.98 MB` peak (`−61.17 MB`), `63.18s` user, hash `28c98df3c1`.
+- **Placement screening (`alpha=0.25`, `--no-route`):** `s3` (`wirelen=152,608`, post-place `32.69 MHz`), `s4` (`144,199`, `31.64 MHz`), `s1` (`143,175`, `35.81 MHz`), `s2` (`129,568`, `34.62 MHz`), `s5` (`127,050`, `36.43 MHz`).
+- **Routing negative runs (`router2`):** `s3_a025` diverged (`iter=59: overused=13,223`), `s1_a025` congested (`iter=20: overused=7,826`), `s5_a025` hit `timeout 360` while descending (`iter=25: overused=2,221`).
+- **Winning route (`s2_a025`, `seed=2, alpha=0.25, router2, --freq 50`, no contention):** converged in **`90` iters (`365.61s`), `545,244` wires, `overused=0`, `archfail=0`, checksum `0xb12aad72`, `1 warning, 0 errors`**.
+  - **`clk = 41.54 MHz` (`FAIL` at `50.00 MHz`, `−4.072 ns` slack — tracked as open `FR-V9-001`)** — `cp0 = 24.072 ns` (`3.1 ns` logic, `21.0 ns` routing): `u_tcam.gen_l1_bank[2].s0_key_r_TRELLIS_FF_Q_37.Q` → `10.6 ns` net `(26,63)→(31,40)` → `off_mem[106]` → `l1_off_c[20]` → `u_tcam.l1_grp_off_TRELLIS_FF_Q_11.M`.
+  - **`cfg_clk = 120.02 MHz` (`PASS` at `50.00 MHz`)** — `cp1 = 8.332 ns` (`1.9 ns` logic, `6.5 ns` routing): `u_cdc.wr_gray_TRELLIS_FF_Q.Q` → `u_cdc.mem.0.29$DPRAM_COMB0.WRE`.
+  - Cross-domain delays: `<async> → cfg_clk: 10.02 ns`, `<async> → clk: 14.38 ns`, `cfg_clk → <async>: 2.92 ns`, `cfg_clk → clk: 1.48 ns`, `clk → <async>: 6.50 ns`, `clk → cfg_clk: 1.48 ns`.
+  - Bitstream (`ecppack 1.4 --compress`): `build/netcore_x1_p2_s2_a025_ecp5_85f.bit` (**`767,060 B` / `750 KB`**, SHA-256 `0750fd1dd5f9cfcb17925259d9b856d4e51448853884ebfd6e8ee7b57d9c598d`).
+- **Root cause & next step (`FR-V9-001`):** `2b6ff21` chained the 56-bit TCAM compare serially with the 8:1 `op_mem`/`off_mem` mux inside `gen_l1_grp`, lowering `clk` from v8's `55.73 MHz` to `41.54 MHz` under the same `yosys 0.33 / nextpnr 0.6` toolchain. Pipeline `op_mem`/`off_mem` capture into `l2` (or register the per-group match/shadow index before the `op`/`off` select) to recover `>= 50 MHz` while keeping atomic snapshot correctness.
+
+### 21c. Final Pre-Completion Checks (2027-01-02)
+
+- `check_no_comments.py .`: **PASS** (`43` files, `0` violations).
+- `make lint` (`iverilog 12.0` + `verilator 5.020`): **PASS** (`0` warnings, `0` `lint_off`).
+- `make sim` (`iverilog 12.0` + `vvp`): **PASS** (`111/111`, `T1 = 17`, `beats=748 drops=9 aborts=3 tx_pkts=50`; `BENCH1 0.7201`, `BENCH2 0.2484` / `12.421 Mpps`, `BENCH3 142` in/out `0` drops).
+- `p4` / BMv2: **SKIPPED locally (tool not installed)**; runs in GitHub Actions CI (`p4lang/p4c:latest`).
+- **Not run in Phase 2:** ULX3S-85F rebuild on OSS CAD Suite (`nextpnr-ecp5 0.11.1`) and SKY130A LibreLane (`FR-V5-002`).
+
 
 
